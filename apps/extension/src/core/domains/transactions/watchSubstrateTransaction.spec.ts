@@ -12,6 +12,7 @@ import { db } from "../../db"
 import { createNotification } from "../../notifications"
 import { chainConnectorDot } from "../../rpcs/chain-connector-dot"
 import type { SignerPayloadJSON } from "../../types/pjsInterop"
+import { reportError } from "../analytics/errorReporting"
 import { settingsStore } from "../app/store.settings"
 import { getMetadataDef } from "../metadata/getMetadataDef"
 import { watchSubstrateTransaction } from "./watchSubstrateTransaction"
@@ -19,6 +20,7 @@ import { watchSwapStatus } from "./watchSwapStatus"
 
 vi.mock("../../notifications", () => ({ createNotification: vi.fn() }))
 vi.mock("./watchSwapStatus", () => ({ watchSwapStatus: vi.fn() }))
+vi.mock("../analytics/errorReporting", () => ({ reportError: vi.fn() }))
 vi.mock("../metadata/getMetadataDef", () => ({ getMetadataDef: vi.fn() }))
 vi.mock("../metadata/helpers", () => ({
   getMetadataRpcFromDef: (def?: { metadataRpc: string }) => def?.metadataRpc,
@@ -486,5 +488,15 @@ describe("watchSubstrateTransaction", () => {
       )
     ).resolves.toBeUndefined()
     expect(await db.transactionsV2.count()).toBe(0)
+  })
+
+  it("leaves reporting a failed metadata lookup to the lookup", async () => {
+    fakeChain()
+    vi.mocked(getMetadataDef).mockRejectedValue(new Error("Timeout"))
+
+    await expect(
+      watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signature)
+    ).resolves.toBeUndefined()
+    expect(reportError).not.toHaveBeenCalled()
   })
 })
