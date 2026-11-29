@@ -148,6 +148,19 @@ describe("getInjectableEvmProvider events", () => {
     expect(provider.chainId).toBe("0x2105")
   })
 
+  it("reports switching back to the chain it used before reconnecting on another one", async () => {
+    const { events, emit } = await connectDapp()
+    emit({ type: "accountsChanged", data: [] })
+    emit({ type: "disconnect", data: { code: 4901 } })
+    emit({ type: "accountsChanged", data: ACCOUNTS })
+    emit({ type: "connect", data: { chainId: "0x2105" } })
+    events.length = 0
+
+    emit({ type: "chainChanged", data: "0x1" })
+
+    expect(events).toEqual([["chainChanged", "0x1"]])
+  })
+
   it("tells the dapp it connected again after a disconnect", async () => {
     const { events, emit, backgroundSubscribes } = await connectDapp()
     emit({ type: "accountsChanged", data: [] })

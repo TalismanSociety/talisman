@@ -32,6 +32,35 @@ describe("WindowMessageService when the background restarts", () => {
     expect(await pending).toMatchObject({ code: ETH_ERROR_EIP1193_DISCONNECTED })
   })
 
+  it("still answers a request that reached the restarted background", async () => {
+    const service = new WindowMessageService()
+    const switching = service.sendMessage("pub(eth.request)", {
+      method: "wallet_switchEthereumChain",
+      params: [{ chainId: "0x2105" }],
+    })
+    const [request] = posted()
+
+    service.handleDisconnect([])
+    respond(service, { id: request.id, response: null })
+
+    expect(await switching).toBeNull()
+  })
+
+  it("rejects only the requests lost with the connection", async () => {
+    const service = new WindowMessageService()
+    const lost = service
+      .sendMessage("pub(eth.request)", { method: "personal_sign", params: [] })
+      .catch((error: unknown) => error)
+    const forwarded = service.sendMessage("pub(eth.request)", { method: "eth_chainId" })
+    const [lostRequest, forwardedRequest] = posted()
+
+    service.handleDisconnect([lostRequest.id])
+    respond(service, { id: forwardedRequest.id, response: "0x1" })
+
+    expect(await lost).toMatchObject({ code: ETH_ERROR_EIP1193_DISCONNECTED })
+    expect(await forwarded).toBe("0x1")
+  })
+
   it("resumes a subscription under a new id ahead of the page's next request", async () => {
     const service = new WindowMessageService()
     const subscriber = vi.fn()
