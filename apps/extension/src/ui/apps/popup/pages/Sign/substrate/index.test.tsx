@@ -2,7 +2,11 @@ import { readFileSync } from "node:fs"
 import path from "node:path"
 import { gunzipSync } from "node:zlib"
 
-import { attachErrorCategory, type ErrorCategory } from "@common/analytics/errorCategory"
+import {
+  attachErrorCategory,
+  classifyError,
+  type ErrorCategory,
+} from "@common/analytics/errorCategory"
 import { encodeMetadataRpc } from "@core/domains/metadata/helpers"
 import type { SignerPayloadJSON } from "@core/domains/signing/types"
 import { u8aToHex } from "@talismn/util"
@@ -10,7 +14,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { api } from "@ui/api"
 import { reportError } from "@ui/api/errorReporting"
+import { track } from "@ui/api/track"
 import { TalismanErrorBoundary } from "@ui/components/TalismanErrorBoundary"
+import { PayloadMetadataUnavailableError } from "@ui/domains/Sign/hooks/useSubstratePayloadMetadata"
 import { type ReactNode, useState } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -33,10 +39,7 @@ vi.mock("@ui/api", () => ({
   },
 }))
 vi.mock("@ui/api/errorReporting", () => ({ reportError: vi.fn(async () => null) }))
-vi.mock("@ui/hooks/analytics/errorShown", () => ({
-  reportErrorShown: () => {},
-  useErrorShown: () => {},
-}))
+vi.mock("@ui/api/track", () => ({ track: vi.fn(), trackFlowEvent: vi.fn() }))
 vi.mock("@ui/state/requests", () => ({ useRequest: () => SIGNING_REQUEST }))
 vi.mock("@ui/state/balances", () => ({
   useBalancesHydrate: () => {
@@ -137,6 +140,9 @@ const SIGNING_REQUEST = {
 }
 
 const CRASH_SCREEN = "Sorry, an error occurred in Talisman"
+const UNAVAILABLE = "Couldn't load Polkadot metadata"
+const RUNTIME_MISMATCH = "This transaction is for another version of Polkadot"
+const INVALID = "Couldn't prepare this transaction"
 
 const backgroundError = (category: ErrorCategory) =>
   attachErrorCategory(new Error("from the background"), category)
@@ -195,31 +201,28 @@ describe("SubstrateSignRequest, transaction payload", () => {
   })
 
   it.each<[ErrorCategory, string]>([
-    [
-      "runtime_mismatch",
-      "This transaction was built for a different version of Polkadot than the one Talisman sees. Reload the dApp and try again.",
-    ],
-    [
-      "timeout",
-      "Talisman couldn't reach Polkadot to load its metadata. Cancel, then send the request again from the dApp.",
-    ],
-    [
-      "rpc",
-      "Talisman couldn't reach Polkadot to load its metadata. Cancel, then send the request again from the dApp.",
-    ],
-    ["unsupported", "Talisman couldn't prepare this transaction for signing."],
+    ["timeout", UNAVAILABLE],
+    ["rpc", UNAVAILABLE],
+    ["unsupported", UNAVAILABLE],
+    ["storage", UNAVAILABLE],
+    ["unknown", UNAVAILABLE],
+    ["runtime_mismatch", RUNTIME_MISMATCH],
   ])(
-    "explains a %s failure to load the payload metadata, without a crash or a report",
-    async (category, copy) => {
+    "explains a %s failure to load the payload metadata and offers to try again",
+    async (category, title) => {
       vi.mocked(api.subChainMetadata).mockRejectedValue(backgroundError(category))
       renderSignRequest()
 
-      expect(await screen.findByText(copy)).toBeDefined()
+      expect(await screen.findByText(title)).toBeDefined()
+      expect(screen.getByText("Try again")).toBeDefined()
       expect(screen.getByText(SIGNING_REQUEST.url)).toBeDefined()
-      expect(screen.getByText("Polkadot")).toBeDefined()
       expect(screen.queryByText("Approve")).toBeNull()
       expect(screen.queryByText(CRASH_SCREEN)).toBeNull()
       expect(reportError).not.toHaveBeenCalled()
+      expect(track).toHaveBeenCalledExactlyOnceWith("error_shown", {
+        surface: "screen",
+        error_category: category,
+      })
     }
   )
 
@@ -233,16 +236,48 @@ describe("SubstrateSignRequest, transaction payload", () => {
     expect(api.cancelSignRequest).toHaveBeenCalledExactlyOnceWith(SIGNING_REQUEST.id)
   })
 
-  it("reports a failure to prepare metadata the background returned", async () => {
+  it("keeps the explanation and Cancel while it tries again, then shows the transaction", async () => {
+    const retry = Promise.withResolvers<typeof METADATA_DEF>()
+    vi.mocked(api.subChainMetadata)
+      .mockRejectedValueOnce(backgroundError("timeout"))
+      .mockReturnValueOnce(retry.promise as never)
+    renderSignRequest()
+
+    fireEvent.click(await screen.findByText("Try again"))
+
+    await vi.waitFor(() => expect(api.subChainMetadata).toHaveBeenCalledTimes(2))
+    expect(screen.getByText(UNAVAILABLE)).toBeDefined()
+    expect(screen.getByRole("button", { name: /Try again/ })).toHaveProperty("disabled", true)
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveProperty("disabled", false)
+    expect(screen.queryByTestId("shimmer")).toBeNull()
+
+    await act(async () => retry.resolve(METADATA_DEF))
+
+    expect(await screen.findByText("Approve")).toBeDefined()
+    expect(api.subChainMetadata).toHaveBeenCalledTimes(2)
+  })
+
+  it("reports each failed attempt once", async () => {
+    vi.mocked(api.subChainMetadata).mockRejectedValue(backgroundError("timeout"))
+    renderSignRequest()
+
+    fireEvent.click(await screen.findByText("Try again"))
+
+    await vi.waitFor(() => expect(track).toHaveBeenCalledTimes(2))
+    expect(screen.getByText(UNAVAILABLE)).toBeDefined()
+    expect(api.subChainMetadata).toHaveBeenCalledTimes(2)
+  })
+
+  it("reports a failure to prepare metadata the background returned, with Cancel only", async () => {
     vi.mocked(api.subChainMetadata).mockResolvedValue({
       ...METADATA_DEF,
       metadataRpc: undefined,
     } as never)
     renderSignRequest()
 
-    expect(
-      await screen.findByText("Talisman couldn't prepare this transaction for signing.")
-    ).toBeDefined()
+    expect(await screen.findByText(INVALID)).toBeDefined()
+    expect(screen.getByText("Cancel")).toBeDefined()
+    expect(screen.queryByText("Try again")).toBeNull()
     expect(screen.queryByText(CRASH_SCREEN)).toBeNull()
     expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
       networkId: "polkadot",
@@ -258,9 +293,8 @@ describe("SubstrateSignRequest, transaction payload", () => {
       try {
         renderSignRequest()
 
-        expect(
-          await screen.findByText("Talisman couldn't prepare this transaction for signing.")
-        ).toBeDefined()
+        expect(await screen.findByText(INVALID)).toBeDefined()
+        expect(screen.queryByText("Try again")).toBeNull()
         expect(api.subChainMetadata).not.toHaveBeenCalled()
         expect(reportError).not.toHaveBeenCalled()
       } finally {
@@ -331,5 +365,24 @@ describe("SubstrateSignRequest, transaction payload", () => {
 
     expect(await screen.findByText("Approve")).toBeDefined()
     expect(api.subChainMetadata).toHaveBeenCalledOnce()
+  })
+})
+
+describe("PayloadMetadataUnavailableError", () => {
+  it.each<ErrorCategory>(["runtime_mismatch", "timeout", "rpc", "unsupported", "storage"])(
+    "keeps the %s cause's message and category",
+    (category) => {
+      const cause = backgroundError(category)
+      const error = new PayloadMetadataUnavailableError(cause)
+
+      expect(String(error)).toBe(String(cause))
+      expect(classifyError(error)).toBe(category)
+    }
+  )
+
+  it("keeps the category of an error the port raised itself", () => {
+    const cause = new Error("Port disconnected")
+
+    expect(classifyError(new PayloadMetadataUnavailableError(cause))).toBe(classifyError(cause))
   })
 })

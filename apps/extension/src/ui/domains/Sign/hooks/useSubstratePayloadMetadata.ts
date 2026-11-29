@@ -7,7 +7,7 @@ import { mergeUint8 } from "@polkadot-api/utils"
 import { type DotNetwork, isNetworkDot, type Token } from "@talismn/chaindata-provider"
 import { CUSTOM_SIGNED_EXTENSIONS, getPjsTxHelper, getScaleApi } from "@talismn/sapi"
 import { decAnyMetadata, hasSignedExtension, unifyMetadata } from "@talismn/scale"
-import { assert, hexToNumber, u8aToHex } from "@talismn/util"
+import { assert, getErrorMessage, hexToNumber, u8aToHex } from "@talismn/util"
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import { api } from "@ui/api"
 import { reportError } from "@ui/api/errorReporting"
@@ -43,6 +43,12 @@ export const useSubstratePayloadMetadataSuspense = (payload: SignerPayloadJSON |
   })
 }
 
+export class PayloadMetadataUnavailableError extends Error {
+  constructor(cause: unknown) {
+    super(getErrorMessage(cause), { cause })
+  }
+}
+
 const isU32 = (value: number) => Number.isInteger(value) && value >= 0 && value <= 0xffffffff
 
 const getSubstratePayloadMetadata = async ({
@@ -62,7 +68,11 @@ const getSubstratePayloadMetadata = async ({
 
   // metadata must be loaded by backend, this leverages its metadata cache
   // metadata v15 is required by the shortener
-  const metadataDef = await api.subChainMetadata(payload.genesisHash, specVersion)
+  const metadataDef = await api
+    .subChainMetadata(payload.genesisHash, specVersion)
+    .catch((cause: unknown) => {
+      throw new PayloadMetadataUnavailableError(cause)
+    })
 
   try {
     const metadataRpc = getMetadataRpcFromDef(metadataDef)

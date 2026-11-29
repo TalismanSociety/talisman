@@ -7,7 +7,7 @@ import { SuspenseTracker } from "@ui/components/SuspenseTracker"
 import { useSubstratePayloadMetadata } from "@ui/domains/Sign/hooks/useSubstratePayloadMetadata"
 import { PolkadotSigningRequestProvider } from "@ui/domains/Sign/SignRequestContext"
 import { useRequest } from "@ui/state/requests"
-import { Suspense, useEffect, useMemo } from "react"
+import { Suspense, useEffect, useMemo, useState } from "react"
 import { useParams } from "react-router-dom"
 
 import { SignPopupShimmer } from "../SignPopupShimmer"
@@ -17,7 +17,9 @@ import { PolkadotSignTransactionRequest } from "./Transaction"
 
 const PayloadMetadataGate = ({ signingRequest }: { signingRequest: SubstrateSigningRequest }) => {
   const { payload } = signingRequest.request
-  const { data, error } = useSubstratePayloadMetadata(isJsonPayload(payload) ? payload : null)
+  const { data, error, isError, errorUpdateCount, fetchStatus, refetch } =
+    useSubstratePayloadMetadata(isJsonPayload(payload) ? payload : null)
+  const [retriedFailure, setRetriedFailure] = useState<{ error: unknown } | null>(null)
 
   if (data !== undefined)
     return (
@@ -26,7 +28,20 @@ const PayloadMetadataGate = ({ signingRequest }: { signingRequest: SubstrateSign
       </PolkadotSigningRequestProvider>
     )
 
-  if (error) return <PayloadMetadataFailure signingRequest={signingRequest} error={error} />
+  const failure = isError ? { error } : retriedFailure
+  if (failure)
+    return (
+      <PayloadMetadataFailure
+        signingRequest={signingRequest}
+        error={failure.error}
+        failureCount={errorUpdateCount}
+        isRetrying={fetchStatus !== "idle"}
+        onRetry={() => {
+          setRetriedFailure(failure)
+          refetch()
+        }}
+      />
+    )
 
   return <SignPopupShimmer />
 }
