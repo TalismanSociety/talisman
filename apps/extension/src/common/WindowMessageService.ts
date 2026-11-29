@@ -37,6 +37,8 @@ type LiveSubscription = {
   message: MessageTypes
   request: RequestTypes[MessageTypes] | undefined
   handler: Handler
+  id: string
+  acknowledged: boolean
 }
 
 // the background answers any other subscription with an id of its own, which a resumed one would not match
@@ -51,7 +53,7 @@ export default class WindowMessageService {
   idCounter = 0
   origin = "talisman-page"
   private liveSubscriptions: LiveSubscription[] = []
-  private disconnected = false
+  private dropped = new Set<LiveSubscription>()
 
   constructor() {
     this.handleResponse = this.handleResponse.bind(this)
@@ -80,10 +82,10 @@ export default class WindowMessageService {
   ): Promise<ResponseTypes[TMessageType]> {
     return new Promise((resolve, reject): void => {
       const handler: Handler = { reject, resolve, subscriber }
-      if (this.disconnected) this.resumeSubscriptions()
-      this.post(message, request, handler)
+      if (this.dropped.size) this.resumeSubscriptions()
+      const id = this.post(message, request, handler)
       if (subscriber && RESUMABLE_SUBSCRIPTIONS.has(message))
-        this.liveSubscriptions.push({ message, request, handler })
+        this.liveSubscriptions.push({ message, request, handler, id, acknowledged: false })
     })
   }
 
@@ -102,28 +104,38 @@ export default class WindowMessageService {
     }
 
     window.postMessage(transportRequestMessage, window.location.origin)
+    return id
   }
 
   private resumeSubscriptions() {
-    this.disconnected = false
-    for (const { message, request, handler } of this.liveSubscriptions)
-      this.post(message, request, handler)
+    const dropped = [...this.dropped]
+    this.dropped.clear()
+    for (const subscription of dropped) {
+      subscription.id = this.post(subscription.message, subscription.request, subscription.handler)
+      subscription.acknowledged = false
+    }
   }
 
   // resuming waits for the page's next request, so that open pages do not wake a stopped background
-  handleDisconnect() {
-    const resumable = new Set(this.liveSubscriptions.map(({ handler }) => handler))
-    for (const [id, handler] of Object.entries(this.handlers)) {
-      delete this.handlers[id]
-      if (!resumable.has(handler))
-        handler.reject(
-          new WrappedEthProviderRpcError(
-            "Disconnected from Talisman, please try again",
-            ETH_ERROR_EIP1193_DISCONNECTED
-          )
-        )
+  handleDisconnect(lost: string[] = Object.keys(this.handlers)) {
+    const lostIds = new Set(lost)
+    for (const subscription of this.liveSubscriptions) {
+      if (!subscription.acknowledged && !lostIds.has(subscription.id)) continue
+      delete this.handlers[subscription.id]
+      lostIds.delete(subscription.id)
+      this.dropped.add(subscription)
     }
-    this.disconnected = true
+    for (const id of lostIds) {
+      const handler = this.handlers[id]
+      if (!handler) continue
+      delete this.handlers[id]
+      handler.reject(
+        new WrappedEthProviderRpcError(
+          "Disconnected from Talisman, please try again",
+          ETH_ERROR_EIP1193_DISCONNECTED
+        )
+      )
+    }
   }
 
   handleResponse<TMessageType extends MessageTypes>(
@@ -144,6 +156,9 @@ export default class WindowMessageService {
 
     if (!handler.subscriber) {
       delete this.handlers[data.id]
+    } else if (!data.subscription) {
+      const subscription = this.liveSubscriptions.find(({ id }) => id === data.id)
+      if (subscription) subscription.acknowledged = true
     }
 
     // lost 4 hours on this, a warning would have helped :)

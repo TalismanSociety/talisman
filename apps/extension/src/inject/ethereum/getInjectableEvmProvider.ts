@@ -114,6 +114,8 @@ export const getInjectableEvmProvider = (sendRequest: SendRequest) => {
         case "accountsChanged": {
           if (result.type === "connect") {
             provider._state.isConnected = true
+            provider.chainId = (result.data as { chainId: string }).chainId
+            provider.networkVersion = parseInt(provider.chainId, 16).toString()
           }
 
           if (result.type === "disconnect") {
@@ -150,6 +152,7 @@ export const getInjectableEvmProvider = (sendRequest: SendRequest) => {
   }
 
   const waitReady = initialize()
+  waitReady.catch((cause) => log.debug("failed to initialise the provider", { cause }))
 
   const request = async (args: RequestArguments): Promise<unknown> => {
     try {

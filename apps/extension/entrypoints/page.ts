@@ -13,7 +13,7 @@ import { injectExtension } from "../src/inject/substrate/injectExtension"
 import { injectSubstrate } from "../src/inject/substrate/injectSubstrate"
 import type { Injected } from "../src/inject/substrate/types"
 
-type ContentMessage = Message & { data: { disconnected?: true } }
+type ContentMessage = Message & { data: { disconnected?: true; lost?: string[] } }
 
 export default defineUnlistedScript(() => {
   const messageService = new WindowMessageService()
@@ -23,7 +23,7 @@ export default defineUnlistedScript(() => {
     // only allow messages from our window, by the loader
     if (source !== window || data.origin !== "talisman-content") return
 
-    if (data.disconnected) messageService.handleDisconnect()
+    if (data.disconnected) messageService.handleDisconnect(data.lost)
     else if (data.id) messageService.handleResponse(data)
     else if (DEBUG) log.error("Missing id for response", { data })
   })
@@ -52,5 +52,5 @@ export default defineUnlistedScript(() => {
   }
 
   inject()
-  redirectIfPhishing()
+  redirectIfPhishing().catch((cause) => log.debug("failed to check for phishing", { cause }))
 })

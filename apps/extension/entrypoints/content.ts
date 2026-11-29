@@ -22,6 +22,7 @@ export default defineContentScript({
   main() {
     class PortManager {
       port: chrome.runtime.Port | undefined = undefined
+      unanswered = new Set<string>()
 
       constructor() {
         this.handleResponse = this.handleResponse.bind(this)
@@ -38,6 +39,7 @@ export default defineContentScript({
           if (!this.port) {
             this.createPort()
           }
+          this.unanswered.add(data.id)
           this.port?.postMessage(data)
         })
       }
@@ -49,13 +51,16 @@ export default defineContentScript({
           this.port?.onMessage.removeListener(this.handleResponse)
           this.port?.onDisconnect.removeListener(handleDisconnect)
           this.port = undefined
-          this.handleResponse({ disconnected: true })
+          const lost = [...this.unanswered]
+          this.unanswered.clear()
+          this.handleResponse({ disconnected: true, lost })
         }
         this.port.onDisconnect.addListener(handleDisconnect)
       }
 
       // biome-ignore lint/suspicious/noExplicitAny: message data from port can be any shape
       handleResponse = (data: any) => {
+        if (!data.subscription) this.unanswered.delete(data.id)
         window.postMessage({ ...data, origin: "talisman-content" }, window.location.toString())
       }
     }
