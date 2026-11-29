@@ -49,6 +49,7 @@ export default defineContentScript({
           this.port?.onMessage.removeListener(this.handleResponse)
           this.port?.onDisconnect.removeListener(handleDisconnect)
           this.port = undefined
+          this.handleResponse({ disconnected: true })
         }
         this.port.onDisconnect.addListener(handleDisconnect)
       }

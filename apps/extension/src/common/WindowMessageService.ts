@@ -15,10 +15,13 @@ import type {
   SubscriptionMessageTypes,
   TransportRequestMessage,
   TransportResponseMessage,
-  UnsubscribeFn,
 } from "@core/types"
 
-import { ETH_ERROR_EIP1474_INTERNAL_ERROR, WrappedEthProviderRpcError } from "./EthProviderRpcError"
+import {
+  ETH_ERROR_EIP1193_DISCONNECTED,
+  ETH_ERROR_EIP1474_INTERNAL_ERROR,
+  WrappedEthProviderRpcError,
+} from "./EthProviderRpcError"
 
 export interface Handler {
   // biome-ignore lint/suspicious/noExplicitAny: legacy
@@ -30,10 +33,25 @@ export interface Handler {
 
 export type Handlers = Record<string, Handler>
 
+type LiveSubscription = {
+  message: MessageTypes
+  request: RequestTypes[MessageTypes] | undefined
+  handler: Handler
+}
+
+// the background answers any other subscription with an id of its own, which a resumed one would not match
+const RESUMABLE_SUBSCRIPTIONS: ReadonlySet<MessageTypes> = new Set<MessageTypesWithSubscriptions>([
+  "pub(eth.subscribe)",
+  "pub(accounts.subscribe)",
+  "pub(solana.provider.subscribe)",
+])
+
 export default class WindowMessageService {
   handlers: Handlers = {}
   idCounter = 0
   origin = "talisman-page"
+  private liveSubscriptions: LiveSubscription[] = []
+  private disconnected = false
 
   constructor() {
     this.handleResponse = this.handleResponse.bind(this)
@@ -61,42 +79,21 @@ export default class WindowMessageService {
     subscriber?: (data: unknown) => void
   ): Promise<ResponseTypes[TMessageType]> {
     return new Promise((resolve, reject): void => {
-      const id = crypto.randomUUID()
-
-      this.handlers[id] = {
-        reject,
-        resolve,
-        subscriber,
-      }
-      const transportRequestMessage: TransportRequestMessage<TMessageType> = {
-        id,
-        message,
-        origin: this.origin as OriginTypes,
-        request: request || (null as RequestTypes[TMessageType]),
-      }
-
-      window.postMessage(transportRequestMessage, window.location.origin)
+      const handler: Handler = { reject, resolve, subscriber }
+      if (this.disconnected) this.resumeSubscriptions()
+      this.post(message, request, handler)
+      if (subscriber && RESUMABLE_SUBSCRIPTIONS.has(message))
+        this.liveSubscriptions.push({ message, request, handler })
     })
   }
 
-  /**
-   * Should be used for internal/private messages only
-   */
-  subscribe<TMessageType extends MessageTypesWithSubscriptions>(
+  private post<TMessageType extends MessageTypes>(
     message: TMessageType,
-    request: RequestTypes[TMessageType],
-    subscriber: (data: SubscriptionMessageTypes[TMessageType]) => void
-  ): UnsubscribeFn {
+    request: RequestTypes[TMessageType] | undefined,
+    handler: Handler
+  ) {
     const id = crypto.randomUUID()
-
-    // mock the promise resolve/reject methods
-    this.handlers[id] = {
-      reject: (error) => {
-        log.error("subscription failed", { message, error })
-      },
-      resolve: () => {},
-      subscriber,
-    }
+    this.handlers[id] = handler
     const transportRequestMessage: TransportRequestMessage<TMessageType> = {
       id,
       message,
@@ -105,10 +102,28 @@ export default class WindowMessageService {
     }
 
     window.postMessage(transportRequestMessage, window.location.origin)
+  }
 
-    return () => {
-      this.sendMessage("pri(unsubscribe)", { id }).then(() => delete this.handlers[id])
+  private resumeSubscriptions() {
+    this.disconnected = false
+    for (const { message, request, handler } of this.liveSubscriptions)
+      this.post(message, request, handler)
+  }
+
+  // resuming waits for the page's next request, so that open pages do not wake a stopped background
+  handleDisconnect() {
+    const resumable = new Set(this.liveSubscriptions.map(({ handler }) => handler))
+    for (const [id, handler] of Object.entries(this.handlers)) {
+      delete this.handlers[id]
+      if (!resumable.has(handler))
+        handler.reject(
+          new WrappedEthProviderRpcError(
+            "Disconnected from Talisman, please try again",
+            ETH_ERROR_EIP1193_DISCONNECTED
+          )
+        )
     }
+    this.disconnected = true
   }
 
   handleResponse<TMessageType extends MessageTypes>(

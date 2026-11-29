@@ -13,15 +13,18 @@ import { injectExtension } from "../src/inject/substrate/injectExtension"
 import { injectSubstrate } from "../src/inject/substrate/injectSubstrate"
 import type { Injected } from "../src/inject/substrate/types"
 
+type ContentMessage = Message & { data: { disconnected?: true } }
+
 export default defineUnlistedScript(() => {
   const messageService = new WindowMessageService()
 
   // setup a response listener (events created by the loader for extension responses)
-  window.addEventListener("message", ({ data, source }: Message): void => {
+  window.addEventListener("message", ({ data, source }: ContentMessage): void => {
     // only allow messages from our window, by the loader
     if (source !== window || data.origin !== "talisman-content") return
 
-    if (data.id) messageService.handleResponse(data)
+    if (data.disconnected) messageService.handleDisconnect()
+    else if (data.id) messageService.handleResponse(data)
     else if (DEBUG) log.error("Missing id for response", { data })
   })
 

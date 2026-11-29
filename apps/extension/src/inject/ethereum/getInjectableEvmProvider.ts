@@ -5,6 +5,7 @@ import {
   type WrappedEthProviderRpcError,
 } from "@common/EthProviderRpcError"
 import { log } from "@common/log"
+import type { EthProviderMessage } from "@core/domains/ethereum/types"
 import type { SendRequest } from "@core/types"
 import { EventEmitter } from "inject/shared/EventEmitter"
 
@@ -72,6 +73,18 @@ export const getInjectableEvmProvider = (sendRequest: SendRequest) => {
     return state.initialized
   }
 
+  // a subscription resumed after the background restarts announces the connection again,
+  // with the chain it may have switched to meanwhile
+  const asDappEvent = (message: EthProviderMessage): EthProviderMessage =>
+    message.type === "connect" && provider._state.isConnected
+      ? { type: "chainChanged", data: (message.data as { chainId: string }).chainId }
+      : message
+
+  const restatesDappState = ({ type, data }: EthProviderMessage) =>
+    provider._state.isConnected &&
+    ((type === "chainChanged" && data === provider.chainId) ||
+      (type === "accountsChanged" && String(data) === String(provider._state.accounts)))
+
   const initialize = async () => {
     const [resChainId, resAccounts] = await Promise.all([
       sendRequest("pub(eth.request)", { method: "eth_chainId" }),
@@ -87,8 +100,11 @@ export const getInjectableEvmProvider = (sendRequest: SendRequest) => {
     provider._state.accounts = [...accounts]
 
     // this subscribes to backend's provider events (https://eips.ethereum.org/EIPS/eip-1193)
-    await sendRequest("pub(eth.subscribe)", null, (result) => {
-      log.debug("pub(eth.subscribe) callback : %s", result.type, result)
+    await sendRequest("pub(eth.subscribe)", null, (message) => {
+      log.debug("pub(eth.subscribe) callback : %s", message.type, message)
+
+      const result = asDappEvent(message)
+      if (restatesDappState(result)) return
 
       switch (result.type) {
         // EIP1193
@@ -98,6 +114,10 @@ export const getInjectableEvmProvider = (sendRequest: SendRequest) => {
         case "accountsChanged": {
           if (result.type === "connect") {
             provider._state.isConnected = true
+          }
+
+          if (result.type === "disconnect") {
+            provider._state.isConnected = false
           }
 
           // keep provider properties in sync
