@@ -10,7 +10,7 @@ import {
 import { encodeMetadataRpc } from "@core/domains/metadata/helpers"
 import type { SignerPayloadJSON } from "@core/domains/signing/types"
 import { u8aToHex } from "@talismn/util"
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { api } from "@ui/api"
 import { reportError } from "@ui/api/errorReporting"
@@ -169,6 +169,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  onlineManager.setOnline(true)
   vi.clearAllMocks()
   vi.restoreAllMocks()
 })
@@ -257,15 +258,64 @@ describe("SubstrateSignRequest, transaction payload", () => {
     expect(api.subChainMetadata).toHaveBeenCalledTimes(2)
   })
 
-  it("reports each failed attempt once", async () => {
-    vi.mocked(api.subChainMetadata).mockRejectedValue(backgroundError("timeout"))
+  it("shows Try again as processing while a retry waits to come back online", async () => {
+    vi.mocked(api.subChainMetadata)
+      .mockRejectedValueOnce(backgroundError("timeout"))
+      .mockResolvedValueOnce(METADATA_DEF as never)
+    renderSignRequest()
+    const tryAgain = await screen.findByRole("button", { name: "Try again" })
+
+    onlineManager.setOnline(false)
+    fireEvent.click(tryAgain)
+
+    await vi.waitFor(() => expect(tryAgain).toHaveProperty("disabled", true))
+    expect(tryAgain.querySelector("svg")).not.toBeNull()
+    expect(screen.getByText(UNAVAILABLE)).toBeDefined()
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveProperty("disabled", false)
+    expect(api.subChainMetadata).toHaveBeenCalledOnce()
+
+    act(() => onlineManager.setOnline(true))
+
+    expect(await screen.findByText("Approve")).toBeDefined()
+    expect(api.subChainMetadata).toHaveBeenCalledTimes(2)
+  })
+
+  it("reports each failed attempt once, with its own category", async () => {
+    const retry = Promise.withResolvers<never>()
+    vi.mocked(api.subChainMetadata)
+      .mockRejectedValueOnce(backgroundError("timeout"))
+      .mockReturnValueOnce(retry.promise)
+      .mockRejectedValueOnce(backgroundError("runtime_mismatch"))
+    renderSignRequest()
+    const tryAgain = await screen.findByRole("button", { name: "Try again" })
+
+    fireEvent.click(tryAgain)
+    await vi.waitFor(() => expect(tryAgain).toHaveProperty("disabled", true))
+    expect(track).toHaveBeenCalledOnce()
+
+    await act(async () => retry.reject(backgroundError("timeout")))
+    await vi.waitFor(() => expect(tryAgain).toHaveProperty("disabled", false))
+    fireEvent.click(tryAgain)
+
+    expect(await screen.findByText(RUNTIME_MISMATCH)).toBeDefined()
+    expect(vi.mocked(track).mock.calls).toEqual([
+      ["error_shown", { surface: "screen", error_category: "timeout" }],
+      ["error_shown", { surface: "screen", error_category: "timeout" }],
+      ["error_shown", { surface: "screen", error_category: "runtime_mismatch" }],
+    ])
+  })
+
+  it("shows the Cancel-only screen for metadata that does not decode", async () => {
+    vi.mocked(api.subChainMetadata).mockResolvedValue({
+      ...METADATA_DEF,
+      metadataRpc: encodeMetadataRpc("0x0011"),
+    } as never)
     renderSignRequest()
 
-    fireEvent.click(await screen.findByText("Try again"))
-
-    await vi.waitFor(() => expect(track).toHaveBeenCalledTimes(2))
-    expect(screen.getByText(UNAVAILABLE)).toBeDefined()
-    expect(api.subChainMetadata).toHaveBeenCalledTimes(2)
+    expect(await screen.findByText(INVALID)).toBeDefined()
+    expect(screen.queryByText("Try again")).toBeNull()
+    expect(screen.queryByTestId("shimmer")).toBeNull()
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(null, { networkId: "polkadot" })
   })
 
   it("reports a failure to prepare metadata the background returned, with Cancel only", async () => {
