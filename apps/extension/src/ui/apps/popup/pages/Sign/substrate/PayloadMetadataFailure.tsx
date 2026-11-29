@@ -3,7 +3,6 @@ import type { SubstrateSigningRequest } from "@core/domains/signing/types"
 import { isJsonPayload } from "@core/util/isJsonPayload"
 import { CloudOffIcon, RefreshCwIcon, XCircleIcon } from "@talismn/icons"
 import { hexToNumber } from "@talismn/util"
-import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { api } from "@ui/api"
 import { PopupFooter, PopupHeader, PopupLayout } from "@ui/apps/popup/Layout/PopupLayout"
 import { AppPill } from "@ui/components/AppPill"
@@ -57,19 +56,20 @@ const getFailureCopy = (t: TFunction, kind: FailureKind, network: string) => {
   }
 }
 
-const NetworkVersions: FC<{
-  networkId: string
-  expectedSpecVersion: number
-  failureCount: number
-}> = ({ networkId, expectedSpecVersion, failureCount }) => {
+const getRuntimeSpecVersion = (error: unknown) => {
+  const cause = error instanceof Error ? error.cause : undefined
+  return cause instanceof Error &&
+    "runtimeSpecVersion" in cause &&
+    typeof cause.runtimeSpecVersion === "number"
+    ? cause.runtimeSpecVersion
+    : null
+}
+
+const NetworkVersions: FC<{ expectedSpecVersion: number; currentSpecVersion: number }> = ({
+  expectedSpecVersion,
+  currentSpecVersion,
+}) => {
   const { t } = useTranslation()
-  const { data, isError } = useQuery({
-    queryKey: ["PayloadMetadataFailure", "state_getRuntimeVersion", networkId, failureCount],
-    queryFn: () => api.subSend<{ specVersion: number }>(networkId, "state_getRuntimeVersion", []),
-    placeholderData: keepPreviousData,
-    staleTime: Infinity,
-    retry: false,
-  })
 
   return (
     <dl className="m-0 mt-12 w-full max-w-[34ch] divide-y divide-grey-800 rounded-sm bg-grey-850 text-sm">
@@ -79,15 +79,7 @@ const NetworkVersions: FC<{
       </div>
       <div className="flex items-center justify-between gap-8 px-8 py-6">
         <dt className="text-body-secondary">{t("Current network version")}</dt>
-        <dd className="m-0 text-body tabular-nums">
-          {data ? (
-            data.specVersion
-          ) : isError ? (
-            t("Unknown")
-          ) : (
-            <span className="inline-block h-[1em] w-[7ch] animate-pulse rounded-xs bg-grey-700 align-middle" />
-          )}
-        </dd>
+        <dd className="m-0 text-body tabular-nums">{currentSpecVersion}</dd>
       </div>
     </dl>
   )
@@ -109,6 +101,7 @@ export const PayloadMetadataFailure: FC<{
     cancelSignFn: api.cancelSignRequest,
   })
   const kind = getFailureKind(error)
+  const runtimeSpecVersion = getRuntimeSpecVersion(error)
   const Icon = FAILURE_ICONS[kind]
   const { title, body } = getFailureCopy(t, kind, network?.name ?? t("this network"))
 
@@ -129,11 +122,10 @@ export const PayloadMetadataFailure: FC<{
         </div>
         <h1 className="m-0 max-w-[28ch] font-bold text-body text-lg leading-base">{title}</h1>
         <p className="mt-6 max-w-[34ch] text-body-secondary text-sm leading-paragraph">{body}</p>
-        {kind === "runtime_mismatch" && network && isJsonPayload(payload) && (
+        {runtimeSpecVersion !== null && isJsonPayload(payload) && (
           <NetworkVersions
-            networkId={network.id}
             expectedSpecVersion={hexToNumber(payload.specVersion)}
-            failureCount={failureCount}
+            currentSpecVersion={runtimeSpecVersion}
           />
         )}
       </div>

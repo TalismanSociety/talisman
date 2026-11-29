@@ -136,6 +136,7 @@ describe("getMetadataDef, for a payload's spec version", () => {
     expect((error as Error).message).toBe(
       `This transaction was built for runtime ${SPEC - 1} of Polkadot, but the network runs ${SPEC}. Reload and try again.`
     )
+    expect(error).toMatchObject({ runtimeSpecVersion: SPEC })
     expect(reportError).not.toHaveBeenCalled()
   })
 

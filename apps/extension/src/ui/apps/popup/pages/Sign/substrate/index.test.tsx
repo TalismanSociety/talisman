@@ -151,6 +151,9 @@ const versionRow = (label: string) => screen.getByText(label).parentElement?.tex
 const backgroundError = (category: ErrorCategory) =>
   attachErrorCategory(new Error("from the background"), category)
 
+const runtimeMismatch = (runtimeSpecVersion: number) =>
+  Object.assign(backgroundError("runtime_mismatch"), { runtimeSpecVersion })
+
 const renderSignRequest = () => {
   const queryClient = new QueryClient()
   render(
@@ -168,7 +171,6 @@ beforeEach(() => {
   fx.balancesHydrating = null
   fx.crash = false
   vi.mocked(api.subChainMetadata).mockReturnValue(new Promise(() => {}))
-  vi.mocked(api.subSend).mockReturnValue(new Promise(() => {}))
   vi.spyOn(window, "close").mockImplementation(() => {})
   vi.spyOn(console, "error").mockImplementation(() => {})
 })
@@ -206,17 +208,17 @@ describe("SubstrateSignRequest, transaction payload", () => {
     expect(api.subChainMetadata).not.toHaveBeenCalled()
   })
 
-  it.each<[ErrorCategory, string]>([
-    ["timeout", UNAVAILABLE],
-    ["rpc", UNAVAILABLE],
-    ["unsupported", UNAVAILABLE],
-    ["storage", UNAVAILABLE],
-    ["unknown", UNAVAILABLE],
-    ["runtime_mismatch", RUNTIME_MISMATCH],
+  it.each<[ErrorCategory, string, Error]>([
+    ["timeout", UNAVAILABLE, backgroundError("timeout")],
+    ["rpc", UNAVAILABLE, backgroundError("rpc")],
+    ["unsupported", UNAVAILABLE, backgroundError("unsupported")],
+    ["storage", UNAVAILABLE, backgroundError("storage")],
+    ["unknown", UNAVAILABLE, backgroundError("unknown")],
+    ["runtime_mismatch", RUNTIME_MISMATCH, runtimeMismatch(2_006_000)],
   ])(
     "explains a %s failure to load the payload metadata and offers to try again",
-    async (category, title) => {
-      vi.mocked(api.subChainMetadata).mockRejectedValue(backgroundError(category))
+    async (category, title, failure) => {
+      vi.mocked(api.subChainMetadata).mockRejectedValue(failure)
       renderSignRequest()
 
       expect(await screen.findByText(title)).toBeDefined()
@@ -233,40 +235,31 @@ describe("SubstrateSignRequest, transaction payload", () => {
     }
   )
 
-  it("shows the expected and current network versions on a runtime mismatch", async () => {
-    vi.mocked(api.subChainMetadata).mockRejectedValue(backgroundError("runtime_mismatch"))
-    vi.mocked(api.subSend).mockResolvedValue({ specVersion: 2_006_000 })
+  it("shows the expected network version and the one the failed check read", async () => {
+    vi.mocked(api.subChainMetadata).mockRejectedValue(runtimeMismatch(2_006_000))
     renderSignRequest()
 
-    await screen.findByText("2006000")
+    await screen.findByText(RUNTIME_MISMATCH)
     expect(versionRow(EXPECTED_VERSION)).toBe(`${EXPECTED_VERSION}${METADATA_DEF.specVersion}`)
     expect(versionRow(CURRENT_VERSION)).toBe(`${CURRENT_VERSION}2006000`)
-    expect(api.subSend).toHaveBeenCalledExactlyOnceWith("polkadot", "state_getRuntimeVersion", [])
+    expect(api.subSend).not.toHaveBeenCalled()
   })
 
-  it("reads the current network version again when a retry still mismatches", async () => {
-    vi.mocked(api.subChainMetadata).mockRejectedValue(backgroundError("runtime_mismatch"))
-    vi.mocked(api.subSend)
-      .mockResolvedValueOnce({ specVersion: 2_006_000 })
-      .mockResolvedValueOnce({ specVersion: 2_007_000 })
+  it("shows the network version each retry read while it still mismatches", async () => {
+    const retry = Promise.withResolvers<never>()
+    vi.mocked(api.subChainMetadata)
+      .mockRejectedValueOnce(runtimeMismatch(2_006_000))
+      .mockReturnValueOnce(retry.promise)
     renderSignRequest()
     await screen.findByText("2006000")
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }))
+    await vi.waitFor(() => expect(api.subChainMetadata).toHaveBeenCalledTimes(2))
+    expect(versionRow(CURRENT_VERSION)).toBe(`${CURRENT_VERSION}2006000`)
 
+    await act(async () => retry.reject(runtimeMismatch(2_007_000)))
     await screen.findByText("2007000")
-    expect(api.subChainMetadata).toHaveBeenCalledTimes(2)
-    expect(api.subSend).toHaveBeenCalledTimes(2)
-  })
-
-  it("shows the current network version as unknown when it can't be read", async () => {
-    vi.mocked(api.subChainMetadata).mockRejectedValue(backgroundError("runtime_mismatch"))
-    vi.mocked(api.subSend).mockRejectedValue(new Error("rpc down"))
-    renderSignRequest()
-
-    await screen.findByText("Unknown")
-    expect(versionRow(CURRENT_VERSION)).toBe(`${CURRENT_VERSION}Unknown`)
-    expect(versionRow(EXPECTED_VERSION)).toBe(`${EXPECTED_VERSION}${METADATA_DEF.specVersion}`)
+    expect(api.subSend).not.toHaveBeenCalled()
   })
 
   it("rejects the request and closes the window on Cancel after a failure", async () => {
