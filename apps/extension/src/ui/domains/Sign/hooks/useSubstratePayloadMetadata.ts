@@ -9,6 +9,7 @@ import { decAnyMetadata, hasSignedExtension, unifyMetadata } from "@talismn/scal
 import { assert, hexToNumber, u8aToHex } from "@talismn/util"
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import { api } from "@ui/api"
+import { reportError } from "@ui/api/errorReporting"
 import { useNetworkByGenesisHash, useToken } from "@ui/state/chaindata"
 
 export const useSubstratePayloadMetadata = (payload: SignerPayloadJSON | null) => {
@@ -18,6 +19,7 @@ export const useSubstratePayloadMetadata = (payload: SignerPayloadJSON | null) =
   return useQuery({
     queryKey: ["useSubstratePayloadMetadata", payload, network?.id, token?.id],
     queryFn: () => getSubstratePayloadMetadata({ payload, network, token }),
+    staleTime: Infinity,
     retry: false,
     refetchInterval: false,
     refetchOnWindowFocus: false,
@@ -32,6 +34,7 @@ export const useSubstratePayloadMetadataSuspense = (payload: SignerPayloadJSON |
   return useSuspenseQuery({
     queryKey: ["useSubstratePayloadMetadata", payload, network?.id, token?.id],
     queryFn: () => getSubstratePayloadMetadata({ payload, network, token }),
+    staleTime: Infinity,
     retry: false,
     refetchInterval: false,
     refetchOnWindowFocus: false,
@@ -50,12 +53,13 @@ const getSubstratePayloadMetadata = async ({
 }) => {
   if (!payload || !token || !isNetworkDot(network)) return null
 
-  try {
-    const specVersion = hexToNumber(payload.specVersion)
+  const specVersion = hexToNumber(payload.specVersion)
 
-    // metadata must be loaded by backend, this leverages its metadata cache
-    // metadata v15 is required by the shortener
-    const metadataDef = await api.subChainMetadata(payload.genesisHash, specVersion)
+  // metadata must be loaded by backend, this leverages its metadata cache
+  // metadata v15 is required by the shortener
+  const metadataDef = await api.subChainMetadata(payload.genesisHash, specVersion)
+
+  try {
     const metadataRpc = getMetadataRpcFromDef(metadataDef)
     assert(metadataRpc, "Unable to get metadata rpc")
 
@@ -136,6 +140,7 @@ const getSubstratePayloadMetadata = async ({
     }
   } catch (error) {
     log.error("Failed to get shortened metadata", { error })
+    reportError(error)
     throw error
   }
 }

@@ -18,6 +18,7 @@ import { settingsStore } from "../app/store.settings"
 import { getMetadataDef } from "../metadata/getMetadataDef"
 import { getMetadataRpcFromDef } from "../metadata/helpers"
 import { assembleSubstrateTransaction } from "../signing/signSubstratePayload"
+import type { TalismanMetadataDef } from "../substrate/types"
 import {
   addSubstrateTransaction,
   getTransactionStatus,
@@ -326,8 +327,15 @@ export const watchSubstrateTransaction = async (
 
   assert(chain.genesisHash === payload.genesisHash, "Genesis hash mismatch")
 
+  let metadataDef: TalismanMetadataDef | undefined
   try {
-    const metadataDef = await getMetadataDef(payload.genesisHash, parseInt(payload.specVersion, 16))
+    metadataDef = await getMetadataDef(payload.genesisHash, parseInt(payload.specVersion, 16))
+  } catch (cause) {
+    log.warn("Failed to load metadata to watch extrinsic", { cause })
+    return
+  }
+
+  try {
     const metadataRpc = getMetadataRpcFromDef(metadataDef)
     assert(metadataRpc, `Unable to find metadata for chain ${payload.genesisHash}`)
 

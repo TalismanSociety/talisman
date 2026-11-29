@@ -16,6 +16,7 @@ export const ERROR_CATEGORIES = [
   "ledger",
   "wrong_password",
   "unsupported",
+  "runtime_mismatch",
   "rpc",
   "timeout",
   "input_invalid",
@@ -113,6 +114,7 @@ export const CATEGORY_RULES: readonly CategoryRule[] = [
     category: "rpc",
   },
   { match: "name", names: ["TimeoutError"], category: "timeout" },
+  { match: "name", names: ["RuntimeMismatchError"], category: "runtime_mismatch" },
   {
     match: "name",
     names: ["SecurityError", "NotSupportedError", "ConstraintError"],
