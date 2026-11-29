@@ -244,8 +244,50 @@ describe("SubstrateSignRequest, transaction payload", () => {
       await screen.findByText("Talisman couldn't prepare this transaction for signing.")
     ).toBeDefined()
     expect(screen.queryByText(CRASH_SCREEN)).toBeNull()
-    expect(reportError).toHaveBeenCalledOnce()
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      networkId: "polkadot",
+    })
   })
+
+  it.each(["", "0x", "0xinvalid"])(
+    "fails without asking the background when the spec version is %j",
+    async (specVersion) => {
+      const built = PAYLOAD.specVersion
+      PAYLOAD.specVersion = specVersion as never
+      vi.mocked(api.subChainMetadata).mockRejectedValue(backgroundError("runtime_mismatch"))
+      try {
+        renderSignRequest()
+
+        expect(
+          await screen.findByText("Talisman couldn't prepare this transaction for signing.")
+        ).toBeDefined()
+        expect(api.subChainMetadata).not.toHaveBeenCalled()
+        expect(reportError).not.toHaveBeenCalled()
+      } finally {
+        PAYLOAD.specVersion = built
+      }
+    }
+  )
+
+  it.each(["001e9038", "0x1e9038", "0x00000000001e9038"])(
+    "still loads metadata when the spec version is written %j",
+    async (specVersion) => {
+      const built = PAYLOAD.specVersion
+      PAYLOAD.specVersion = specVersion as never
+      vi.mocked(api.subChainMetadata).mockResolvedValue(METADATA_DEF as never)
+      try {
+        renderSignRequest()
+
+        expect(await screen.findByText("Approve")).toBeDefined()
+        expect(api.subChainMetadata).toHaveBeenCalledExactlyOnceWith(
+          PAYLOAD.genesisHash,
+          METADATA_DEF.specVersion
+        )
+      } finally {
+        PAYLOAD.specVersion = built
+      }
+    }
+  )
 
   it("still shows the crash screen for an unrelated render bug", async () => {
     fx.crash = true

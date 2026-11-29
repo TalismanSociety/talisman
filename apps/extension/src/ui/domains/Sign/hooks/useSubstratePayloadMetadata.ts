@@ -1,3 +1,4 @@
+import { attachErrorCategory } from "@common/analytics/errorCategory"
 import { log } from "@common/log"
 import { getMetadataRpcFromDef } from "@core/domains/metadata/helpers"
 import type { SignerPayloadJSON } from "@core/domains/signing/types"
@@ -42,6 +43,8 @@ export const useSubstratePayloadMetadataSuspense = (payload: SignerPayloadJSON |
   })
 }
 
+const isU32 = (value: number) => Number.isInteger(value) && value >= 0 && value <= 0xffffffff
+
 const getSubstratePayloadMetadata = async ({
   payload,
   network,
@@ -54,6 +57,8 @@ const getSubstratePayloadMetadata = async ({
   if (!payload || !token || !isNetworkDot(network)) return null
 
   const specVersion = hexToNumber(payload.specVersion)
+  if (!isU32(specVersion))
+    throw attachErrorCategory(new Error("Invalid payload spec version"), "input_invalid")
 
   // metadata must be loaded by backend, this leverages its metadata cache
   // metadata v15 is required by the shortener
@@ -140,7 +145,7 @@ const getSubstratePayloadMetadata = async ({
     }
   } catch (error) {
     log.error("Failed to get shortened metadata", { error })
-    reportError(error)
+    reportError(error, { networkId: network.id })
     throw error
   }
 }

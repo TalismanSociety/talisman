@@ -18,7 +18,7 @@ import type { TalismanMetadataDef } from "../substrate/types"
 import { getRuntimeVersion } from "./getRuntimeVersion"
 import { decodeMetadataRpc, encodeMetadataRpc } from "./helpers"
 import { metadataUpdatesStore } from "./metadataUpdates"
-import { RuntimeMismatchError } from "./RuntimeMismatchError"
+import { RuntimeMismatchError } from "./runtimeMismatchError"
 
 const CACHE_RESULTS = new Map<string, TalismanMetadataDef>()
 const CACHE_PROMISES = new Map<string, Promise<TalismanMetadataDef | undefined>>()

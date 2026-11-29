@@ -499,4 +499,16 @@ describe("watchSubstrateTransaction", () => {
     ).resolves.toBeUndefined()
     expect(reportError).not.toHaveBeenCalled()
   })
+
+  it("looks the payload metadata up once", async () => {
+    fakeChain()
+    vi.mocked(getMetadataDef)
+      .mockResolvedValueOnce({ metadataRpc: METADATA_HEX } as never)
+      .mockRejectedValueOnce(new Error("Timeout"))
+
+    await expect(
+      watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signature)
+    ).resolves.toBe(FIXTURE.hash)
+    expect(reportError).not.toHaveBeenCalled()
+  })
 })

@@ -17,7 +17,7 @@ import { reportError } from "../analytics/errorReporting"
 import { settingsStore } from "../app/store.settings"
 import { getMetadataDef } from "../metadata/getMetadataDef"
 import { getMetadataRpcFromDef } from "../metadata/helpers"
-import { assembleSubstrateTransaction } from "../signing/signSubstratePayload"
+import { assemblePjsTransaction } from "../signing/signPjsPayload"
 import type { TalismanMetadataDef } from "../substrate/types"
 import {
   addSubstrateTransaction,
@@ -344,7 +344,7 @@ export const watchSubstrateTransaction = async (
     const decodeSystemEvents: DecodeSystemEvents = (scaleHex) =>
       eventsCodec.dec(scaleHex) as SystemEventRecord[]
 
-    const { hash } = await assembleSubstrateTransaction(payload, signature)
+    const { hash } = assemblePjsTransaction(metadataRpc, payload, signature)
 
     await addSubstrateTransaction(chain.id, hash, payload, { siteUrl, txInfo })
 

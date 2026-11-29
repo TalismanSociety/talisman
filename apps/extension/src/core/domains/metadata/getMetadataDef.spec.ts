@@ -108,6 +108,7 @@ describe("getMetadataDef, for a payload's spec version", () => {
 
     expect(def?.specVersion).toBe(SPEC)
     expect((await db.metadata.get(genesisHash))?.specVersion).toBe(SPEC)
+    expect(metadataUpdatesStore.get(genesisHash)).toBe(false)
     expect(reportError).not.toHaveBeenCalled()
   })
 
@@ -234,6 +235,14 @@ describe("getMetadataDef, for a payload's spec version", () => {
 })
 
 describe("getMetadataDef, without a spec version", () => {
+  it("clears the updating flag when the chain returns no metadata", async () => {
+    vi.mocked(chainConnectorDot.send).mockResolvedValue(null)
+
+    expect(await getMetadataDef(genesisHash)).toBeUndefined()
+    expect(metadataUpdatesStore.get(genesisHash)).toBe(false)
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
   it("falls back to stored metadata when the chain times out, reported once", async () => {
     await storeMetadata(SPEC - 1)
     runtimeFails(new Error("Timeout"))
