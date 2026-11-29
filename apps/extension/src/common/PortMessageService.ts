@@ -25,6 +25,7 @@ import { ETH_ERROR_EIP1474_INTERNAL_ERROR, WrappedEthProviderRpcError } from "./
 
 export interface Handler {
   message: string
+  resumeWith?: TransportRequestMessage<MessageTypes>
   // biome-ignore lint/suspicious/noExplicitAny: legacy
   resolve: (data?: any) => void
   reject: (error: Error) => void
@@ -48,6 +49,7 @@ export default class PortMessageService {
   idCounter = 0
   origin = "talisman-extension"
   port: Port | undefined = undefined
+  private connecting: Promise<Port> | undefined = undefined
 
   constructor() {
     this.handleResponse = this.handleResponse.bind(this)
@@ -74,15 +76,22 @@ export default class PortMessageService {
         // a disconnected port will never deliver a response, settle the pending requests instead of
         // leaving their callers (and any secret in their scope) hanging forever
         for (const [id, handler] of Object.entries(this.handlers)) {
-          if (handler.subscriber) continue
-          this.rejectHandler(id, new Error("Port disconnected"))
+          if (handler.resumeWith) this.send(id, handler.resumeWith)
+          else if (!handler.subscriber)
+            this.rejectHandler(
+              id,
+              attachErrorCategory(new Error("Port disconnected"), "background_disconnected")
+            )
         }
       })
 
       return this.port
     }
 
-    throw new Error("Failed to create port after multiple attempts", { cause: lastError })
+    throw attachErrorCategory(
+      new Error("Failed to create port after multiple attempts", { cause: lastError }),
+      "background_disconnected"
+    )
   }
 
   private rejectHandler(id: string, error: Error) {
@@ -96,13 +105,27 @@ export default class PortMessageService {
   private async ensurePortAndSendMessage<TMessageType extends MessageTypes>(
     message: TransportRequestMessage<TMessageType>
   ): Promise<void> {
-    if (!this.port) await this.createPort()
+    if (!this.port) {
+      this.connecting ??= this.createPort().finally(() => {
+        this.connecting = undefined
+      })
+      await this.connecting
+    }
 
     if (this.port) {
       this.port.postMessage(message)
     } else {
       throw new Error("Failed to create port")
     }
+  }
+
+  private send<TMessageType extends MessageTypes>(
+    id: string,
+    message: TransportRequestMessage<TMessageType>
+  ) {
+    this.ensurePortAndSendMessage(message).catch((cause) =>
+      this.rejectHandler(id, cause instanceof Error ? cause : new Error(String(cause)))
+    )
   }
 
   // a generic message sender that creates an event, returning a promise that will
@@ -114,37 +137,30 @@ export default class PortMessageService {
     message: TMessageType,
     request: RequestTypes[TMessageType]
   ): Promise<ResponseTypes[TMessageType]>
-  sendMessage<TMessageType extends MessageTypesWithSubscriptions>(
-    message: TMessageType,
-    request: RequestTypes[TMessageType],
-    subscriber: (data: SubscriptionMessageTypes[TMessageType]) => void
-  ): Promise<ResponseTypes[TMessageType]>
 
   sendMessage<TMessageType extends MessageTypes>(
     message: TMessageType,
-    request?: RequestTypes[TMessageType],
-    subscriber?: (data: unknown) => void
+    request?: RequestTypes[TMessageType]
   ): Promise<ResponseTypes[TMessageType]> {
     return new Promise((resolve, reject) => {
       const id = crypto.randomUUID()
 
-      this.handlers[id] = {
-        message,
-        reject,
-        resolve,
-        subscriber,
-      }
-      const transportRequestMessage: TransportRequestMessage<TMessageType> = {
-        id,
-        message,
-        origin: this.origin as OriginTypes,
-        request: request || (null as RequestTypes[TMessageType]),
-      }
-
-      this.ensurePortAndSendMessage(transportRequestMessage).catch((cause) =>
-        this.rejectHandler(id, cause instanceof Error ? cause : new Error(String(cause)))
-      )
+      this.handlers[id] = { message, reject, resolve }
+      this.send(id, this.transportMessage(id, message, request))
     })
+  }
+
+  private transportMessage<TMessageType extends MessageTypes>(
+    id: string,
+    message: TMessageType,
+    request?: RequestTypes[TMessageType]
+  ): TransportRequestMessage<TMessageType> {
+    return {
+      id,
+      message,
+      origin: this.origin as OriginTypes,
+      request: request || (null as RequestTypes[TMessageType]),
+    }
   }
 
   /**
@@ -153,9 +169,11 @@ export default class PortMessageService {
   subscribe<TMessageType extends MessageTypesWithSubscriptions>(
     message: TMessageType,
     request: RequestTypes[TMessageType],
-    subscriber: (data: SubscriptionMessageTypes[TMessageType]) => void
+    subscriber: (data: SubscriptionMessageTypes[TMessageType]) => void,
+    { resume = true }: { resume?: boolean } = {}
   ): UnsubscribeFn {
     const id = crypto.randomUUID()
+    const transportRequestMessage = this.transportMessage(id, message, request)
 
     // mock the promise resolve/reject methods
     this.handlers[id] = {
@@ -165,19 +183,13 @@ export default class PortMessageService {
       },
       resolve: () => {},
       subscriber,
+      ...(resume && { resumeWith: transportRequestMessage }),
     }
-    const transportRequestMessage: TransportRequestMessage<TMessageType> = {
-      id,
-      message,
-      origin: this.origin as OriginTypes,
-      request: request || (null as RequestTypes[TMessageType]),
-    }
-
-    this.ensurePortAndSendMessage(transportRequestMessage).catch((cause) =>
-      this.rejectHandler(id, cause instanceof Error ? cause : new Error(String(cause)))
-    )
+    this.send(id, transportRequestMessage)
 
     return () => {
+      const handler = this.handlers[id]
+      if (handler) delete handler.resumeWith
       // the subscription is dead either way, and a dead port must not turn an unmount into an
       // unhandled rejection
       this.sendMessage("pri(unsubscribe)", { id })
