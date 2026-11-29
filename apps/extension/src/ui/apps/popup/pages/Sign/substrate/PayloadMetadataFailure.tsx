@@ -2,6 +2,8 @@ import { classifyError } from "@common/analytics/errorCategory"
 import type { SubstrateSigningRequest } from "@core/domains/signing/types"
 import { isJsonPayload } from "@core/util/isJsonPayload"
 import { CloudOffIcon, RefreshCwIcon, XCircleIcon } from "@talismn/icons"
+import { hexToNumber } from "@talismn/util"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { api } from "@ui/api"
 import { PopupFooter, PopupHeader, PopupLayout } from "@ui/apps/popup/Layout/PopupLayout"
 import { AppPill } from "@ui/components/AppPill"
@@ -55,6 +57,42 @@ const getFailureCopy = (t: TFunction, kind: FailureKind, network: string) => {
   }
 }
 
+const NetworkVersions: FC<{
+  networkId: string
+  expectedSpecVersion: number
+  failureCount: number
+}> = ({ networkId, expectedSpecVersion, failureCount }) => {
+  const { t } = useTranslation()
+  const { data, isError } = useQuery({
+    queryKey: ["PayloadMetadataFailure", "state_getRuntimeVersion", networkId, failureCount],
+    queryFn: () => api.subSend<{ specVersion: number }>(networkId, "state_getRuntimeVersion", []),
+    placeholderData: keepPreviousData,
+    staleTime: Infinity,
+    retry: false,
+  })
+
+  return (
+    <dl className="m-0 mt-12 w-full max-w-[34ch] divide-y divide-grey-800 rounded-sm bg-grey-850 text-sm">
+      <div className="flex items-center justify-between gap-8 px-8 py-6">
+        <dt className="text-body-secondary">{t("Expected network version")}</dt>
+        <dd className="m-0 text-body tabular-nums">{expectedSpecVersion}</dd>
+      </div>
+      <div className="flex items-center justify-between gap-8 px-8 py-6">
+        <dt className="text-body-secondary">{t("Current network version")}</dt>
+        <dd className="m-0 text-body tabular-nums">
+          {data ? (
+            data.specVersion
+          ) : isError ? (
+            t("Unknown")
+          ) : (
+            <span className="inline-block h-[1em] w-[7ch] animate-pulse rounded-xs bg-grey-700 align-middle" />
+          )}
+        </dd>
+      </div>
+    </dl>
+  )
+}
+
 export const PayloadMetadataFailure: FC<{
   signingRequest: SubstrateSigningRequest
   error: unknown
@@ -91,6 +129,13 @@ export const PayloadMetadataFailure: FC<{
         </div>
         <h1 className="m-0 max-w-[28ch] font-bold text-body text-lg leading-base">{title}</h1>
         <p className="mt-6 max-w-[34ch] text-body-secondary text-sm leading-paragraph">{body}</p>
+        {kind === "runtime_mismatch" && network && isJsonPayload(payload) && (
+          <NetworkVersions
+            networkId={network.id}
+            expectedSpecVersion={hexToNumber(payload.specVersion)}
+            failureCount={failureCount}
+          />
+        )}
       </div>
       <PopupFooter>
         {kind === "invalid" ? (
