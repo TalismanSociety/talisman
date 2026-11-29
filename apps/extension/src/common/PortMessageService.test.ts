@@ -1,5 +1,5 @@
 import { classifyError } from "@common/analytics/errorCategory"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import PortMessageService from "./PortMessageService"
 
@@ -12,7 +12,10 @@ const rejectionOf = (data: Record<string, unknown>) => {
 }
 
 const connect = vi.mocked(chrome.runtime.connect)
-const openedPorts = () => connect.mock.results.map((result) => result.value as chrome.runtime.Port)
+const openedPorts = () =>
+  connect.mock.results
+    .filter((result) => result.type === "return")
+    .map((result) => result.value as chrome.runtime.Port)
 const postedTo = (port: chrome.runtime.Port) =>
   vi
     .mocked(port.postMessage)
@@ -48,18 +51,24 @@ describe("PortMessageService when the background restarts", () => {
     connect.mockClear()
   })
 
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+
   it("keeps a subscription's updates coming on the new connection", async () => {
     const service = new PortMessageService()
     const subscriber = vi.fn()
     service.subscribe("pri(accounts.subscribe)", null, subscriber)
     await settle()
-    const [subscription] = postedTo(openedPorts()[0])
+    const [before] = postedTo(openedPorts()[0])
 
     await restartBackground()
-    service.handleResponse({ id: subscription.id, subscription: ["after restart"] } as never)
+    const [after] = postedTo(openedPorts()[1])
+    service.handleResponse({ id: after.id, subscription: ["after restart"] } as never)
 
-    expect(openedPorts()).toHaveLength(2)
-    expect(postedTo(openedPorts()[1])).toEqual([subscription])
+    expect(after).toEqual({ ...before, id: expect.any(String) })
+    expect(after.id).not.toBe(before.id)
     expect(subscriber).toHaveBeenCalledWith(["after restart"])
   })
 
@@ -80,6 +89,29 @@ describe("PortMessageService when the background restarts", () => {
     ])
   })
 
+  it("resumes subscriptions on the first connection that works after the background stayed unreachable", async () => {
+    vi.useFakeTimers()
+    const service = new PortMessageService()
+    service.subscribe("pri(accounts.subscribe)", null, vi.fn())
+    await vi.advanceTimersByTimeAsync(0)
+    const wakeup = vi
+      .spyOn(chrome.runtime, "sendMessage")
+      .mockRejectedValue(new Error("Could not establish connection"))
+
+    openedPorts()[0].disconnect()
+    const failure = service.sendMessage("pri(keepalive)").catch((cause: unknown) => cause)
+    await vi.advanceTimersByTimeAsync(10_000)
+    wakeup.mockResolvedValue({ status: "awake" } as never)
+    service.sendMessage("pri(keepalive)").catch(() => {})
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(classifyError(await failure)).toBe("background_disconnected")
+    expect(postedTo(openedPorts()[1]).map(({ message }) => message)).toEqual([
+      "pri(accounts.subscribe)",
+      "pri(keepalive)",
+    ])
+  })
+
   it("does not resume a subscription the page already closed", async () => {
     const service = new PortMessageService()
     const unsubscribe = service.subscribe("pri(accounts.subscribe)", null, vi.fn())
@@ -89,6 +121,19 @@ describe("PortMessageService when the background restarts", () => {
     await restartBackground()
 
     expect(postsOf("pri(accounts.subscribe)")).toHaveLength(1)
+  })
+
+  it("does not send a subscription the page closed while reconnecting", async () => {
+    const service = new PortMessageService()
+    service.subscribe("pri(sites.subscribe)", null, vi.fn())
+    await settle()
+
+    openedPorts()[0].disconnect()
+    const unsubscribe = service.subscribe("pri(accounts.subscribe)", null, vi.fn())
+    unsubscribe()
+    await settle()
+
+    expect(postsOf("pri(accounts.subscribe)")).toHaveLength(0)
   })
 
   it("does not repeat a password change that was running", async () => {
@@ -113,7 +158,19 @@ describe("PortMessageService when the background restarts", () => {
 
     await restartBackground()
 
-    const error = await failure
-    expect(classifyError(error)).toBe("background_disconnected")
+    expect(classifyError(await failure)).toBe("background_disconnected")
+  })
+
+  it("fails a request as a lost connection when the page cannot open a port", async () => {
+    vi.useFakeTimers()
+    vi.spyOn(chrome.runtime, "connect").mockImplementation(() => {
+      throw new Error("Extension context invalidated.")
+    })
+    const service = new PortMessageService()
+
+    const failure = service.sendMessage("pri(keepalive)").catch((cause: unknown) => cause)
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(classifyError(await failure)).toBe("background_disconnected")
   })
 })
