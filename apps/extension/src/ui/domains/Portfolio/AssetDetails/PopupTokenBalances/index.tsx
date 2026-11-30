@@ -17,6 +17,7 @@ export const PopupTokenBalances = ({ balances, tokenId }: TokenBalancesParams) =
     summary,
     token,
     detailRows,
+    gammaLent,
     status,
   } = useTokenBalances({
     tokenId,
@@ -34,6 +35,7 @@ export const PopupTokenBalances = ({ balances, tokenId }: TokenBalancesParams) =
       balances={balances}
       detailRowsLength={detailRows.length}
       chainOrNetworkId={chainOrNetwork.id}
+      gammaLent={gammaLent}
     >
       {isUniswapV2LpToken &&
         balances.each

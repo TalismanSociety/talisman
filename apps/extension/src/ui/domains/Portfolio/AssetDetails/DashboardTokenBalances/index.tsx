@@ -12,7 +12,7 @@ type TokenBalancesParams = {
 }
 
 export const TokenBalances = ({ balances, tokenId }: TokenBalancesParams) => {
-  const { network, summary, token, detailRows, status } = useTokenBalances({
+  const { network, summary, token, detailRows, gammaLent, status } = useTokenBalances({
     tokenId,
     balances,
   })
@@ -29,6 +29,7 @@ export const TokenBalances = ({ balances, tokenId }: TokenBalancesParams) => {
       balances={balances}
       detailRowsLength={detailRows.length}
       chainOrNetworkId={network.id}
+      gammaLent={gammaLent}
       summary={summary}
       status={status}
       symbol={token.symbol}

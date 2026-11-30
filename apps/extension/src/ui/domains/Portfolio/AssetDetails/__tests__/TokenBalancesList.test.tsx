@@ -1,6 +1,6 @@
 import { Balance, type BalanceJson, Balances } from "@talismn/balances"
 import type { Network, SubGammaToken } from "@talismn/chaindata-provider"
-import { render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 import { TokenBalances } from "../DashboardTokenBalances"
@@ -9,6 +9,9 @@ import { PopupTokenBalances } from "../PopupTokenBalances"
 const ADDRESS = "5Fo2v1deBHBzANPFNHf9rCYfGcgSLy8PbPJUg4vwqCN1wzG3"
 const OPEN_HOTKEY = "5ExmGpYdT5fK5TAuj3FtGRzKz8ff7BnMjBGudMe3mxUokHns"
 const PAUSED_HOTKEY = "5DbyUgUAG9pNHUUB4QePh7mJmuuUE1aLaFJrvuMpVxJCP5Ck"
+const LENT_HOTKEY = "5CPkt5tjuFfQDENcm2PCWz9vc5KesW9b4oRfg8zVNX9vC51F"
+const OTHER_COLDKEY = "5F4oDYTCPv7MbVspR74DHfPRG7jXC45hC32NakodepKmgvT6"
+const SECOND_ACCOUNT = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY"
 
 const network = { id: "bittensor", name: "Bittensor", platform: "polkadot" } as Network
 
@@ -30,29 +33,39 @@ const deposit = (
   hotkey: string,
   balance: string,
   spendable: string,
-  dailySpendCap: string | null
+  dailySpendCap: string | null,
+  hotkeyOwner?: string
 ) => ({
   type: "reserved",
   label: `gamma-deposit:${hotkey}`,
   amount: balance,
-  meta: { type: "gamma-deposit", hotkey, spendable, dailySpendCap },
+  meta: {
+    type: "gamma-deposit",
+    hotkey,
+    spendable,
+    dailySpendCap,
+    ...(hotkeyOwner ? { hotkeyOwner } : {}),
+  },
 })
 
-const balances = new Balances([
-  new Balance(
-    {
-      source: "substrate-gamma",
-      status: "live",
-      networkId: "bittensor",
-      address: ADDRESS,
-      tokenId: token.id,
-      values: [
-        deposit(OPEN_HOTKEY, "154770370", "154770370", null),
-        deposit(PAUSED_HOTKEY, "2000000000", "0", "0"),
-      ],
-    } as BalanceJson,
-    { tokens: { [token.id]: token } }
-  ),
+const toBalances = (values: ReturnType<typeof deposit>[]) =>
+  new Balances([
+    new Balance(
+      {
+        source: "substrate-gamma",
+        status: "live",
+        networkId: "bittensor",
+        address: ADDRESS,
+        tokenId: token.id,
+        values,
+      } as BalanceJson,
+      { tokens: { [token.id]: token } }
+    ),
+  ])
+
+const balances = toBalances([
+  deposit(OPEN_HOTKEY, "154770370", "154770370", null),
+  deposit(PAUSED_HOTKEY, "2000000000", "0", "0"),
 ])
 
 vi.mock("@ui/state/chaindata", () => ({
@@ -72,7 +85,9 @@ vi.mock("@ui/state/fiatFromUsd", () => ({ useFiatFromUsd: (usd: number) => usd }
 vi.mock("@ui/state/bittensor", () => ({
   useBittensorValidator: () => ({ status: "loaded", data: null }),
 }))
-vi.mock("@ui/state/accounts", () => ({ useAccounts: () => [{ address: ADDRESS }] }))
+vi.mock("@ui/state/accounts", () => ({
+  useAccounts: () => [{ address: ADDRESS }, { address: SECOND_ACCOUNT }],
+}))
 vi.mock("@ui/domains/Portfolio/usePortfolioNavigation", () => ({
   usePortfolioNavigation: () => ({ selectedAccount: { address: ADDRESS } }),
 }))
@@ -119,5 +134,34 @@ describe.each([
     expect(openRow).not.toContain("Paused")
 
     await waitFor(() => expect(screen.getAllByText(/face value/).map(textOf)).toEqual(faceValues))
+    expect(screen.queryByText("Lent")).toBeNull()
+  })
+
+  it("tags a deposit on an API key linked outside the wallet as lent and shows the lent subtotal", async () => {
+    render(
+      <View
+        tokenId={token.id}
+        balances={toBalances([
+          deposit(OPEN_HOTKEY, "154770370", "154770370", null, ADDRESS),
+          deposit(PAUSED_HOTKEY, "2000000000", "0", "0", SECOND_ACCOUNT),
+          deposit(LENT_HOTKEY, "3504019047047", "3504019047047", null, OTHER_COLDKEY),
+        ])}
+      />
+    )
+
+    expect(rowTextOf("5CPkt5…9vC51F")).toContain("Lent")
+    expect(rowTextOf("5ExmGp…UokHns")).not.toContain("Lent")
+    expect(rowTextOf("5DbyUg…JCP5Ck")).not.toContain("Lent")
+    const header = screen.getByText("SN53 engy credits").parentElement?.parentElement
+    expect(header && textOf(header)).toContain("Lent 3,504 γSN53")
+
+    const [, tag] = screen.getAllByText("Lent")
+    expect(textOf(tag)).toBe("Lent")
+    fireEvent.focus(tag)
+    expect(
+      await screen.findByText(
+        "You own this. Their API key can spend it. Move it back any time; spent gamma isn't returned."
+      )
+    ).toBeTruthy()
   })
 })

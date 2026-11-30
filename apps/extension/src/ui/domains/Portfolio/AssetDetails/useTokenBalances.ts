@@ -5,9 +5,11 @@ import {
   type Balances,
   filterBaseLocks,
   findDTaoConvictionLock,
+  type GammaDepositOwnership,
   type GammaDepositStatus,
   getBalanceId,
   getGammaDeposits,
+  getGammaLent,
   getLockTitle,
   isDTaoClaimableLock,
   isEvmMirrorWithdrawableLock,
@@ -31,6 +33,7 @@ export type GammaDepositRow = {
   spendable: BigNumber
   dailySpendCap: BigNumber | null
   status: GammaDepositStatus
+  ownership: GammaDepositOwnership
 }
 
 export type BalanceDetailRow = {
@@ -122,7 +125,7 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
       const token = b.token
       if (token?.type === "substrate-gamma")
         return getGammaDeposits(b.toJSON(), walletAddresses).map(
-          ({ hotkey, balance, spendable, dailySpendCap, status }) => ({
+          ({ hotkey, balance, spendable, dailySpendCap, status, ownership }) => ({
             key: `${b.id}-gamma-${hotkey}`,
             title: t("API key"),
             tokens: toTokens(balance, token.decimals),
@@ -135,6 +138,7 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
               dailySpendCap:
                 dailySpendCap === null ? null : toTokens(dailySpendCap, token.decimals),
               status,
+              ownership,
             },
             balance: b,
           })
@@ -177,12 +181,22 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
       .sort(sortBigBy("tokens", true))
   }, [summary, account, t, tokenBalances, tokenId, currency, walletAddresses])
 
+  const gammaLent = useMemo(() => {
+    if (token?.type !== "substrate-gamma") return null
+    const lent = tokenBalances.each.reduce(
+      (sum, b) => sum + getGammaLent(b.toJSON(), walletAddresses),
+      0n
+    )
+    return lent > 0n ? toTokens(lent, token.decimals) : null
+  }, [token, tokenBalances, walletAddresses])
+
   const status = useBalancesStatus(balances)
 
   return {
     summary,
     token,
     detailRows,
+    gammaLent,
     status,
     network,
   }

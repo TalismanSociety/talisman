@@ -1,4 +1,6 @@
+import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/components/Tooltip"
 import { Tokens } from "@ui/domains/Asset/Tokens"
+import type BigNumber from "bignumber.js"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -57,3 +59,32 @@ const DotSeparatedWrap = ({ children }: { children: ReactNode }) => (
     </div>
   </div>
 )
+
+export const GammaLentTag = () => {
+  const { t } = useTranslation()
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="shrink-0 rounded bg-body/10 px-3 py-1 font-light text-body-secondary text-tiny">
+          {t("Lent")}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>
+        {t(
+          "You own this. Their API key can spend it. Move it back any time; spent gamma isn't returned."
+        )}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
+export const GammaLentSubtotal = ({ tokens, symbol }: { tokens: BigNumber; symbol: string }) => {
+  const { t } = useTranslation()
+
+  return (
+    <div className="whitespace-nowrap text-body-secondary text-sm">
+      {t("Lent")} <Tokens amount={tokens} symbol={symbol} isBalance noCountUp />
+    </div>
+  )
+}

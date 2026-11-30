@@ -4,7 +4,7 @@ import type { BalancesStatus } from "@ui/hooks/useBalancesStatus"
 import { cn } from "@ui/util/cn"
 
 import { ConvictionLockHotkeyTag } from "../ConvictionLockHotkeyTag"
-import { GammaDepositSummary } from "../GammaDepositSummary"
+import { GammaDepositSummary, GammaLentTag } from "../GammaDepositSummary"
 import type { BalanceDetailRow } from "../useTokenBalances"
 import { AssetState } from "./AssetState"
 import { LockedExtra } from "./LockedExtra"
@@ -30,7 +30,14 @@ export const TokenBalancesDetailRow = ({
       <div>
         <AssetState
           title={row.title}
-          titleSuffix={row.hotkey ? <ConvictionLockHotkeyTag hotkey={row.hotkey} /> : undefined}
+          titleSuffix={
+            row.hotkey ? (
+              <span className="flex min-w-0 items-center gap-3">
+                <ConvictionLockHotkeyTag hotkey={row.hotkey} />
+                {row.gammaDeposit?.ownership === "lent" && <GammaLentTag />}
+              </span>
+            ) : undefined
+          }
           description={row.description}
           render
           address={row.address}
