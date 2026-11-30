@@ -1,5 +1,6 @@
 import { Balance, type BalanceJson, Balances } from "@talismn/balances"
 import type { Network, SubGammaToken } from "@talismn/chaindata-provider"
+import type { TokenRates } from "@talismn/token-rates"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
@@ -48,6 +49,9 @@ const deposit = (
   },
 })
 
+// 1 gamma is 1 USD: in AUD it takes TAO's AUD/USD cross rate
+const GAMMA_RATES = { aud: { price: 1.5 } } as TokenRates
+
 const toBalances = (values: ReturnType<typeof deposit>[]) =>
   new Balances([
     new Balance(
@@ -59,7 +63,7 @@ const toBalances = (values: ReturnType<typeof deposit>[]) =>
         tokenId: token.id,
         values,
       } as BalanceJson,
-      { tokens: { [token.id]: token } }
+      { tokens: { [token.id]: token }, tokenRates: { [token.id]: GAMMA_RATES } }
     ),
   ])
 
@@ -75,7 +79,7 @@ vi.mock("@ui/state/chaindata", () => ({
   useNetworksMapById: () => ({ [network.id]: network }),
 }))
 vi.mock("@ui/state/settings", () => ({
-  useSelectedCurrency: () => "usd",
+  useSelectedCurrency: () => "aud",
   useSettingValue: () => false,
 }))
 vi.mock("@ui/state/tokenRates", () => ({
@@ -114,14 +118,17 @@ const rowTextOf = (hotkey: string) => {
   return textOf(row)
 }
 
-const ROW_FACE_VALUES = ["≈ $2.00 face value", "≈ $0.15 face value"]
+const fiatTextsIn = (container: HTMLElement) =>
+  [...container.querySelectorAll<HTMLElement>(".fiat")].map(textOf)
+
+const ROW_FIAT = ["A$3.00", "A$0.23"]
 
 describe.each([
-  ["dashboard", TokenBalances, ["≈ $2.15 face value", ...ROW_FACE_VALUES]],
-  ["popup", PopupTokenBalances, ROW_FACE_VALUES],
-])("%s TokenBalancesList for gamma credits", (_, View, faceValues) => {
-  it("lists one row per deposit with its API key, spendable amount and cap", async () => {
-    render(<View tokenId={token.id} balances={balances} />)
+  ["dashboard", TokenBalances, ["A$3.23", ...ROW_FIAT]],
+  ["popup", PopupTokenBalances, ROW_FIAT],
+])("%s TokenBalancesList for gamma credits", (_, View, fiatTexts) => {
+  it("lists one row per deposit with its API key, spendable amount, cap and fiat", async () => {
+    const { container } = render(<View tokenId={token.id} balances={balances} />)
 
     const pausedRow = rowTextOf("5DbyUg…JCP5Ck")
     expect(pausedRow).toContain("Spendable 0 γSN53")
@@ -133,7 +140,7 @@ describe.each([
     expect(openRow).toContain("No cap")
     expect(openRow).not.toContain("Paused")
 
-    await waitFor(() => expect(screen.getAllByText(/face value/).map(textOf)).toEqual(faceValues))
+    await waitFor(() => expect(fiatTextsIn(container)).toEqual(fiatTexts))
     expect(screen.queryByText("Lent")).toBeNull()
   })
 

@@ -96,7 +96,6 @@ export const DashboardAssetRow: FC<{ balances: Balances; noCountUp?: boolean }> 
             tokens={summary.lockedTokens}
             fiat={summary.lockedFiat}
             symbol={isUniswapV2LpToken ? "" : token.symbol}
-            isGammaCredit={token.type === "substrate-gamma"}
             balancesStatus={status}
             className={cn(
               "noPadRight",

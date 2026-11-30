@@ -2,7 +2,6 @@ import type { TokenId } from "@talismn/chaindata-provider"
 import { LockIcon } from "@talismn/icons"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/components/Tooltip"
 import { Fiat } from "@ui/domains/Asset/Fiat"
-import { GammaFaceValue } from "@ui/domains/Asset/GammaFaceValue"
 import { Tokens } from "@ui/domains/Asset/Tokens"
 import type { BalancesStatus } from "@ui/hooks/useBalancesStatus"
 import { cn } from "@ui/util/cn"
@@ -93,13 +92,7 @@ export const TokenBalancesDetailRow = ({
           ) : null}
         </div>
         <div className="text-xs">
-          {row.gammaDeposit ? (
-            <GammaFaceValue tokens={row.tokens} />
-          ) : row.fiat === null ? (
-            "-"
-          ) : (
-            <Fiat amount={row.fiat} isBalance />
-          )}
+          {row.fiat === null ? "-" : <Fiat amount={row.fiat} isBalance />}
         </div>
       </div>
     </div>

@@ -53,7 +53,6 @@ export const TokenBalancesDetailRow = ({
           fiat={row.fiat}
           symbol={symbol}
           locked={row.locked}
-          isGammaCredit={!!row.gammaDeposit}
           balancesStatus={status}
           className={cn(
             (status.status === "fetching" || row.isLoading) && "animate-pulse transition-opacity"

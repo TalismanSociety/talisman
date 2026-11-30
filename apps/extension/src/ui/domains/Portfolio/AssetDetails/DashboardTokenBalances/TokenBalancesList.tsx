@@ -113,7 +113,6 @@ export const TokenBalancesList = ({
             fiat={summary.lockedFiat}
             symbol={symbol}
             tooltip={isGammaCredit ? t("Credits") : t("Total Locked Balance")}
-            isGammaCredit={isGammaCredit}
             balancesStatus={status}
             className={cn(status.status === "fetching" && "animate-pulse transition-opacity")}
           />

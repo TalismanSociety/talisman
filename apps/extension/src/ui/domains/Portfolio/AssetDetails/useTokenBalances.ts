@@ -1,6 +1,7 @@
 import type { Address } from "@core/types/base"
 import {
   type Balance,
+  BalanceFormatter,
   type BalanceLockType,
   type Balances,
   filterBaseLocks,
@@ -129,7 +130,7 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
             key: `${b.id}-gamma-${hotkey}`,
             title: t("API key"),
             tokens: toTokens(balance, token.decimals),
-            fiat: null,
+            fiat: new BalanceFormatter(balance, token.decimals, b.rates).fiat(currency),
             locked: true,
             address: account ? undefined : b.address,
             hotkey,
