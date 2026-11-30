@@ -49,7 +49,7 @@ describe("fetchTokenRates", () => {
 
   const config = { apiUrl: "https://test-api.example.com" }
 
-  it("returns empty object when no tokens have coingeckoIds", async () => {
+  it("returns a null rate for every token when no token has a coingeckoId", async () => {
     const mockFetch = mockFetchJson([])
     vi.stubGlobal("fetch", mockFetch)
 
@@ -58,7 +58,7 @@ describe("fetchTokenRates", () => {
     }
 
     const result = await fetchTokenRates(tokens, ["usd"], config)
-    expect(result).toEqual({})
+    expect(result).toEqual({ "no-cg": null })
     expect(mockFetch).not.toHaveBeenCalled()
   })
 
@@ -408,6 +408,16 @@ describe("fetchTokenRates — gamma credits", () => {
     })
   })
 
+  it("is null without a request when the list holds only gamma", async () => {
+    const mockFetch = mockFetchJson([])
+    vi.stubGlobal("fetch", mockFetch)
+
+    const result = await fetchTokenRates({ [GAMMA_ID]: gamma }, ["usd"], config)
+
+    expect(result).toEqual({ [GAMMA_ID]: null })
+    expect(mockFetch).not.toHaveBeenCalled()
+  })
+
   it("is null when the native token has no coingeckoId (testnet)", async () => {
     const testnetTaoId = subNativeTokenId("bittensor-testnet")
     const testnetGammaId = subGammaTokenId("bittensor-testnet", 25)
@@ -490,8 +500,7 @@ describe("fetchTokenRates — LP tokens", () => {
     }
 
     const result = await fetchTokenRates(tokens, ["usd"], config)
-    // No coingeckoIds to fetch → returns empty
-    expect(result).toEqual({})
+    expect(result).toEqual({ "lp-polygon": null })
     expect(mockFetch).not.toHaveBeenCalled()
   })
 

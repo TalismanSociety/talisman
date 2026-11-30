@@ -84,7 +84,10 @@ export async function fetchTokenRates(
   const coingeckoIds = Object.keys(coingeckoIdToTokenIds).sort()
 
   // skip network request if there is nothing for us to fetch
-  if (coingeckoIds.length < 1) return {}
+  if (coingeckoIds.length < 1)
+    return Object.fromEntries(
+      Object.keys(tokens).map((tokenId): [TokenId, TokenRates | null] => [tokenId, null])
+    ) as TokenRatesList
 
   // If `currencyIds` includes `tao`, we need to always fetch the `bittensor` coingeckoId and the `usd` currency,
   // we can use these to calculate the currency rate for TAO relative to all other tokens.
