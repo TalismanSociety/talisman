@@ -34,6 +34,23 @@ describe("getTokensForRates", () => {
     expect(Object.keys(result).sort()).toEqual([GAMMA_ID, TAO_ID, dot.id].sort())
   })
 
+  it("keeps the native token of an active alpha token when the native token is off", () => {
+    const alpha = {
+      id: "bittensor:substrate-dtao:25",
+      type: "substrate-dtao",
+      networkId: "bittensor",
+    } as Token
+    const result = getTokensForRates(
+      { ...allTokens, [alpha.id]: alpha },
+      { [TAO_ID]: false, [GAMMA_ID]: false, [alpha.id]: true, [dot.id]: false },
+      networks,
+      {},
+      []
+    )
+
+    expect(Object.keys(result).sort()).toEqual([TAO_ID, alpha.id].sort())
+  })
+
   it("returns only the active tokens when no gamma token is active", () => {
     const result = getTokensForRates(
       allTokens,
