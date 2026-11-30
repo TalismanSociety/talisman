@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { FetchBalanceResults, TokensWithAddresses } from "../../types/IBalanceModule"
 import { fetchGammaHotkeyOwners, fetchOwnedGammaDeposits, type GammaDeposit } from "./chain"
-import { getGammaSpendable } from "./deposits"
+import { getGammaDeposits, getGammaSpendable } from "./deposits"
 import { subscribeBalances } from "./subscribeBalances"
 
 vi.mock("./chain", async (importOriginal) => ({
@@ -14,6 +14,7 @@ vi.mock("./chain", async (importOriginal) => ({
 
 const COLDKEY = "5Fo2v1deBHBzANPFNHf9rCYfGcgSLy8PbPJUg4vwqCN1wzG3"
 const HOTKEY = "5ExmGpDd1cziNENNaogDUA6RCNUvtp3aGjag53KRGEUokHns"
+const OTHER_COLDKEY = "5F4oDYTCPv7MbVspR74DHfPRG7jXC45hC32NakodepKmgvT6"
 
 const depositsWithSpendable = (spendable: bigint): GammaDeposit[] => [
   {
@@ -92,6 +93,27 @@ describe("substrate-gamma subscribeBalances", () => {
 
     await vi.advanceTimersByTimeAsync(30_000)
     expect(spendables()).toEqual([[154770370n], [100000000n]])
+
+    subscription.unsubscribe()
+  })
+  it("emits when only the coldkey linked to an API key changes", async () => {
+    vi.mocked(fetchOwnedGammaDeposits).mockResolvedValue(
+      new Map([[COLDKEY, depositsWithSpendable(154770370n)]])
+    )
+    vi.mocked(fetchGammaHotkeyOwners)
+      .mockResolvedValueOnce(new Map([[HOTKEY, COLDKEY]]))
+      .mockResolvedValueOnce(new Map([[HOTKEY, OTHER_COLDKEY]]))
+
+    const emits: FetchBalanceResults[] = []
+    const subscription = subscribe().subscribe((results) => emits.push(results))
+    const ownerships = () =>
+      emits.map(({ success }) =>
+        success.flatMap((balance) => getGammaDeposits(balance, []).map((d) => d.ownership))
+      )
+
+    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(ownerships()).toEqual([["balance"], ["lent"]])
 
     subscription.unsubscribe()
   })

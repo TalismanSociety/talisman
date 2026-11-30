@@ -39,7 +39,7 @@ const printBalances = ({ success, errors, dynamicTokens }: FetchBalanceResults) 
     `balances ${success.length}, errors ${errors.length}, dynamic tokens ${dynamicTokens?.length ?? 0}`
   )
   for (const balance of success) {
-    const deposits = getGammaDeposits(balance)
+    const deposits = getGammaDeposits(balance, COLDKEYS)
     const total = deposits.reduce((sum, deposit) => sum + deposit.balance, 0n)
     log.log(`  ${balance.address} ${balance.tokenId} total ${total}`)
     for (const { hotkey, balance: amount, spendable, dailySpendCap, status } of deposits)

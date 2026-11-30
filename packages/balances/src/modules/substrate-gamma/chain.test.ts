@@ -159,7 +159,8 @@ const statusesByNetuid = (coldkey: string, deposits: GammaDeposit[]) =>
       )
       return [
         netuid,
-        balance && getGammaDeposits(balance).map(({ hotkey, status }) => ({ hotkey, status })),
+        balance &&
+          getGammaDeposits(balance, [coldkey]).map(({ hotkey, status }) => ({ hotkey, status })),
       ]
     })
   )

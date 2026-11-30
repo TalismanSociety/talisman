@@ -16,6 +16,7 @@ import type { TokenId } from "@talismn/chaindata-provider"
 import { planckToTokens } from "@talismn/util"
 import { cleanupNomPoolName } from "@ui/domains/Staking/helpers"
 import { useBalancesStatus } from "@ui/hooks/useBalancesStatus"
+import { useAccounts } from "@ui/state/accounts"
 import { useNetworkById, useToken } from "@ui/state/chaindata"
 import { useSelectedCurrency } from "@ui/state/settings"
 import { sortBigBy } from "@ui/util/bigHelper"
@@ -67,6 +68,9 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
 
   const currency = useSelectedCurrency()
 
+  const accounts = useAccounts()
+  const walletAddresses = useMemo(() => accounts.map(({ address }) => address), [accounts])
+
   const detailRows = useMemo((): BalanceDetailRow[] => {
     if (!summary) return []
 
@@ -117,7 +121,7 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
     const reserved = tokenBalances.each.flatMap((b): BalanceDetailRow[] => {
       const token = b.token
       if (token?.type === "substrate-gamma")
-        return getGammaDeposits(b.toJSON()).map(
+        return getGammaDeposits(b.toJSON(), walletAddresses).map(
           ({ hotkey, balance, spendable, dailySpendCap, status }) => ({
             key: `${b.id}-gamma-${hotkey}`,
             title: t("API key"),
@@ -171,7 +175,7 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
     return [...available, ...locked, ...reserved, ...staked]
       .filter((row) => row?.tokens.gt(0))
       .sort(sortBigBy("tokens", true))
-  }, [summary, account, t, tokenBalances, tokenId, currency])
+  }, [summary, account, t, tokenBalances, tokenId, currency, walletAddresses])
 
   const status = useBalancesStatus(balances)
 

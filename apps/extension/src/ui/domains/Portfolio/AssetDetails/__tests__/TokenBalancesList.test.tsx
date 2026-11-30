@@ -72,6 +72,7 @@ vi.mock("@ui/state/fiatFromUsd", () => ({ useFiatFromUsd: (usd: number) => usd }
 vi.mock("@ui/state/bittensor", () => ({
   useBittensorValidator: () => ({ status: "loaded", data: null }),
 }))
+vi.mock("@ui/state/accounts", () => ({ useAccounts: () => [{ address: ADDRESS }] }))
 vi.mock("@ui/domains/Portfolio/usePortfolioNavigation", () => ({
   usePortfolioNavigation: () => ({ selectedAccount: { address: ADDRESS } }),
 }))
