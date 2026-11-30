@@ -1,4 +1,9 @@
-import { evmErc20TokenId, type Token, type TokenId } from "@talismn/chaindata-provider"
+import {
+  evmErc20TokenId,
+  subNativeTokenId,
+  type Token,
+  type TokenId,
+} from "@talismn/chaindata-provider"
 
 import {
   SUPPORTED_CURRENCIES,
@@ -87,19 +92,18 @@ export async function fetchTokenRates(
   // We support showing balances in TAO just like we support BTC/ETH/DOT, but coingecko doesn't support TAO as a vs currency rate.
   // We can macgyver our own TOKEN<>TAO rate by combining the TOKEN<>USD data with the TAO<>USD data.
   const hasVsTao = currencyIds.includes("tao")
-  const [effectiveCoingeckoIds, effectiveCurrencyIds] = hasVsTao
-    ? [
-        [...new Set(coingeckoIds).add("bittensor")],
-        [
-          ...new Set(
-            // don't request `tao` from coingecko (we calculate it from `usd`)
-            currencyIds.filter((c) => c !== "tao")
-          )
-            // always include `usd` (so we can calculate `tao`)
-            .add("usd"),
-        ],
-      ]
-    : [coingeckoIds, currencyIds]
+  const hasGamma = Object.values(tokens).some((token) => token.type === "substrate-gamma")
+  const effectiveCoingeckoIds = hasVsTao
+    ? [...new Set(coingeckoIds).add("bittensor")]
+    : coingeckoIds
+  // don't request `tao` from coingecko (we calculate it from `usd`)
+  const effectiveCurrencyIds = hasVsTao
+    ? [...new Set(currencyIds.filter((c) => c !== "tao"))]
+    : [...currencyIds]
+  // the TAO and gamma rates are calculated from `usd`: fetch it last when it was not requested,
+  // so the rows stay aligned with `currencyIds` and the extra column can be dropped
+  const isUsdExtra = (hasVsTao || hasGamma) && !currencyIds.includes("usd")
+  if (isUsdExtra) effectiveCurrencyIds.push("usd")
 
   const response = await fetch(`${config.apiUrl}/token-rates`, {
     method: "POST",
@@ -150,13 +154,25 @@ export async function fetchTokenRates(
     })
   }
 
-  const tokenRates = parseTokenRatesFromApi(rawTokenRates, coingeckoIds, currencyIds)
+  const fetchedRates = parseTokenRatesFromApi(
+    rawTokenRates,
+    coingeckoIds,
+    isUsdExtra ? [...currencyIds, "usd"] : currencyIds
+  )
+  const getFetchedRates = (token: Token | undefined) => {
+    const coingeckoId = token && getPricedCoingeckoId(token)
+    return coingeckoId ? (fetchedRates[coingeckoId] ?? null) : null
+  }
 
   // build a TokenRatesList from the token prices result
   const ratesList: TokenRatesList = Object.fromEntries(
     Object.entries(tokens).map(([tokenId, token]) => {
-      const coingeckoId = getPricedCoingeckoId(token)
-      return [tokenId, coingeckoId ? (tokenRates[coingeckoId] ?? null) : null]
+      if (token.type === "substrate-gamma") {
+        const nativeToken = tokens[subNativeTokenId(token.networkId)]
+        return [tokenId, getGammaRates(getFetchedRates(nativeToken), currencyIds)]
+      }
+      const rates = getFetchedRates(token)
+      return [tokenId, isUsdExtra ? pickCurrencies(rates, currencyIds) : rates]
     })
   ) as TokenRatesList
 
@@ -164,11 +180,36 @@ export async function fetchTokenRates(
 }
 
 /**
- * Gamma credits are never priced, even when chaindata attaches a `coingeckoId`: they have no market,
- * so no fiat sum may count them. Replace this skip if a market ever exists.
+ * Gamma credits never query coingecko with their own id, even when chaindata attaches one:
+ * they have no market. Their rates come from the network's native token in `getGammaRates`.
  */
 const getPricedCoingeckoId = (token: Token) =>
   token.type === "substrate-gamma" ? undefined : token.coingeckoId
+
+/**
+ * One gamma credit is worth 1 USD, converted to each currency with the native token's (TAO's)
+ * market cross rate: `native[c] / native.usd`. A face value has no market cap or 24h change.
+ */
+const getGammaRates = (
+  nativeRates: TokenRates | null,
+  currencyIds: TokenRateCurrency[]
+): TokenRates | null => {
+  const nativeUsd = nativeRates?.usd?.price
+  if (typeof nativeUsd !== "number" || nativeUsd <= 0) return null
+
+  return Object.fromEntries(
+    currencyIds.map((currencyId) => {
+      const nativePrice = nativeRates?.[currencyId]?.price
+      return [
+        currencyId,
+        typeof nativePrice === "number" ? { price: nativePrice / nativeUsd } : null,
+      ]
+    })
+  ) as TokenRates
+}
+
+const pickCurrencies = (rates: TokenRates | null, currencyIds: TokenRateCurrency[]) =>
+  rates && (Object.fromEntries(currencyIds.map((c) => [c, rates[c] ?? null])) as TokenRates)
 
 // To save on bandwidth and work around response size limits, values are returned without json property names
 // (e.g. [[[12, 12332, 0.5]]] instead of { dot : {usd: { value: 12, marketCap: 12332, change24h: 0.5 }} })
