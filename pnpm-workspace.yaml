@@ -34,11 +34,9 @@ overrides:
   # types. The Transport API is stable across 6.x. devices follows transport.
   "@ledgerhq/devices": "8.19.0"
   "@ledgerhq/hw-transport": "6.37.0"
-  # .papi/descriptors declares an open `polkadot-api: >=2.0.0` peer range (papi codegen
-  # writes that file), which otherwise resolves to its own copy and ships a second
-  # polkadot-api — and a second sync-provider — in the bundle. Keep in sync with the
-  # polkadot-api version in the root package.json.
-  "polkadot-api": "3.3.0"
+  # @ledgerhq/devices and hw-app-eth pin semver 7.8.5, which otherwise ships next to the
+  # extension's own copy. Keep in sync with the semver version in apps/extension/package.json.
+  "semver@>=7.0.0 <8.0.0": "7.8.6"
   # @ethersproject/signing-key 5.7 pins elliptic 6.5.4, which has signature-forgery advisories
   "elliptic": ">=6.6.1 <7.0.0"
   # @ethersproject/providers 5.7 and 5.8 pin ws 7.4.6 and 8.18.0 (DoS advisories); lift each to its patched line

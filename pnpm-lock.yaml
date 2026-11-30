@@ -184,7 +184,7 @@ settings:
 overrides:
   '@ledgerhq/devices': 8.19.0
   '@ledgerhq/hw-transport': 6.37.0
-  polkadot-api: 3.3.0
+  semver@>=7.0.0 <8.0.0: 7.8.6
   elliptic: '>=6.6.1 <7.0.0'
   ws@>=7.0.0 <7.5.11: '>=7.5.11 <8.0.0'
   ws@>=8.0.0 <8.21.0: '>=8.21.0 <9.0.0'
@@ -257,7 +257,7 @@ importers:
   .papi/descriptors:
     dependencies:
       polkadot-api:
-        specifier: 3.3.0
+        specifier: '>=2.0.0'
         version: 3.3.0(bufferutil@4.0.8)(esbuild@0.28.2)(rxjs@7.8.2)(supports-color@10.2.2)
 
   apps/balances-bench:
@@ -2654,9 +2654,6 @@ packages:
 
   '@ledgerhq/live-env@4.2.0':
     resolution: {integrity: sha512-KM3k5A6m1N9DhNZajafpkc9dKUF65gHWrWNDzZQNyylk0p/qwRzEGiFxdugk4wkwjwAVCbnKOHwuCAXv6BUULA==}
-
-  '@ledgerhq/logs@6.19.0':
-    resolution: {integrity: sha512-kmWj18C7eTtuytdaWygzVrQm9EoD4YWuYnd/kY8stVBBAzRdJzrGlm013ijQF6I/kGLKlGY7JKmll6j32KGpfQ==}
 
   '@ledgerhq/logs@6.20.0':
     resolution: {integrity: sha512-Pp+s24tGEGR3ANA+qQM50vlAUH/SmAaxkpCw0pmYYUa/fcGggko+7c1+RvgpjA6PhB3XPKTmu9vQdVrROJXjuw==}
@@ -8184,11 +8181,6 @@ packages:
     resolution: {integrity: sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ==}
     hasBin: true
 
-  semver@7.8.5:
-    resolution: {integrity: sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA==}
-    engines: {node: '>=10'}
-    hasBin: true
-
   semver@7.8.6:
     resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
     engines: {node: '>=10'}
@@ -11096,7 +11088,7 @@ snapshots:
 
   '@ledgerhq/devices@8.19.0':
     dependencies:
-      semver: 7.8.5
+      semver: 7.8.6
 
   '@ledgerhq/domain-service@1.10.1(debug@4.4.3(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)':
     dependencies:
@@ -11134,7 +11126,7 @@ snapshots:
       '@ledgerhq/types-live': 6.133.0
       axios: 1.21.1(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       bignumber.js: 9.3.1
-      semver: 7.8.5
+      semver: 7.8.6
     optionalDependencies:
       react: 19.3.1
     transitivePeerDependencies:
@@ -11158,14 +11150,14 @@ snapshots:
       '@ledgerhq/devices': 8.19.0
       '@ledgerhq/errors': 6.37.0
       '@ledgerhq/hw-transport': 6.37.0
-      '@ledgerhq/logs': 6.19.0
+      '@ledgerhq/logs': 6.20.0
 
   '@ledgerhq/hw-transport-webusb@6.35.0':
     dependencies:
       '@ledgerhq/devices': 8.19.0
       '@ledgerhq/errors': 6.37.0
       '@ledgerhq/hw-transport': 6.37.0
-      '@ledgerhq/logs': 6.19.0
+      '@ledgerhq/logs': 6.20.0
 
   '@ledgerhq/hw-transport@6.37.0':
     dependencies:
@@ -11174,8 +11166,6 @@ snapshots:
       events: 3.3.0
 
   '@ledgerhq/live-env@4.2.0': {}
-
-  '@ledgerhq/logs@6.19.0': {}
 
   '@ledgerhq/logs@6.20.0': {}
 
@@ -14523,7 +14513,7 @@ snapshots:
       image-size: 2.0.4
       json-merge-patch: 1.0.2
       pino: 10.3.1
-      semver: 7.8.5
+      semver: 7.8.6
       source-map-support: 0.5.21
       upath: 3.0.8
       yargs: 17.7.3
@@ -17708,8 +17698,6 @@ snapshots:
       node-gyp-build: 4.8.4
 
   semver@6.3.2: {}
-
-  semver@7.8.5: {}
 
   semver@7.8.6: {}
 
