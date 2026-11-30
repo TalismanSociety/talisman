@@ -14,7 +14,7 @@ import {
   type GammaDeposit,
   GammaWireShapeError,
 } from "./chain"
-import { getGammaDeposits, getGammaLent, toGammaBalance } from "./deposits"
+import { getGammaDeposits, toGammaBalance } from "./deposits"
 
 const FIXTURES_DIR = path.join(import.meta.dirname, "__fixtures__")
 const fixtureHex = (name: string) =>
@@ -404,7 +404,6 @@ describe("recorded spec 497 API key owners", () => {
       if (!balance) throw new Error(`expected a balance on ${netuid}`)
       return {
         netuid,
-        lent: getGammaLent(balance, walletAddresses),
         deposits: getGammaDeposits(balance, walletAddresses).map(({ hotkey, ownership }) => ({
           hotkey,
           ownership,
@@ -417,7 +416,6 @@ describe("recorded spec 497 API key owners", () => {
     expect(await ownershipsOf(LENDER, [LENDER])).toEqual([
       {
         netuid: 117,
-        lent: 3504019047047n,
         deposits: [{ hotkey: LENT_HOTKEY, ownership: "lent" }],
       },
     ])
@@ -427,7 +425,6 @@ describe("recorded spec 497 API key owners", () => {
     expect(await ownershipsOf(PAUSED, [PAUSED])).toEqual([
       {
         netuid: 28,
-        lent: 0n,
         deposits: [
           { hotkey: "5Cw8VV3Hu78XGCCPm3kAjFPNadwnadgRQiAH5QeYNNnCbTGG", ownership: "balance" },
           { hotkey: "5CqaQ34dznCVTdrpcxoiTKcSTbZ87x3oSjJh5G1rTERmcCWK", ownership: "balance" },
@@ -435,7 +432,6 @@ describe("recorded spec 497 API key owners", () => {
       },
       {
         netuid: 53,
-        lent: 0n,
         deposits: [
           { hotkey: "5Co2v4ET4pZ4ikB7s5CDDSxjhaGuTf2rUqRhrjt8H8WTTQ1A", ownership: "balance" },
           { hotkey: "5CqaQ34dznCVTdrpcxoiTKcSTbZ87x3oSjJh5G1rTERmcCWK", ownership: "balance" },
@@ -446,7 +442,7 @@ describe("recorded spec 497 API key owners", () => {
 
   it("keeps the lent deposit as balance when the wallet holds the coldkey linked to its API key", async () => {
     expect(await ownershipsOf(LENDER, [LENDER, LENT_HOTKEY_OWNER])).toEqual([
-      { netuid: 117, lent: 0n, deposits: [{ hotkey: LENT_HOTKEY, ownership: "balance" }] },
+      { netuid: 117, deposits: [{ hotkey: LENT_HOTKEY, ownership: "balance" }] },
     ])
   })
 })

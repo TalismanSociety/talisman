@@ -10,7 +10,6 @@ import {
   type GammaDepositStatus,
   getBalanceId,
   getGammaDeposits,
-  getGammaLent,
   getLockTitle,
   isDTaoClaimableLock,
   isEvmMirrorWithdrawableLock,
@@ -183,13 +182,9 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
   }, [summary, account, t, tokenBalances, tokenId, currency, walletAddresses])
 
   const gammaLent = useMemo(() => {
-    if (token?.type !== "substrate-gamma") return null
-    const lent = tokenBalances.each.reduce(
-      (sum, b) => sum + getGammaLent(b.toJSON(), walletAddresses),
-      0n
-    )
-    return lent > 0n ? toTokens(lent, token.decimals) : null
-  }, [token, tokenBalances, walletAddresses])
+    const lent = detailRows.filter((row) => row.gammaDeposit?.ownership === "lent")
+    return lent.length ? BigNumber.sum(...lent.map((row) => row.tokens)) : null
+  }, [detailRows])
 
   const status = useBalancesStatus(balances)
 

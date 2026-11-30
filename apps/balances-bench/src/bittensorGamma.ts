@@ -3,7 +3,6 @@ import "./common/polyfills"
 import {
   type FetchBalanceResults,
   getGammaDeposits,
-  getGammaLent,
   SubGammaBalanceModule,
 } from "@talismn/balances"
 import type { ChainConnectorDotStub } from "@talismn/chain-connectors"
@@ -43,10 +42,9 @@ const printBalances = ({ success, errors, dynamicTokens }: FetchBalanceResults) 
   )
   for (const balance of success) {
     const deposits = getGammaDeposits(balance, COLDKEYS)
-    const total = deposits.reduce((sum, deposit) => sum + deposit.balance, 0n)
-    log.log(
-      `  ${balance.address} ${balance.tokenId} total ${total} lent ${getGammaLent(balance, COLDKEYS)}`
-    )
+    const sum = (list: typeof deposits) => list.reduce((total, { balance }) => total + balance, 0n)
+    const lent = sum(deposits.filter(({ ownership }) => ownership === "lent"))
+    log.log(`  ${balance.address} ${balance.tokenId} total ${sum(deposits)} lent ${lent}`)
     for (const [i, deposit] of deposits.entries()) {
       const { hotkey, balance: amount, spendable, dailySpendCap, status, ownership } = deposit
       const meta = balance.values?.[i]?.meta as { hotkeyOwner?: string } | undefined

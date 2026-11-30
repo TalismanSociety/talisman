@@ -110,11 +110,3 @@ export const getGammaDeposits = (
 
 export const getGammaSpendable = (balance: Pick<IBalance, "values">): bigint =>
   readDeposits(balance).reduce((sum, { amounts }) => sum + amounts.spendable, 0n)
-
-export const getGammaLent = (
-  balance: Pick<IBalance, "address" | "values">,
-  walletAddresses: readonly string[]
-): bigint =>
-  getGammaDeposits(balance, walletAddresses)
-    .filter(({ ownership }) => ownership === "lent")
-    .reduce((sum, deposit) => sum + deposit.balance, 0n)

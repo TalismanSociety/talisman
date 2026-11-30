@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import { Balance } from "../../classes/Balance"
 import { getValueId } from "../../types"
 import type { GammaDeposit } from "./chain"
-import { getGammaDeposits, getGammaLent, getGammaSpendable, toGammaBalance } from "./deposits"
+import { getGammaDeposits, getGammaSpendable, toGammaBalance } from "./deposits"
 
 const COLDKEY = "5Fo2v1deBHBzANPFNHf9rCYfGcgSLy8PbPJUg4vwqCN1wzG3"
 const HOTKEY_A = "5ExmGpDd1cziNENNaogDUA6RCNUvtp3aGjag53KRGEUokHns"
@@ -105,27 +105,6 @@ describe("gamma deposits", () => {
       "gamma-deposit:5CiVZ2VFrM7N6dmkCbnhrq6jaCp75jxMADAqPo1hv5oizGnt::reserved::::",
     ])
   })
-
-  it("sums the lent deposits of a balance", () => {
-    const json = toGammaBalance(
-      COLDKEY,
-      subGammaTokenId("bittensor", 117),
-      [
-        { netuid: 117, hotkey: HOTKEY_A, balance: 300n, spendable: 300n, dailySpendCap: null },
-        { netuid: 117, hotkey: HOTKEY_B, balance: 200n, spendable: 200n, dailySpendCap: null },
-        { netuid: 117, hotkey: HOTKEY_C, balance: 100n, spendable: 100n, dailySpendCap: null },
-      ],
-      new Map([
-        [HOTKEY_A, OTHER_COLDKEY],
-        [HOTKEY_B, COLDKEY],
-        [HOTKEY_C, OTHER_COLDKEY],
-      ])
-    )
-    if (!json) throw new Error("expected a balance")
-
-    expect(getGammaLent(json, [COLDKEY])).toBe(400n)
-    expect(getGammaLent(json, [COLDKEY, OTHER_COLDKEY])).toBe(0n)
-  })
 })
 
 const OTHER_COLDKEY = "5F4oDYTCPv7MbVspR74DHfPRG7jXC45hC32NakodepKmgvT6"
@@ -162,7 +141,6 @@ describe("gamma deposit ownership", () => {
       expect(getGammaDeposits(json, walletAddresses).map((deposit) => deposit.ownership)).toEqual([
         ownership,
       ])
-      expect(getGammaLent(json, walletAddresses)).toBe(ownership === "lent" ? 10n : 0n)
     }
   )
 
