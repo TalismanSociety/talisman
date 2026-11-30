@@ -71,7 +71,7 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
 
   const currency = useSelectedCurrency()
 
-  const accounts = useAccounts()
+  const accounts = useAccounts("owned")
   const walletAddresses = useMemo(() => accounts.map(({ address }) => address), [accounts])
 
   const detailRows = useMemo((): BalanceDetailRow[] => {

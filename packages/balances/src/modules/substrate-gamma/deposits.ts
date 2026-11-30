@@ -18,7 +18,11 @@ type GammaDepositMeta = {
 
 export type GammaDepositStatus = "open" | "capped" | "paused"
 
-/** "lent": the API key is linked to a coldkey outside this wallet, which can spend the deposit */
+/**
+ * "lent": the API key is linked to a coldkey that can spend the deposit and is neither the funder
+ * nor in `walletAddresses`, and the key itself is not in `walletAddresses`. Pass the accounts the
+ * user controls: a watch-only account is outside the wallet.
+ */
 export type GammaDepositOwnership = "balance" | "lent"
 
 export type GammaDepositView = {

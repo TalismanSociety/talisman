@@ -13,6 +13,7 @@ const PAUSED_HOTKEY = "5DbyUgUAG9pNHUUB4QePh7mJmuuUE1aLaFJrvuMpVxJCP5Ck"
 const LENT_HOTKEY = "5CPkt5tjuFfQDENcm2PCWz9vc5KesW9b4oRfg8zVNX9vC51F"
 const OTHER_COLDKEY = "5F4oDYTCPv7MbVspR74DHfPRG7jXC45hC32NakodepKmgvT6"
 const SECOND_ACCOUNT = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY"
+const WATCHED_ACCOUNT = "5GpE6BzryYDYxfnhjbQWWCj7Th1B9ak2ztoo5hBC9HEnwhUi"
 
 const network = { id: "bittensor", name: "Bittensor", platform: "polkadot" } as Network
 
@@ -90,7 +91,12 @@ vi.mock("@ui/state/bittensor", () => ({
   useBittensorValidator: () => ({ status: "loaded", data: null }),
 }))
 vi.mock("@ui/state/accounts", () => ({
-  useAccounts: () => [{ address: ADDRESS }, { address: SECOND_ACCOUNT }],
+  useAccounts: (category = "all-except-contacts") =>
+    [
+      { address: ADDRESS, type: "keypair" },
+      { address: SECOND_ACCOUNT, type: "ledger-polkadot" },
+      { address: WATCHED_ACCOUNT, type: "watch-only" },
+    ].filter(({ type }) => category !== "owned" || type !== "watch-only"),
 }))
 vi.mock("@ui/domains/Portfolio/usePortfolioNavigation", () => ({
   usePortfolioNavigation: () => ({ selectedAccount: { address: ADDRESS } }),
@@ -170,5 +176,18 @@ describe.each([
         "You own this. Their API key can spend it. Move it back any time; spent gamma isn't returned."
       )
     ).toBeTruthy()
+  })
+
+  it("tags a deposit as lent when its API key is linked to a watch-only account", () => {
+    render(
+      <View
+        tokenId={token.id}
+        balances={toBalances([
+          deposit(LENT_HOTKEY, "3504019047047", "3504019047047", null, WATCHED_ACCOUNT),
+        ])}
+      />
+    )
+
+    expect(rowTextOf("5CPkt5…9vC51F")).toContain("Lent")
   })
 })
