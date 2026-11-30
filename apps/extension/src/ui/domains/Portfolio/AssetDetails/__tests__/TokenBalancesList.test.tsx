@@ -2,9 +2,11 @@ import { Balance, type BalanceJson, Balances } from "@talismn/balances"
 import type { Network, SubGammaToken } from "@talismn/chaindata-provider"
 import type { TokenRates } from "@talismn/token-rates"
 import { act, render, screen, waitFor } from "@testing-library/react"
+import BigNumber from "bignumber.js"
 import { describe, expect, it, vi } from "vitest"
 
 import { TokenBalances } from "../DashboardTokenBalances"
+import { TokenBalancesDetailRow } from "../DashboardTokenBalances/TokenBalancesDetailRow"
 import { PopupTokenBalances } from "../PopupTokenBalances"
 
 const ADDRESS = "5Fo2v1deBHBzANPFNHf9rCYfGcgSLy8PbPJUg4vwqCN1wzG3"
@@ -189,5 +191,29 @@ describe.each([
     )
 
     expect(rowTextOf("5CPkt5…9vC51F")).toContain("Lent")
+  })
+})
+
+describe("dashboard TokenBalancesDetailRow", () => {
+  it("puts a conviction lock's validator tag straight into the title suffix", () => {
+    render(
+      <TokenBalancesDetailRow
+        row={{
+          key: "conviction-lock",
+          title: "Conviction lock",
+          tokens: BigNumber(1),
+          fiat: null,
+          locked: true,
+          hotkey: OPEN_HOTKEY,
+          balance: null,
+        }}
+        status={{ status: "live" }}
+        symbol="TAO"
+        tokenId={token.id}
+      />
+    )
+
+    const tag = screen.getByText("5ExmGp…UokHns").parentElement
+    expect(tag?.parentElement?.className).toBe("min-w-0 self-center")
   })
 })

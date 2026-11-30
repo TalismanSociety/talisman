@@ -31,11 +31,13 @@ export const TokenBalancesDetailRow = ({
         <AssetState
           title={row.title}
           titleSuffix={
-            row.hotkey ? (
+            row.gammaDeposit?.ownership === "lent" ? (
               <span className="flex min-w-0 items-center gap-3">
                 <ConvictionLockHotkeyTag hotkey={row.hotkey} />
-                {row.gammaDeposit?.ownership === "lent" && <GammaLentTag />}
+                <GammaLentTag />
               </span>
+            ) : row.hotkey ? (
+              <ConvictionLockHotkeyTag hotkey={row.hotkey} />
             ) : undefined
           }
           description={row.description}
