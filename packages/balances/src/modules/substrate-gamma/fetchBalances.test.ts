@@ -1,10 +1,11 @@
 import { fromHex, toHex } from "@polkadot-api/utils"
 import type { IChainConnectorDot } from "@talismn/chain-connectors"
+import { compactMetadata, encodeMetadata, parseMetadataRpc } from "@talismn/scale"
 import { Bytes, Option } from "scale-ts"
 import { describe, expect, it, vi } from "vitest"
 
 import type { TokensWithAddresses } from "../../types/IBalanceModule"
-import { fixtureHex } from "./__fixtures__"
+import { fixtureHex, recordedOwners } from "./__fixtures__"
 import { fetchBalances } from "./fetchBalances"
 import { getMiniMetadata } from "./getMiniMetadata"
 
@@ -40,11 +41,14 @@ const staleMiniMetadata = getMiniMetadata({
 
 const metadataAtVersion = (name: string) => toHex(Option(Bytes()).enc(fromHex(fixtureHex(name))))
 
+const readOwners = recordedOwners([SINGLE, PAUSED])
+
 const stubConnector = ({
   specVersion = 497,
   metadata = (): string => {
     throw new Error("metadata unavailable")
   },
+  owners = readOwners,
 } = {}) => {
   const sent: { method: string; params: unknown[] }[] = []
   const connector = {
@@ -54,6 +58,8 @@ const stubConnector = ({
       if (method === "state_getRuntimeVersion") return { specVersion }
       if (method === "state_call" && params[0] === "Metadata_metadata_at_version") return metadata()
       if (method === "state_call") return RESPONSES[params[1] as string]
+      if (method === "state_queryStorageAt")
+        return owners(params[0] as string[], params[1] as string)
       throw new Error(`unexpected ${method}`)
     },
   } as unknown as IChainConnectorDot
@@ -96,12 +102,48 @@ const sentCalls = (sent: { method: string; params: unknown[] }[]) =>
 const errorMessages = (result: Awaited<ReturnType<typeof run>>) =>
   result.errors.map(({ tokenId, address, error }) => [tokenId, address, error.message])
 
-const deposit = (hotkey: string, amount: string) => ({
+const deposit = (hotkey: string, amount: string, hotkeyOwner?: string) => ({
   type: "reserved",
   label: `gamma-deposit:${hotkey}`,
   amount,
-  meta: { type: "gamma-deposit", hotkey, spendable: amount, dailySpendCap: null },
+  meta: {
+    type: "gamma-deposit",
+    hotkey,
+    spendable: amount,
+    dailySpendCap: null,
+    ...(hotkeyOwner ? { hotkeyOwner } : {}),
+  },
 })
+
+const SINGLE_HOTKEY = "5ExmGpDd1cziNENNaogDUA6RCNUvtp3aGjag53KRGEUokHns"
+const ownerStorage = parseMetadataRpc(fixtureHex("metadata-497.scale.gz")).builder.buildStorage(
+  "SubtensorModule",
+  "Owner"
+)
+const ownersRead = (...hotkeys: string[]) => [
+  "state_queryStorageAt",
+  hotkeys.map((hotkey) => ownerStorage.keys.enc(hotkey)),
+  AT,
+]
+
+/** gamma mini-metadata as published before it kept `Owner` */
+const miniMetadataWithoutOwner = () => {
+  const { metadata, unifiedMetadata } = parseMetadataRpc(fixtureHex("metadata-497.scale.gz"))
+  compactMetadata(
+    metadata,
+    [{ pallet: "SubtensorModule", items: ["GammaEnabled", "SubnetGammaEnabled", "GammaDeposits"] }],
+    [
+      {
+        runtimeApi: "GammaRuntimeApi",
+        methods:
+          unifiedMetadata.apis
+            .find(({ name }) => name === "GammaRuntimeApi")
+            ?.methods.map(({ name }) => name) ?? [],
+      },
+    ]
+  )
+  return { ...miniMetadata, data: encodeMetadata(metadata) }
+}
 
 describe("substrate-gamma fetchBalances", () => {
   it("emits one balance per address and subnet, and a token for a subnet nobody requested", async () => {
@@ -115,7 +157,7 @@ describe("substrate-gamma fetchBalances", () => {
           address: SINGLE,
           tokenId: "bittensor:substrate-gamma:25",
           networkId: "bittensor",
-          values: [deposit("5ExmGpDd1cziNENNaogDUA6RCNUvtp3aGjag53KRGEUokHns", "154770370")],
+          values: [deposit(SINGLE_HOTKEY, "154770370", SINGLE)],
         },
         {
           source: "substrate-gamma",
@@ -125,7 +167,7 @@ describe("substrate-gamma fetchBalances", () => {
           networkId: "bittensor",
           values: [
             deposit("5Cw8VV3Hu78XGCCPm3kAjFPNadwnadgRQiAH5QeYNNnCbTGG", "9966901290"),
-            deposit("5CqaQ34dznCVTdrpcxoiTKcSTbZ87x3oSjJh5G1rTERmcCWK", "250035491412"),
+            deposit("5CqaQ34dznCVTdrpcxoiTKcSTbZ87x3oSjJh5G1rTERmcCWK", "250035491412", PAUSED),
           ],
         },
       ],
@@ -150,6 +192,12 @@ describe("substrate-gamma fetchBalances", () => {
       ["state_getRuntimeVersion", AT],
       ["state_call", "GammaRuntimeApi_get_gamma_deposits_for_coldkey", SINGLE_ARG, AT],
       ["state_call", "GammaRuntimeApi_get_gamma_deposits_for_coldkey", PAUSED_ARG, AT],
+      ownersRead(
+        SINGLE_HOTKEY,
+        "5Cw8VV3Hu78XGCCPm3kAjFPNadwnadgRQiAH5QeYNNnCbTGG",
+        "5CqaQ34dznCVTdrpcxoiTKcSTbZ87x3oSjJh5G1rTERmcCWK",
+        "5Co2v4ET4pZ4ikB7s5CDDSxjhaGuTf2rUqRhrjt8H8WTTQ1A"
+      ),
     ])
   })
 
@@ -180,19 +228,18 @@ describe("substrate-gamma fetchBalances", () => {
 
     for (const result of [first, second])
       expect(result.success.map(({ tokenId, values }) => [tokenId, values])).toEqual([
-        [
-          "upgraded:substrate-gamma:25",
-          [deposit("5ExmGpDd1cziNENNaogDUA6RCNUvtp3aGjag53KRGEUokHns", "154770370")],
-        ],
+        ["upgraded:substrate-gamma:25", [deposit(SINGLE_HOTKEY, "154770370", SINGLE)]],
       ])
     expect(sentCalls(sent)).toEqual([
       ["chain_getBlockHash"],
       ["state_getRuntimeVersion", AT],
       ["state_call", "Metadata_metadata_at_version", "0x0f000000", AT],
       ["state_call", "GammaRuntimeApi_get_gamma_deposits_for_coldkey", SINGLE_ARG, AT],
+      ownersRead(SINGLE_HOTKEY),
       ["chain_getBlockHash"],
       ["state_getRuntimeVersion", AT],
       ["state_call", "GammaRuntimeApi_get_gamma_deposits_for_coldkey", SINGLE_ARG, AT],
+      ownersRead(SINGLE_HOTKEY),
     ])
   })
 
@@ -207,10 +254,7 @@ describe("substrate-gamma fetchBalances", () => {
     })
 
     expect(result.success.map(({ tokenId, values }) => [tokenId, values])).toEqual([
-      [
-        "gamma-enabled:substrate-gamma:25",
-        [deposit("5ExmGpDd1cziNENNaogDUA6RCNUvtp3aGjag53KRGEUokHns", "154770370")],
-      ],
+      ["gamma-enabled:substrate-gamma:25", [deposit(SINGLE_HOTKEY, "154770370", SINGLE)]],
     ])
     expect(result.errors).toEqual([])
     expect(sentCalls(sent)).toEqual([
@@ -218,7 +262,43 @@ describe("substrate-gamma fetchBalances", () => {
       ["state_getRuntimeVersion", AT],
       ["state_call", "Metadata_metadata_at_version", "0x0f000000", AT],
       ["state_call", "GammaRuntimeApi_get_gamma_deposits_for_coldkey", SINGLE_ARG, AT],
+      ownersRead(SINGLE_HOTKEY),
     ])
+  })
+
+  it("reads deposits without owners from mini-metadata published before it kept Owner", async () => {
+    const { connector, sent } = stubConnector()
+
+    const result = await run(connector, [SINGLE], { metadata: miniMetadataWithoutOwner() })
+
+    expect(result.success.map(({ tokenId, values }) => [tokenId, values])).toEqual([
+      ["bittensor:substrate-gamma:25", [deposit(SINGLE_HOTKEY, "154770370")]],
+    ])
+    expect(result.errors).toEqual([])
+    expect(sentCalls(sent)).toEqual([
+      ["chain_getBlockHash"],
+      ["state_getRuntimeVersion", AT],
+      ["state_call", "GammaRuntimeApi_get_gamma_deposits_for_coldkey", SINGLE_ARG, AT],
+    ])
+  })
+
+  it("emits errors and no balances when the owner read fails", async () => {
+    const { connector } = stubConnector({
+      owners: () => {
+        throw new Error("rpc down")
+      },
+    })
+
+    const result = await run(connector, [SINGLE], { networkId: "owners-down" })
+
+    expect(result.success).toEqual([])
+    expect(errorMessages(result)).toEqual(
+      requestedTokenIds("owners-down").map((tokenId) => [
+        tokenId,
+        SINGLE,
+        "Failed to fetch substrate-gamma balances on owners-down",
+      ])
+    )
   })
 
   it("emits errors without fetching metadata when the current spec has no gamma support", async () => {

@@ -11,6 +11,8 @@ type GammaDepositMeta = {
   hotkey: string
   spendable: string
   dailySpendCap: string | null
+  /** coldkey the hotkey is linked to on chain; absent when it is linked to none or unknown */
+  hotkeyOwner?: string
 }
 
 export type GammaDepositStatus = "open" | "capped" | "paused"
@@ -32,12 +34,14 @@ const getStatus = ({ balance, spendable, dailySpendCap }: Omit<GammaDepositView,
 export const toGammaBalance = (
   address: string,
   tokenId: string,
-  deposits: GammaDeposit[]
+  deposits: GammaDeposit[],
+  hotkeyOwners?: ReadonlyMap<string, string | null> | null
 ): (IBalance & { values: AmountWithLabel<string>[] }) | null => {
   const values = deposits
     .filter(({ balance }) => balance > 0n)
-    .map(
-      ({ hotkey, balance, spendable, dailySpendCap }): AmountWithLabel<string> => ({
+    .map(({ hotkey, balance, spendable, dailySpendCap }): AmountWithLabel<string> => {
+      const hotkeyOwner = hotkeyOwners?.get(hotkey)
+      return {
         type: "reserved",
         label: `${LABEL_PREFIX}${hotkey}`,
         amount: balance.toString(),
@@ -46,9 +50,10 @@ export const toGammaBalance = (
           hotkey,
           spendable: spendable.toString(),
           dailySpendCap: dailySpendCap?.toString() ?? null,
+          ...(hotkeyOwner ? { hotkeyOwner } : {}),
         } satisfies GammaDepositMeta,
-      })
-    )
+      }
+    })
   if (!values.length) return null
 
   return {

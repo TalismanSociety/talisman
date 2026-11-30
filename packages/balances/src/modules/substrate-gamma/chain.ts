@@ -16,7 +16,7 @@ import {
 import { u32 } from "scale-ts"
 import z from "zod/v4"
 
-import { fetchRuntimeCallResult, hasRuntimeApi } from "../shared"
+import { fetchRuntimeCallResult, hasRuntimeApi, hasStorageItem } from "../shared"
 import { parseMetadataRpcCached } from "../shared/parseMetadataRpcCached"
 
 export type GammaDeposit = {
@@ -40,6 +40,7 @@ const DEPOSITS_FOR_COLDKEY = "get_gamma_deposits_for_coldkey"
 const PALLET = "SubtensorModule"
 const SUBNET_GAMMA_ENABLED = "SubnetGammaEnabled"
 const GAMMA_DEPOSITS = "GammaDeposits"
+const OWNER = "Owner"
 const SUBNET_INFO_API = "SubnetInfoRuntimeApi"
 const ALL_DYNAMIC_INFO = "get_all_dynamic_info"
 
@@ -119,6 +120,38 @@ export const fetchOwnedGammaDeposits = async ({
     )
   )
 
+/** `null` for a hotkey linked to no coldkey. Resolves `null` when the metadata has no `Owner` item. */
+export const fetchGammaHotkeyOwners = async ({
+  connector,
+  networkId,
+  metadataRpc,
+  hotkeys,
+  at,
+}: {
+  connector: IChainConnectorDot
+  networkId: string
+  metadataRpc: `0x${string}`
+  hotkeys: string[]
+  at: `0x${string}`
+}): Promise<Map<string, string | null> | null> => {
+  const { unifiedMetadata, builder } = parseMetadataRpcCached(metadataRpc)
+  if (!hasStorageItem(unifiedMetadata, PALLET, OWNER)) return null
+
+  const ownerStorage = builder.buildStorage(PALLET, OWNER)
+  const keys = hotkeys.map((hotkey) => ownerStorage.keys.enc(hotkey))
+  const values = await queryStorageAt(
+    (method, params) => connector.send(networkId, method, params),
+    keys,
+    { at }
+  )
+  return new Map(
+    hotkeys.map((hotkey, i) => {
+      const value = values.get(keys[i])
+      return [hotkey, value ? (ownerStorage.value.dec(value) as string) : null]
+    })
+  )
+}
+
 export const fetchMetadataRpcAt = (
   connector: IChainConnectorDot,
   networkId: string,
@@ -144,7 +177,7 @@ export const compactGammaMetadata = ({
       ?.methods.map(({ name }) => name) ?? []
   compactMetadata(
     metadata,
-    [{ pallet: PALLET, items: ["GammaEnabled", SUBNET_GAMMA_ENABLED, GAMMA_DEPOSITS] }],
+    [{ pallet: PALLET, items: ["GammaEnabled", SUBNET_GAMMA_ENABLED, GAMMA_DEPOSITS, OWNER] }],
     [
       { runtimeApi: RUNTIME_API, methods: gammaMethods },
       { runtimeApi: SUBNET_INFO_API, methods: [ALL_DYNAMIC_INFO] },

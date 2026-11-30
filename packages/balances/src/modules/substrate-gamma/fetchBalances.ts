@@ -7,7 +7,7 @@ import type { IBalance } from "../../types"
 import type { FetchBalanceErrors, IBalanceModule } from "../../types/IBalanceModule"
 import { fetchBestBlockHash, getBalanceDefs } from "../shared"
 import type { BalanceDef } from "../shared/types"
-import { fetchMetadataRpcAt, fetchOwnedGammaDeposits } from "./chain"
+import { fetchGammaHotkeyOwners, fetchMetadataRpcAt, fetchOwnedGammaDeposits } from "./chain"
 import { MODULE_TYPE } from "./config"
 import { toGammaBalance } from "./deposits"
 import { toGammaToken } from "./fetchTokens"
@@ -75,6 +75,17 @@ export const fetchBalances: IBalanceModule<typeof MODULE_TYPE>["fetchBalances"] 
       at,
     })
 
+    const fundedDeposits = [...depositsByColdkey.values()]
+      .flatMap((deposits) => (deposits instanceof Error ? [] : deposits))
+      .filter(({ balance }) => balance > 0n)
+    const hotkeyOwners = await fetchGammaHotkeyOwners({
+      connector,
+      networkId,
+      metadataRpc,
+      hotkeys: uniq(fundedDeposits.map(({ hotkey }) => hotkey)),
+      at,
+    })
+
     const success: IBalance[] = []
     const errors: FetchBalanceErrors = []
     for (const def of balanceDefs) {
@@ -86,19 +97,16 @@ export const fetchBalances: IBalanceModule<typeof MODULE_TYPE>["fetchBalances"] 
       const balance = toGammaBalance(
         def.address,
         def.token.id,
-        (deposits ?? []).filter(({ netuid }) => netuid === def.token.netuid)
+        (deposits ?? []).filter(({ netuid }) => netuid === def.token.netuid),
+        hotkeyOwners
       )
       if (balance) success.push(balance)
     }
 
     const requestedTokenIds = new Set(balanceDefs.map((def) => def.token.id))
     const unknownNetuids = new Set(
-      [...depositsByColdkey.values()]
-        .flatMap((deposits) => (deposits instanceof Error ? [] : deposits))
-        .filter(
-          ({ netuid, balance }) =>
-            balance > 0n && !requestedTokenIds.has(subGammaTokenId(networkId, netuid))
-        )
+      fundedDeposits
+        .filter(({ netuid }) => !requestedTokenIds.has(subGammaTokenId(networkId, netuid)))
         .map(({ netuid }) => netuid)
     )
 

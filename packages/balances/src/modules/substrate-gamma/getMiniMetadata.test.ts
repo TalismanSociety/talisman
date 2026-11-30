@@ -21,7 +21,7 @@ const keptItems = (metadataRpc: `0x${string}`) => {
 }
 
 describe("substrate-gamma getMiniMetadata", () => {
-  it("keeps the gamma reads of spec 497 and decodes a recorded deposits response with them", async () => {
+  it("keeps the gamma reads and the API key owner map of spec 497, and decodes a recorded deposits response with them", async () => {
     const miniMetadata = getMiniMetadata({
       networkId: "bittensor",
       specVersion: 497,
@@ -42,7 +42,9 @@ describe("substrate-gamma getMiniMetadata", () => {
           ],
         ],
       ],
-      storage: [["SubtensorModule", ["GammaEnabled", "SubnetGammaEnabled", "GammaDeposits"]]],
+      storage: [
+        ["SubtensorModule", ["Owner", "GammaEnabled", "SubnetGammaEnabled", "GammaDeposits"]],
+      ],
     })
     expect(miniMetadata.data.length).toBeLessThan(10_000)
 

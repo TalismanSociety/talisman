@@ -2,21 +2,23 @@ import type { IChainConnectorDot } from "@talismn/chain-connectors"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { FetchBalanceResults, TokensWithAddresses } from "../../types/IBalanceModule"
-import { fetchOwnedGammaDeposits, type GammaDeposit } from "./chain"
+import { fetchGammaHotkeyOwners, fetchOwnedGammaDeposits, type GammaDeposit } from "./chain"
 import { getGammaSpendable } from "./deposits"
 import { subscribeBalances } from "./subscribeBalances"
 
 vi.mock("./chain", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./chain")>()),
   fetchOwnedGammaDeposits: vi.fn(),
+  fetchGammaHotkeyOwners: vi.fn(),
 }))
 
 const COLDKEY = "5Fo2v1deBHBzANPFNHf9rCYfGcgSLy8PbPJUg4vwqCN1wzG3"
+const HOTKEY = "5ExmGpDd1cziNENNaogDUA6RCNUvtp3aGjag53KRGEUokHns"
 
 const depositsWithSpendable = (spendable: bigint): GammaDeposit[] => [
   {
     netuid: 25,
-    hotkey: "5ExmGpDd1cziNENNaogDUA6RCNUvtp3aGjag53KRGEUokHns",
+    hotkey: HOTKEY,
     balance: 154770370n,
     spendable,
     dailySpendCap: 154770370n,
@@ -59,7 +61,13 @@ const subscribe = () =>
   })
 
 describe("substrate-gamma subscribeBalances", () => {
-  beforeEach(() => vi.useFakeTimers())
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.mocked(fetchOwnedGammaDeposits).mockReset()
+    vi.mocked(fetchGammaHotkeyOwners)
+      .mockReset()
+      .mockResolvedValue(new Map([[HOTKEY, COLDKEY]]))
+  })
   afterEach(() => vi.useRealTimers())
 
   it("polls every 30 s and emits only when a poll reads different deposits", async () => {

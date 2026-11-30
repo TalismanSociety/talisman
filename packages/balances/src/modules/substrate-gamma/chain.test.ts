@@ -7,7 +7,13 @@ import { subGammaTokenId } from "@talismn/chaindata-provider"
 import { decAnyMetadata, encodeMetadata, parseMetadataRpc, toHex } from "@talismn/scale"
 import { describe, expect, it } from "vitest"
 
-import { fetchOwnedGammaDeposits, type GammaDeposit, GammaWireShapeError } from "./chain"
+import { recordedOwners } from "./__fixtures__"
+import {
+  fetchGammaHotkeyOwners,
+  fetchOwnedGammaDeposits,
+  type GammaDeposit,
+  GammaWireShapeError,
+} from "./chain"
 import { getGammaDeposits, toGammaBalance } from "./deposits"
 
 const FIXTURES_DIR = path.join(import.meta.dirname, "__fixtures__")
@@ -63,6 +69,10 @@ const PAUSED_DEPOSITS: GammaDeposit[] = [
     dailySpendCap: 0n,
   },
 ]
+
+const LENDER = "5CcGQCrAR5ktztYHRcj5izk5jmxSVdxbTdTxAva428iC83Qp"
+const LENT_HOTKEY = "5CPkt5tjuFfQDENcm2PCWz9vc5KesW9b4oRfg8zVNX9vC51F"
+const LENT_HOTKEY_OWNER = "5F4oDYTCPv7MbVspR74DHfPRG7jXC45hC32NakodepKmgvT6"
 
 const CAPPED = "5DbyUgRHKtebU6QwbyNpYHiUqLDAZ9xHo12A84U9ER228JDM"
 const CAPPED_DEPOSITS: GammaDeposit[] = [
@@ -302,5 +312,57 @@ describe("recorded spec 497 deposits", () => {
       75: [{ hotkey: "5Ebb8UgZaW1EcEPb5pi6gR2QhqDrqgwcaCmkHrFcNDqBRLXq", status: "open" }],
       117: [{ hotkey: "5CXTDHHSo4GpjFkmuQPEpwn3wvVQYWx5T3JuseKJYnKspZCz", status: "capped" }],
     })
+  })
+})
+
+const fetchOwners = (hotkeys: string[], coldkeys: string[], metadataRpc = METADATA_497) => {
+  const respond = recordedOwners(coldkeys)
+  const sent: { method: string; params: unknown[] }[] = []
+  const connector = {
+    send: async (_networkId: string, method: string, params: unknown[]) => {
+      sent.push({ method, params })
+      return respond(params[0] as string[], params[1] as string)
+    },
+  } as unknown as IChainConnectorDot
+  return {
+    sent,
+    owners: fetchGammaHotkeyOwners({
+      connector,
+      networkId: "bittensor",
+      metadataRpc,
+      hotkeys,
+      at: AT,
+    }),
+  }
+}
+
+describe("fetchGammaHotkeyOwners", () => {
+  it("reads the recorded owners of a lent, an own-linked and an unlinked API key in one request", async () => {
+    const { owners, sent } = fetchOwners(
+      [LENT_HOTKEY, SINGLE_HOTKEY, "5Cw8VV3Hu78XGCCPm3kAjFPNadwnadgRQiAH5QeYNNnCbTGG"],
+      [LENDER, SINGLE, PAUSED]
+    )
+
+    expect(await owners).toEqual(
+      new Map([
+        [LENT_HOTKEY, LENT_HOTKEY_OWNER],
+        [SINGLE_HOTKEY, SINGLE],
+        ["5Cw8VV3Hu78XGCCPm3kAjFPNadwnadgRQiAH5QeYNNnCbTGG", null],
+      ])
+    )
+    expect(
+      sent.map(({ method, params }) => [method, (params[0] as string[]).length, params[1]])
+    ).toEqual([["state_queryStorageAt", 3, AT]])
+  })
+
+  it("resolves null without a request when the metadata has no Owner item", async () => {
+    const { owners, sent } = fetchOwners(
+      [SINGLE_HOTKEY],
+      [SINGLE],
+      fixtureHex("polkadot-metadata-v15.scale.gz")
+    )
+
+    expect(await owners).toBeNull()
+    expect(sent).toEqual([])
   })
 })
