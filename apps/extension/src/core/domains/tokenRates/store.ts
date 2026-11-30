@@ -209,7 +209,7 @@ class TokenRatesStore {
   }
 
   /**
-   * WARNING: Make sure the tokens list `tokens` only includes active and additionally registered tokens.
+   * WARNING: Make sure the tokens list `tokens` comes from `getTokensForRates`.
    */
   private async updateTokenRates(
     tokens: TokenList,

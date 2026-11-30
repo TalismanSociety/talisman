@@ -1,5 +1,5 @@
 import {
-  isTokenOfType,
+  isTokenInTypes,
   type Network,
   subNativeTokenId,
   type TokenId,
@@ -34,10 +34,11 @@ export const getTokensForRates = (
   // additionally registered tokens (e.g. swap tokens) get rates regardless of active states
   for (const tokenId of additionalTokenIds) addToken(tokenId)
 
-  // gamma is priced from its network's native token rates, which must be fetched even when
-  // the user turned the native token off
+  // gamma and alpha are priced from their network's native token rates, which must be fetched
+  // even when the user turned the native token off
   for (const token of Object.values(tokensList))
-    if (isTokenOfType(token, "substrate-gamma")) addToken(subNativeTokenId(token.networkId))
+    if (isTokenInTypes(token, ["substrate-gamma", "substrate-dtao"]))
+      addToken(subNativeTokenId(token.networkId))
 
   return tokensList
 }
