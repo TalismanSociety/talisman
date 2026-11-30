@@ -335,8 +335,8 @@ importers:
         specifier: 6.0.0
         version: 6.0.0(supports-color@10.2.2)
       '@metamask/eth-sig-util':
-        specifier: 9.0.0
-        version: 9.0.0(supports-color@10.2.2)
+        specifier: 10.0.1
+        version: 10.0.1(supports-color@10.2.2)
       '@metamask/phishing-controller':
         specifier: ^18.3.2
         version: 18.3.2(@babel/runtime@7.29.10)(@metamask/eth-block-tracker@16.0.0(supports-color@10.2.2)(typescript@7.0.2))(bufferutil@4.0.8)(ethers@5.7.2(bufferutil@4.0.8))(supports-color@10.2.2)(typescript@7.0.2)(viem@2.58.8(bufferutil@4.0.8)(typescript@7.0.2)(zod@4.6.7))(webextension-polyfill@0.12.0)
@@ -539,8 +539,8 @@ importers:
         specifier: 6.1.10
         version: 6.1.10(@types/react@19.3.3)(react@19.3.1)
       i18next:
-        specifier: ^26.7.2
-        version: 26.7.2(typescript@7.0.2)
+        specifier: ^27.2.10
+        version: 27.2.10(typescript@7.0.2)
       i18next-browser-languagedetector:
         specifier: ^8.3.1
         version: 8.3.1
@@ -593,8 +593,8 @@ importers:
         specifier: 7.92.0
         version: 7.92.0(@types/react@19.3.3)(react@19.3.1)
       react-i18next:
-        specifier: ^17.1.13
-        version: 17.1.13(i18next@26.7.2(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)
+        specifier: ^18.0.3
+        version: 18.0.3(@types/react@19.3.3)(i18next@27.2.10(typescript@7.0.2))(react@19.3.1)(typescript@7.0.2)
       react-router-dom:
         specifier: 7.18.7
         version: 7.18.7(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -740,8 +740,8 @@ importers:
   packages/balances:
     dependencies:
       '@metaplex-foundation/mpl-token-metadata':
-        specifier: ^3.4.0
-        version: 3.4.0(@metaplex-foundation/umi@1.6.0)
+        specifier: ^4.0.0
+        version: 4.0.0(@metaplex-foundation/umi@1.6.0)
       '@metaplex-foundation/umi':
         specifier: ^1.6.0
         version: 1.6.0
@@ -932,8 +932,8 @@ importers:
         specifier: 4.0.0
         version: 4.0.0
       mlkem:
-        specifier: 2.7.2
-        version: 2.7.2
+        specifier: 3.0.0
+        version: 3.0.0
       scale-ts:
         specifier: 1.6.1
         version: 1.6.1
@@ -3160,13 +3160,13 @@ packages:
     resolution: {integrity: sha512-qWK+9vo4tB32918Z5CUUGZ8atB9PZz4sC2px5axGsZl7h8lV+dh3FQ2aJXNsuZM140jcwM/rb2yPos2rYXu4tQ==}
     engines: {node: '>=22'}
 
-  '@metaplex-foundation/mpl-token-metadata@3.4.0':
-    resolution: {integrity: sha512-AxBAYCK73JWxY3g9//z/C9krkR0t1orXZDknUPS4+GjwGH2vgPfsk04yfZ31Htka2AdS9YE/3wH7sMUBHKn9Rg==}
+  '@metaplex-foundation/mpl-token-metadata@4.0.0':
+    resolution: {integrity: sha512-LEHu0JbJ6rNRhYZLG3EqBd5B8MrdqlHiJMhKan19BzBYozM0HfwPv1GN+LstXvnCgzWikrulnDdyI/MH5gqvXw==}
     peerDependencies:
       '@metaplex-foundation/umi': '>= 0.8.2 <= 1'
 
-  '@metaplex-foundation/mpl-toolbox@0.10.0':
-    resolution: {integrity: sha512-84KD1L5cFyw5xnntHwL4uPwfcrkKSiwuDeypiVr92qCUFuF3ZENa2zlFVPu+pQcjTlod2LmEX3MhBmNjRMpdKg==}
+  '@metaplex-foundation/mpl-toolbox@0.12.0':
+    resolution: {integrity: sha512-Ar5OITCzsIWFCTD8W+5NdkaAkHGp79Hh96FI2xMu1qqTh2JvnXc+fEFs7u8AzUJf5YurT4Yhacm+UW8R+x3ztQ==}
     peerDependencies:
       '@metaplex-foundation/umi': '>= 0.8.2 <= 1'
 
@@ -6734,8 +6734,9 @@ packages:
     resolution: {integrity: sha512-1SwWSlbgpMx/AyWYJvPrg2ns1CzXsaM0olmqfDSm2fIzwbChdkxeaiAXw0xhdNPuo/v8nuwxVTLfpf8NxrdlNw==}
     hasBin: true
 
-  i18next@26.7.2:
-    resolution: {integrity: sha512-RsOY3BeaCDdkk52NeJSFAXELQ2rQXBO/tOub6L8ue2ICPfR/FRDWDOfEDg4xMPd1SqO5goVYQ6i72qWEUB/PPw==}
+  i18next@27.2.10:
+    resolution: {integrity: sha512-v2hQPOZ4yvfhK5CNyXevVjneTX85rDxgTKSV96tftmp89yrF1MEFIDV0i6jYKEnzR3lnWDe62HktDFy6624/UQ==}
+    engines: {node: '>=22'}
     peerDependencies:
       typescript: ^5 || ^6 || ^7
     peerDependenciesMeta:
@@ -7389,9 +7390,9 @@ packages:
     resolution: {integrity: sha512-tEBHqDnIoM/1rXME1zgka9g6Q2lcoCkxHLuc7ODJ5BxbP5d4c2Z5cGgtXAku59200Cx7diuHTOYfSBD8n6mm8A==}
     engines: {node: '>=16 || 14 >=14.17'}
 
-  mlkem@2.7.2:
-    resolution: {integrity: sha512-oXYAlmmosZ2bfe75Hb8zr3Egr3KDH5i0dq3Tlx8bqGwvh4BpGxN1GUFc3zmpl/X+vk4QOh89xmpHbhFrQ+nI3g==}
-    engines: {node: '>=16.0.0'}
+  mlkem@3.0.0:
+    resolution: {integrity: sha512-PmSzFYvXtOK9wHRpsQMBbaRmCXCEkSWXftknjJftIY9iA+EubK9XPjCs519HccjUjSkYa24cqHKNLYn0uZJu2w==}
+    engines: {node: '>=20.0.0'}
 
   mlly@1.8.2:
     resolution: {integrity: sha512-d+ObxMQFmbt10sretNDytwt85VrbkhhUA/JBGm1MPaWJ65Cl4wOgLaB1NYvJSZ0Ef03MMEU/0xpPMXUIQ29UfA==}
@@ -7912,22 +7913,6 @@ packages:
       react: 19.3.1
     peerDependenciesMeta:
       '@types/react':
-        optional: true
-
-  react-i18next@17.1.13:
-    resolution: {integrity: sha512-ZxhOSlyKSKPtbUNPLwYMmE3w3bhoc0jaZJZ6bc7wGOT6cLbrbs//6m01HxCLtFdSjHvFpwFwoPhxxzIlHSs9cw==}
-    peerDependencies:
-      i18next: '>= 26.2.0'
-      react: 19.3.1
-      react-dom: '*'
-      react-native: '*'
-      typescript: ^5 || ^6 || ^7
-    peerDependenciesMeta:
-      react-dom:
-        optional: true
-      react-native:
-        optional: true
-      typescript:
         optional: true
 
   react-i18next@18.0.3:
@@ -12570,12 +12555,12 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@metaplex-foundation/mpl-token-metadata@3.4.0(@metaplex-foundation/umi@1.6.0)':
+  '@metaplex-foundation/mpl-token-metadata@4.0.0(@metaplex-foundation/umi@1.6.0)':
     dependencies:
-      '@metaplex-foundation/mpl-toolbox': 0.10.0(@metaplex-foundation/umi@1.6.0)
+      '@metaplex-foundation/mpl-toolbox': 0.12.0(@metaplex-foundation/umi@1.6.0)
       '@metaplex-foundation/umi': 1.6.0
 
-  '@metaplex-foundation/mpl-toolbox@0.10.0(@metaplex-foundation/umi@1.6.0)':
+  '@metaplex-foundation/mpl-toolbox@0.12.0(@metaplex-foundation/umi@1.6.0)':
     dependencies:
       '@metaplex-foundation/umi': 1.6.0
 
@@ -16180,7 +16165,7 @@ snapshots:
     transitivePeerDependencies:
       - '@swc/helpers'
 
-  i18next@26.7.2(typescript@7.0.2):
+  i18next@27.2.10(typescript@7.0.2):
     optionalDependencies:
       typescript: 7.0.2
 
@@ -16739,7 +16724,7 @@ snapshots:
 
   minipass@7.1.3: {}
 
-  mlkem@2.7.2: {}
+  mlkem@3.0.0: {}
 
   mlly@1.8.2:
     dependencies:
@@ -17390,15 +17375,13 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.3
 
-  react-i18next@17.1.13(i18next@26.7.2(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2):
+  react-i18next@18.0.3(@types/react@19.3.3)(i18next@27.2.10(typescript@7.0.2))(react@19.3.1)(typescript@7.0.2):
     dependencies:
-      '@babel/runtime': 7.29.10
       html-parse-stringify: 4.0.1
-      i18next: 26.7.2(typescript@7.0.2)
+      i18next: 27.2.10(typescript@7.0.2)
       react: 19.3.1
-      use-sync-external-store: 1.7.0(react@19.3.1)
     optionalDependencies:
-      react-dom: 19.3.1(react@19.3.1)
+      '@types/react': 19.3.3
       typescript: 7.0.2
 
   react-i18next@18.0.3(@types/react@19.3.3)(i18next@27.2.2(typescript@7.0.2))(react@19.3.1)(typescript@7.0.2):

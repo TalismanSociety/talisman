@@ -9,6 +9,7 @@ import { t } from "i18next"
 import { useCallback, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import {
+  bytesToHex,
   hexToBigInt,
   isHex,
   type Signature,
@@ -102,18 +103,21 @@ const signWithLedger = async (
       } catch {
         // fallback for ledger Nano S
         const { domain, types, primaryType, message } = TypedDataUtils.sanitizeData(jsonMessage)
-        const domainSeparatorHex = TypedDataUtils.hashStruct(
-          "EIP712Domain",
-          domain,
-          types,
-          SignTypedDataVersion.V4
-        ).toString("hex")
-        const hashStructMessageHex = TypedDataUtils.hashStruct(
-          primaryType as string,
-          message,
-          types,
-          SignTypedDataVersion.V4
-        ).toString("hex")
+        const domainSeparatorHex = stripHexPrefix(
+          bytesToHex(
+            TypedDataUtils.hashStruct("EIP712Domain", domain, types, SignTypedDataVersion.V4)
+          )
+        )
+        const hashStructMessageHex = stripHexPrefix(
+          bytesToHex(
+            TypedDataUtils.hashStruct(
+              primaryType as string,
+              message,
+              types,
+              SignTypedDataVersion.V4
+            )
+          )
+        )
 
         sig = await ledger.signEIP712HashedMessage(
           account.derivationPath,
