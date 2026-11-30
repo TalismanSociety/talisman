@@ -4,8 +4,8 @@ import {
   subGammaTokenId,
   subNativeTokenId,
 } from "@talismn/chaindata-provider"
-import type { TokenRates } from "@talismn/token-rates"
-import { describe, expect, it } from "vitest"
+import { fetchTokenRates } from "@talismn/token-rates"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { Balance } from "../../classes/Balance"
 import { Balances } from "../../classes/Balances"
@@ -23,6 +23,7 @@ const tao = {
   symbol: "TAO",
   decimals: 9,
   isDefault: true,
+  coingeckoId: "bittensor",
 } as SubNativeToken
 
 const gamma = {
@@ -38,7 +39,17 @@ const gamma = {
 } as SubGammaToken
 
 describe("gamma credits in fiat totals", () => {
-  it("count in the total and the unavailable sums, not the transferable one", () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("count at the fetched rates in the total and the unavailable sums, not the transferable one", async () => {
+    // coingecko rows per requested id and currency: [price, market cap, 24h change]
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ json: () => Promise.resolve([[[300, null, null]]]) })
+    )
+    const tokens = { [tao.id]: tao, [gamma.id]: gamma }
+    const tokenRates = await fetchTokenRates(tokens, ["usd"], { apiUrl: "https://rates.test" })
+
     const gammaJson = toGammaBalance(
       COLDKEY,
       gamma.id,
@@ -56,11 +67,8 @@ describe("gamma credits in fiat totals", () => {
     } as BalanceJson
 
     const balances = new Balances([new Balance(taoJson), new Balance(gammaJson)], {
-      tokens: { [tao.id]: tao, [gamma.id]: gamma },
-      tokenRates: {
-        [tao.id]: { usd: { price: 300 } } as TokenRates,
-        [gamma.id]: { usd: { price: 1 } } as TokenRates,
-      },
+      tokens,
+      tokenRates,
     })
 
     const { total, unavailable, transferable } = balances.sum.fiat("usd")
