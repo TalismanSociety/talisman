@@ -1,11 +1,6 @@
 import { COINS_API_URL } from "@common/constants"
 import { log } from "@common/log"
-import {
-  isTokenIdOfType,
-  type Network,
-  type TokenId,
-  type TokenList,
-} from "@talismn/chaindata-provider"
+import { isTokenIdOfType, type TokenId, type TokenList } from "@talismn/chaindata-provider"
 import {
   fetchTokenRates,
   type TokenRateCurrency,
@@ -28,13 +23,10 @@ import { createSubscription, unsubscribe } from "../../handlers/subscriptions"
 import { chaindataProvider } from "../../rpcs/chaindata"
 import type { Port } from "../../types/base"
 import { settingsStore } from "../app/store.settings"
-import {
-  type ActiveNetworks,
-  activeNetworksStore,
-  isNetworkActive,
-} from "../chaindata/store.activeNetworks"
-import { activeTokensStore, filterActiveTokens } from "../chaindata/store.activeTokens"
+import { activeNetworksStore } from "../chaindata/store.activeNetworks"
+import { activeTokensStore } from "../chaindata/store.activeTokens"
 import { fetchDTaoTokenRatesForWallet } from "./dtaoTokenRates"
+import { getTokensForRates } from "./getTokensForRates"
 
 /** carried dtao rates whose token id stays out of the active token list longer than this are pruned */
 const DTAO_RATES_CARRY_TTL = 24 * 3_600_000
@@ -146,11 +138,12 @@ class TokenRatesStore {
         ]).subscribe(
           debounce(async ([tokens, networks, activeTokens, activeNetworks, currencies]) => {
             if (this.#subscriptions.observed) {
-              const tokensList = this.getTokensForRates(
+              const tokensList = getTokensForRates(
                 tokens,
                 activeTokens,
                 networks,
-                activeNetworks
+                activeNetworks,
+                this.#additionalTokenIds
               )
               await this.updateTokenRates(tokensList, currencies)
             }
@@ -184,7 +177,13 @@ class TokenRatesStore {
         settingsStore.get("selectableCurrencies"),
       ])
 
-      const tokensList = this.getTokensForRates(tokens, activeTokens, networks, activeNetworks)
+      const tokensList = getTokensForRates(
+        tokens,
+        activeTokens,
+        networks,
+        activeNetworks,
+        this.#additionalTokenIds
+      )
       await this.updateTokenRates(tokensList, currencies)
 
       return true
@@ -207,31 +206,6 @@ class TokenRatesStore {
       }
     }
     if (changed) this.hydrateStore()
-  }
-
-  /** Returns active tokens of active networks, merged with any additionally registered tokens. */
-  private getTokensForRates(
-    allTokens: TokenList,
-    activeTokens: Record<string, boolean>,
-    networks: Network[],
-    activeNetworks: ActiveNetworks
-  ) {
-    // tokens of inactive networks get no rates, mirroring the balances pipeline
-    const activeNetworkIds = new Set(
-      networks.filter((network) => isNetworkActive(network, activeNetworks)).map(({ id }) => id)
-    )
-    const tokensList = Object.fromEntries(
-      Object.entries(filterActiveTokens(allTokens, activeTokens)).filter(([, token]) =>
-        activeNetworkIds.has(token.networkId)
-      )
-    ) as TokenList
-
-    // additionally registered tokens (e.g. swap tokens) get rates regardless of active states
-    for (const tokenId of this.#additionalTokenIds) {
-      if (!tokensList[tokenId] && allTokens[tokenId]) tokensList[tokenId] = allTokens[tokenId]
-    }
-
-    return tokensList
   }
 
   /**
