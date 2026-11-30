@@ -39,9 +39,12 @@ const gamma = {
 
 describe("gamma credits in fiat totals", () => {
   it("count in the total and the unavailable sums, not the transferable one", () => {
-    const gammaJson = toGammaBalance(COLDKEY, gamma.id, [
-      { netuid: 25, hotkey: HOTKEY, balance: 2_500_000_000n, spendable: 0n, dailySpendCap: 0n },
-    ])
+    const gammaJson = toGammaBalance(
+      COLDKEY,
+      gamma.id,
+      [{ netuid: 25, hotkey: HOTKEY, balance: 2_500_000_000n, spendable: 0n, dailySpendCap: 0n }],
+      new Map()
+    )
     if (!gammaJson) throw new Error("expected a balance")
     const taoJson = {
       source: "substrate-native",

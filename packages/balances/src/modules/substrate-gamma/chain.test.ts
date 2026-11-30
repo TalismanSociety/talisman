@@ -149,13 +149,27 @@ const metadataWithoutDepositField = (field: string) => {
   return encodeMetadata(metadata)
 }
 
+const metadataWithU64Owner = () => {
+  const metadata = decAnyMetadata(METADATA_497)
+  if (metadata.metadata.tag !== "v15") throw new Error("expected v15 metadata")
+  const { lookup, pallets } = metadata.metadata.value
+  const u64 = lookup.find(({ def }) => def.tag === "primitive" && def.value.tag === "u64")
+  const owner = pallets
+    .find(({ name }) => name === "SubtensorModule")
+    ?.storage?.items.find(({ name }) => name === "Owner")
+  if (!u64 || owner?.type.tag !== "map") throw new Error("Owner or u64 not found")
+  owner.type.value.value = u64.id
+  return encodeMetadata(metadata)
+}
+
 const statusesByNetuid = (coldkey: string, deposits: GammaDeposit[]) =>
   Object.fromEntries(
     [...new Set(deposits.map(({ netuid }) => netuid))].map((netuid) => {
       const balance = toGammaBalance(
         coldkey,
         subGammaTokenId("bittensor", netuid),
-        deposits.filter((deposit) => deposit.netuid === netuid)
+        deposits.filter((deposit) => deposit.netuid === netuid),
+        new Map()
       )
       return [
         netuid,
@@ -348,7 +362,6 @@ describe("fetchGammaHotkeyOwners", () => {
       new Map([
         [LENT_HOTKEY, LENT_HOTKEY_OWNER],
         [SINGLE_HOTKEY, SINGLE],
-        ["5Cw8VV3Hu78XGCCPm3kAjFPNadwnadgRQiAH5QeYNNnCbTGG", null],
       ])
     )
     expect(
@@ -356,15 +369,21 @@ describe("fetchGammaHotkeyOwners", () => {
     ).toEqual([["state_queryStorageAt", 3, AT]])
   })
 
-  it("resolves null without a request when the metadata has no Owner item", async () => {
+  it("resolves no owners without a request when the metadata has no Owner item", async () => {
     const { owners, sent } = fetchOwners(
       [SINGLE_HOTKEY],
       [SINGLE],
       fixtureHex("polkadot-metadata-v15.scale.gz")
     )
 
-    expect(await owners).toBeNull()
+    expect(await owners).toEqual(new Map())
     expect(sent).toEqual([])
+  })
+
+  it("drops an owner that does not decode to an address", async () => {
+    const { owners } = fetchOwners([SINGLE_HOTKEY], [SINGLE], metadataWithU64Owner())
+
+    expect(await owners).toEqual(new Map())
   })
 })
 

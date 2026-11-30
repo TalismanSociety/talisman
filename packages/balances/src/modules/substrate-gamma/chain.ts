@@ -1,7 +1,7 @@
 import { Binary } from "@polkadot-api/substrate-bindings"
 import { toHex } from "@polkadot-api/utils"
 import type { IChainConnectorDot } from "@talismn/chain-connectors"
-import { isAddressEqual } from "@talismn/crypto"
+import { isAddressEqual, isSs58Address } from "@talismn/crypto"
 import {
   fetchStorageKeysPaged,
   MAX_SUPPORTED_METADATA_VERSION,
@@ -120,7 +120,7 @@ export const fetchOwnedGammaDeposits = async ({
     )
   )
 
-/** `null` for a hotkey linked to no coldkey. Resolves `null` when the metadata has no `Owner` item. */
+/** The coldkey each API key is linked to, for the linked keys only. */
 export const fetchGammaHotkeyOwners = async ({
   connector,
   networkId,
@@ -133,9 +133,9 @@ export const fetchGammaHotkeyOwners = async ({
   metadataRpc: `0x${string}`
   hotkeys: string[]
   at: `0x${string}`
-}): Promise<Map<string, string | null> | null> => {
+}): Promise<ReadonlyMap<string, string>> => {
   const { unifiedMetadata, builder } = parseMetadataRpcCached(metadataRpc)
-  if (!hasStorageItem(unifiedMetadata, PALLET, OWNER)) return null
+  if (!hasStorageItem(unifiedMetadata, PALLET, OWNER)) return new Map()
 
   const ownerStorage = builder.buildStorage(PALLET, OWNER)
   const keys = hotkeys.map((hotkey) => ownerStorage.keys.enc(hotkey))
@@ -145,9 +145,10 @@ export const fetchGammaHotkeyOwners = async ({
     { at }
   )
   return new Map(
-    hotkeys.map((hotkey, i) => {
+    hotkeys.flatMap((hotkey, i) => {
       const value = values.get(keys[i])
-      return [hotkey, value ? (ownerStorage.value.dec(value) as string) : null]
+      const owner: unknown = value ? ownerStorage.value.dec(value) : null
+      return typeof owner === "string" && isSs58Address(owner) ? [[hotkey, owner] as const] : []
     })
   )
 }

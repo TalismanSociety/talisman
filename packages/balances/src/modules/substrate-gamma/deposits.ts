@@ -52,12 +52,12 @@ export const toGammaBalance = (
   address: string,
   tokenId: string,
   deposits: GammaDeposit[],
-  hotkeyOwners?: ReadonlyMap<string, string | null> | null
+  hotkeyOwners: ReadonlyMap<string, string>
 ): (IBalance & { values: AmountWithLabel<string>[] }) | null => {
   const values = deposits
     .filter(({ balance }) => balance > 0n)
     .map(({ hotkey, balance, spendable, dailySpendCap }): AmountWithLabel<string> => {
-      const hotkeyOwner = hotkeyOwners?.get(hotkey)
+      const hotkeyOwner = hotkeyOwners.get(hotkey)
       return {
         type: "reserved",
         label: `${LABEL_PREFIX}${hotkey}`,
