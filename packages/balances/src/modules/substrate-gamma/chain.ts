@@ -16,6 +16,7 @@ import {
 import { u32 } from "scale-ts"
 import z from "zod/v4"
 
+import log from "../../log"
 import { fetchRuntimeCallResult, hasRuntimeApi, hasStorageItem } from "../shared"
 import { parseMetadataRpcCached } from "../shared/parseMetadataRpcCached"
 
@@ -120,7 +121,12 @@ export const fetchOwnedGammaDeposits = async ({
     )
   )
 
-/** The coldkey each API key is linked to, for the linked keys only. */
+const networksWithoutOwner = new Set<string>()
+
+/**
+ * The coldkey each API key is linked to, for the linked keys only. Empty when the metadata has
+ * no `Owner` item or the read fails: the owners only decide the lent label, never the balance.
+ */
 export const fetchGammaHotkeyOwners = async ({
   connector,
   networkId,
@@ -135,22 +141,36 @@ export const fetchGammaHotkeyOwners = async ({
   at: `0x${string}`
 }): Promise<ReadonlyMap<string, string>> => {
   const { unifiedMetadata, builder } = parseMetadataRpcCached(metadataRpc)
-  if (!hasStorageItem(unifiedMetadata, PALLET, OWNER)) return new Map()
+  if (!hasStorageItem(unifiedMetadata, PALLET, OWNER)) {
+    if (!networksWithoutOwner.has(networkId))
+      log.warn(
+        `No ${PALLET}.${OWNER} in the gamma metadata of ${networkId}: no deposit shows as lent`
+      )
+    networksWithoutOwner.add(networkId)
+    return new Map()
+  }
 
-  const ownerStorage = builder.buildStorage(PALLET, OWNER)
-  const keys = hotkeys.map((hotkey) => ownerStorage.keys.enc(hotkey))
-  const values = await queryStorageAt(
-    (method, params) => connector.send(networkId, method, params),
-    keys,
-    { at }
-  )
-  return new Map(
-    hotkeys.flatMap((hotkey, i) => {
-      const value = values.get(keys[i])
-      const owner: unknown = value ? ownerStorage.value.dec(value) : null
-      return typeof owner === "string" && isSs58Address(owner) ? [[hotkey, owner] as const] : []
+  try {
+    const ownerStorage = builder.buildStorage(PALLET, OWNER)
+    const keys = hotkeys.map((hotkey) => ownerStorage.keys.enc(hotkey))
+    const values = await queryStorageAt(
+      (method, params) => connector.send(networkId, method, params),
+      keys,
+      { at }
+    )
+    return new Map(
+      hotkeys.flatMap((hotkey, i) => {
+        const value = values.get(keys[i])
+        const owner: unknown = value ? ownerStorage.value.dec(value) : null
+        return typeof owner === "string" && isSs58Address(owner) ? [[hotkey, owner] as const] : []
+      })
+    )
+  } catch (err) {
+    log.warn(`Failed to read gamma API key owners on ${networkId}: no deposit shows as lent`, {
+      err,
     })
-  )
+    return new Map()
+  }
 }
 
 export const fetchMetadataRpcAt = (

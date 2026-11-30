@@ -4,6 +4,7 @@ import { compactMetadata, encodeMetadata, parseMetadataRpc } from "@talismn/scal
 import { Bytes, Option } from "scale-ts"
 import { describe, expect, it, vi } from "vitest"
 
+import log from "../../log"
 import type { TokensWithAddresses } from "../../types/IBalanceModule"
 import { fixtureHex, recordedOwners } from "./__fixtures__"
 import { fetchBalances } from "./fetchBalances"
@@ -266,39 +267,64 @@ describe("substrate-gamma fetchBalances", () => {
     ])
   })
 
-  it("reads deposits without owners from mini-metadata published before it kept Owner", async () => {
+  it("reads deposits without owners from mini-metadata published before it kept Owner, and warns once", async () => {
+    vi.mocked(log.warn).mockClear()
     const { connector, sent } = stubConnector()
+    const options = { networkId: "no-owner", metadata: miniMetadataWithoutOwner() }
 
-    const result = await run(connector, [SINGLE], { metadata: miniMetadataWithoutOwner() })
+    const first = await run(connector, [SINGLE], options)
+    const second = await run(connector, [SINGLE], options)
 
-    expect(result.success.map(({ tokenId, values }) => [tokenId, values])).toEqual([
-      ["bittensor:substrate-gamma:25", [deposit(SINGLE_HOTKEY, "154770370")]],
-    ])
-    expect(result.errors).toEqual([])
+    for (const result of [first, second]) {
+      expect(result.success.map(({ tokenId, values }) => [tokenId, values])).toEqual([
+        ["no-owner:substrate-gamma:25", [deposit(SINGLE_HOTKEY, "154770370")]],
+      ])
+      expect(result.errors).toEqual([])
+    }
     expect(sentCalls(sent)).toEqual([
       ["chain_getBlockHash"],
       ["state_getRuntimeVersion", AT],
       ["state_call", "GammaRuntimeApi_get_gamma_deposits_for_coldkey", SINGLE_ARG, AT],
+      ["chain_getBlockHash"],
+      ["state_getRuntimeVersion", AT],
+      ["state_call", "GammaRuntimeApi_get_gamma_deposits_for_coldkey", SINGLE_ARG, AT],
+    ])
+    expect(vi.mocked(log.warn).mock.calls).toEqual([
+      ["No SubtensorModule.Owner in the gamma metadata of no-owner: no deposit shows as lent"],
     ])
   })
 
-  it("emits errors and no balances when the owner read fails", async () => {
+  it("emits the deposits without owners when the owner read fails", async () => {
+    vi.mocked(log.warn).mockClear()
+    const rpcDown = new Error("rpc down")
     const { connector } = stubConnector({
       owners: () => {
-        throw new Error("rpc down")
+        throw rpcDown
       },
     })
 
-    const result = await run(connector, [SINGLE], { networkId: "owners-down" })
+    const result = await run(connector, [SINGLE, PAUSED], { networkId: "owners-down" })
 
-    expect(result.success).toEqual([])
-    expect(errorMessages(result)).toEqual(
-      requestedTokenIds("owners-down").map((tokenId) => [
-        tokenId,
-        SINGLE,
-        "Failed to fetch substrate-gamma balances on owners-down",
-      ])
-    )
+    expect(
+      result.success.map(({ address, tokenId, values }) => [address, tokenId, values])
+    ).toEqual([
+      [SINGLE, "owners-down:substrate-gamma:25", [deposit(SINGLE_HOTKEY, "154770370")]],
+      [
+        PAUSED,
+        "owners-down:substrate-gamma:28",
+        [
+          deposit("5Cw8VV3Hu78XGCCPm3kAjFPNadwnadgRQiAH5QeYNNnCbTGG", "9966901290"),
+          deposit("5CqaQ34dznCVTdrpcxoiTKcSTbZ87x3oSjJh5G1rTERmcCWK", "250035491412"),
+        ],
+      ],
+    ])
+    expect(result.errors).toEqual([])
+    expect(vi.mocked(log.warn).mock.calls).toEqual([
+      [
+        "Failed to read gamma API key owners on owners-down: no deposit shows as lent",
+        { err: rpcDown },
+      ],
+    ])
   })
 
   it("emits errors without fetching metadata when the current spec has no gamma support", async () => {
