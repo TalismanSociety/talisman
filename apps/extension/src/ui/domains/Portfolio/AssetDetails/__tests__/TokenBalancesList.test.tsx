@@ -1,7 +1,7 @@
 import { Balance, type BalanceJson, Balances } from "@talismn/balances"
 import type { Network, SubGammaToken } from "@talismn/chaindata-provider"
 import type { TokenRates } from "@talismn/token-rates"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, render, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 import { TokenBalances } from "../DashboardTokenBalances"
@@ -168,14 +168,14 @@ describe.each([
     const header = screen.getByText("SN53 engy credits").parentElement?.parentElement
     expect(header && textOf(header)).toContain("Lent 3,504 γSN53")
 
-    const [, tag] = screen.getAllByText("Lent")
-    expect(textOf(tag)).toBe("Lent")
-    fireEvent.focus(tag)
-    expect(
-      await screen.findByText(
-        "You own this. Their API key can spend it. Move it back any time; spent gamma isn't returned."
-      )
-    ).toBeTruthy()
+    const tag = screen.getByRole("button", { name: "Lent" })
+    act(() => tag.focus())
+    expect(document.activeElement).toBe(tag)
+    const tooltip = await screen.findByRole("tooltip")
+    expect(textOf(tooltip)).toBe(
+      "You own this. Their API key can spend it. Move it back any time; spent gamma isn't returned."
+    )
+    expect(tag.getAttribute("aria-describedby")).toBe(tooltip.id)
   })
 
   it("tags a deposit as lent when its API key is linked to a watch-only account", () => {

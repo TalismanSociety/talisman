@@ -66,9 +66,12 @@ export const GammaLentTag = () => {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="shrink-0 rounded bg-body/10 px-3 py-1 font-light text-body-secondary text-tiny">
+        <button
+          type="button"
+          className="shrink-0 cursor-default rounded bg-body/10 px-3 py-1 font-light text-body-secondary text-tiny"
+        >
           {t("Lent")}
-        </span>
+        </button>
       </TooltipTrigger>
       <TooltipContent>
         {t(
