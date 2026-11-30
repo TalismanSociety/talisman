@@ -19,16 +19,21 @@ allowBuilds:
   secp256k1: false
   simple-git-hooks: false
 
+# packages may not install agent skills into the repo
+permissions:
+  tsdown:
+    skills: false
+
 # don't install NPM dependencies which were published less than 3 days ago
 # provides some buffer time for the package maintainer / wider community to detect and publicise malicious package versions
 minimumReleaseAge: 4320
 
 overrides:
-  # dedupe @ledgerhq/hw-transport to a single copy — hw-app-eth/solana 7.x pin 6.36.0
+  # dedupe @ledgerhq/hw-transport to a single copy — hw-app-eth pins 6.37.0, hw-app-solana 6.36.1
   # and the web transports 6.35.5, which otherwise produces two incompatible Transport
   # types. The Transport API is stable across 6.x. devices follows transport.
-  "@ledgerhq/devices": "8.18.1"
-  "@ledgerhq/hw-transport": "6.36.1"
+  "@ledgerhq/devices": "8.19.0"
+  "@ledgerhq/hw-transport": "6.37.0"
   # errors 7 only removed two type aliases; webhid/webusb still declare ^6.37.
   "@ledgerhq/errors": "7.0.0"
   # .papi/descriptors declares an open `polkadot-api: >=2.0.0` peer range (papi codegen
@@ -37,7 +42,7 @@ overrides:
   # polkadot-api version in the root package.json.
   "polkadot-api": "3.3.0"
   "elliptic": ">=6.6.1 <7.0.0"
-  "semver": "7.8.5"
+  "semver": "7.8.6"
   "ws@>=7.0.0 <7.5.11": ">=7.5.11 <8.0.0"
   "ws@>=8.0.0 <8.21.0": ">=8.21.0 <9.0.0"
   # lifts the 4.x consumers (elliptic for Ledger EVM signing among them) onto bn.js 5
@@ -56,4 +61,4 @@ overrides:
   "react-dom": "19.3.1"
   # dedupe @types/react too — icons/orb pin 18.3.12, extension 19.x; whichever hoists wins, and a
   # split makes react-icons' ReactNode (no bigint) clash with react 19's, breaking extension tsc.
-  "@types/react": "19.3.0"
+  "@types/react": "19.3.3"

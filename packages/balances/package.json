@@ -34,7 +34,7 @@
     "@polkadot-api/utils": "0.4.0",
     "@solana-program/system": "0.16.0",
     "@solana-program/token": "0.18.0",
-    "@solana-program/token-2022": "0.20.0",
+    "@solana-program/token-2022": "0.20.1",
     "@solana/kit": "8.6.0",
     "@talismn/chain-connectors": "workspace:*",
     "@talismn/chaindata-provider": "workspace:*",
@@ -46,16 +46,16 @@
     "anylogger": "^1.0.11",
     "bignumber.js": "^11.1.5",
     "lodash-es": "4.18.1",
-    "p-queue": "9.3.3",
+    "p-queue": "9.3.5",
     "rxjs": "^7.8.2",
     "scale-ts": "^1.6.1",
-    "viem": "2.57.14",
+    "viem": "2.58.8",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@talismn/tsconfig": "workspace:*",
     "@types/lodash-es": "4.17.12",
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.4",
     "typescript": "^7.0.2"
   },
   "types": "./dist/index.d.ts",
