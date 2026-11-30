@@ -1,5 +1,20 @@
 # @talismn/balances
 
+## 3.1.4
+
+### Patch Changes
+
+- 83b34df: dTAO balance polls read each block once, send their independent reads together, and read the root stake unlock interval at most once every 10 minutes per runtime
+- 83b34df: Suspension timers work in a service worker whose `document` is a shim, and a timeout cancelled from a resume listener no longer fires. ChainConnectorDot no longer replaces the socket of an extrinsic in flight or watched after a long suspension, leaves a rate-limiting endpoint when a resume comes during the switch, and keeps the endpoint once more after a resume whose first event is a socket error. dTAO polls read the best block once per poll, so an unreachable chain is reported after one request timeout
+- Updated dependencies [e42029a]
+- Updated dependencies [83b34df]
+- Updated dependencies [83b34df]
+- Updated dependencies [28ef488]
+  - @talismn/chaindata-provider@2.5.0
+  - @talismn/util@2.3.0
+  - @talismn/chain-connectors@1.1.4
+  - @talismn/token-rates@4.0.11
+
 ## 3.1.3
 
 ### Patch Changes
