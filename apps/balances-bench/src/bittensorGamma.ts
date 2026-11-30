@@ -3,6 +3,7 @@ import "./common/polyfills"
 import {
   type FetchBalanceResults,
   getGammaDeposits,
+  getGammaLent,
   SubGammaBalanceModule,
 } from "@talismn/balances"
 import type { ChainConnectorDotStub } from "@talismn/chain-connectors"
@@ -16,6 +17,8 @@ const COLDKEYS = [
   "5Fo2v1deBHBzANPFNHf9rCYfGcgSLy8PbPJUg4vwqCN1wzG3",
   "5CLWmDjLwkDtLQ86y9aiwfzrUCrtnnSWS9oEXianj2jMDCAo",
   "5DbyUgRHKtebU6QwbyNpYHiUqLDAZ9xHo12A84U9ER228JDM",
+  /** funds an SN117 API key that is linked to another coldkey */
+  "5CcGQCrAR5ktztYHRcj5izk5jmxSVdxbTdTxAva428iC83Qp",
 ]
 const WINDOW_MS = Number(process.env.GAMMA_WINDOW_MS ?? 65_000)
 
@@ -41,11 +44,16 @@ const printBalances = ({ success, errors, dynamicTokens }: FetchBalanceResults) 
   for (const balance of success) {
     const deposits = getGammaDeposits(balance, COLDKEYS)
     const total = deposits.reduce((sum, deposit) => sum + deposit.balance, 0n)
-    log.log(`  ${balance.address} ${balance.tokenId} total ${total}`)
-    for (const { hotkey, balance: amount, spendable, dailySpendCap, status } of deposits)
+    log.log(
+      `  ${balance.address} ${balance.tokenId} total ${total} lent ${getGammaLent(balance, COLDKEYS)}`
+    )
+    for (const [i, deposit] of deposits.entries()) {
+      const { hotkey, balance: amount, spendable, dailySpendCap, status, ownership } = deposit
+      const meta = balance.values?.[i]?.meta as { hotkeyOwner?: string } | undefined
       log.log(
-        `    ${hotkey} balance ${amount} spendable ${spendable} cap ${dailySpendCap} ${status}`
+        `    ${hotkey} balance ${amount} spendable ${spendable} cap ${dailySpendCap} ${status} ${ownership} owner ${meta?.hotkeyOwner ?? "none"}`
       )
+    }
   }
   for (const { tokenId, address, error } of errors)
     log.log(`  error ${address} ${tokenId}: ${error.message}`)

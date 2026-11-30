@@ -14,7 +14,7 @@ import {
   type GammaDeposit,
   GammaWireShapeError,
 } from "./chain"
-import { getGammaDeposits, toGammaBalance } from "./deposits"
+import { getGammaDeposits, getGammaLent, toGammaBalance } from "./deposits"
 
 const FIXTURES_DIR = path.join(import.meta.dirname, "__fixtures__")
 const fixtureHex = (name: string) =>
@@ -365,5 +365,69 @@ describe("fetchGammaHotkeyOwners", () => {
 
     expect(await owners).toBeNull()
     expect(sent).toEqual([])
+  })
+})
+
+describe("recorded spec 497 API key owners", () => {
+  const ownershipsOf = async (coldkey: string, walletAddresses: string[]) => {
+    const deposits = await readDeposits(METADATA_497, coldkey, recorded(coldkey))
+    const owners = await fetchOwners(
+      deposits.map(({ hotkey }) => hotkey),
+      [coldkey]
+    ).owners
+    return [...new Set(deposits.map(({ netuid }) => netuid))].map((netuid) => {
+      const balance = toGammaBalance(
+        coldkey,
+        subGammaTokenId("bittensor", netuid),
+        deposits.filter((deposit) => deposit.netuid === netuid),
+        owners
+      )
+      if (!balance) throw new Error(`expected a balance on ${netuid}`)
+      return {
+        netuid,
+        lent: getGammaLent(balance, walletAddresses),
+        deposits: getGammaDeposits(balance, walletAddresses).map(({ hotkey, ownership }) => ({
+          hotkey,
+          ownership,
+        })),
+      }
+    })
+  }
+
+  it("classifies a deposit on an API key linked to another coldkey as lent", async () => {
+    expect(await ownershipsOf(LENDER, [LENDER])).toEqual([
+      {
+        netuid: 117,
+        lent: 3504019047047n,
+        deposits: [{ hotkey: LENT_HOTKEY, ownership: "lent" }],
+      },
+    ])
+  })
+
+  it("keeps deposits on own-linked and unlinked API keys as balance", async () => {
+    expect(await ownershipsOf(PAUSED, [PAUSED])).toEqual([
+      {
+        netuid: 28,
+        lent: 0n,
+        deposits: [
+          { hotkey: "5Cw8VV3Hu78XGCCPm3kAjFPNadwnadgRQiAH5QeYNNnCbTGG", ownership: "balance" },
+          { hotkey: "5CqaQ34dznCVTdrpcxoiTKcSTbZ87x3oSjJh5G1rTERmcCWK", ownership: "balance" },
+        ],
+      },
+      {
+        netuid: 53,
+        lent: 0n,
+        deposits: [
+          { hotkey: "5Co2v4ET4pZ4ikB7s5CDDSxjhaGuTf2rUqRhrjt8H8WTTQ1A", ownership: "balance" },
+          { hotkey: "5CqaQ34dznCVTdrpcxoiTKcSTbZ87x3oSjJh5G1rTERmcCWK", ownership: "balance" },
+        ],
+      },
+    ])
+  })
+
+  it("keeps the lent deposit as balance when the wallet holds the coldkey linked to its API key", async () => {
+    expect(await ownershipsOf(LENDER, [LENDER, LENT_HOTKEY_OWNER])).toEqual([
+      { netuid: 117, lent: 0n, deposits: [{ hotkey: LENT_HOTKEY, ownership: "balance" }] },
+    ])
   })
 })
