@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 // ── Module mocks ──────────────────────────────────────────────────
 
@@ -9,6 +9,7 @@ vi.mock("react-i18next", () => ({
 
 let mockFromAssetIds: string[] | undefined = []
 let mockToAssetIds: string[] | undefined = []
+let mockSortedQuotes: QuoteWithFees[] = []
 
 vi.mock("../swaps.api", () => ({
   useSafeTokens: () => ({ data: new Set<string>() }),
@@ -44,7 +45,7 @@ vi.mock("../hooks/useSwapQuoteManager", () => ({
     isQuoteDataCurrent: true,
     isAllQuotesSettled: true,
     hasQuoteError: false,
-    sortedQuotes: [],
+    sortedQuotes: mockSortedQuotes,
     selectedQuote: null,
     selectedQuoteFees: null,
     selectedModule: null,
@@ -64,9 +65,11 @@ vi.mock("../hooks/useSwapSlippage", () => ({
   useSwapSlippage: () => [0.5],
 }))
 
+const registerAdditionalTokenRates = vi.fn()
+
 vi.mock("@ui/api", () => ({
   api: {
-    registerAdditionalTokenRates: vi.fn(),
+    registerAdditionalTokenRates: (tokenIds: string[]) => registerAdditionalTokenRates(tokenIds),
   },
 }))
 
@@ -85,6 +88,7 @@ vi.mock("@ui/state/chaindata", () => {
 
 // ── Import after mocks ────────────────────────────────────────────
 
+import type { QuoteWithFees } from "../hooks/quote-sorting"
 import { useSwapContextProvider } from "../SwapProvider.internal"
 import type { BaseQuote } from "../swap-modules/common.swap-module"
 
@@ -173,6 +177,38 @@ describe("useSwapContextProvider stateInit amount", () => {
 
     expect(result.current.fromTokenId).toBe(HUB_TAO)
     expect(result.current.fromAmount).toBeNull()
+  })
+})
+
+describe("useSwapContextProvider token rates", () => {
+  afterEach(() => {
+    mockSortedQuotes = []
+  })
+
+  it("registers the tokens the quotes' legs and fees are in for rates", () => {
+    const WTAO = "8453:evm-erc20:0xf3081494b87e8d5fb7960f066e931d1d0e6e3d67"
+    const HUB_TAO = "964:evm-native"
+    mockSortedQuotes = [
+      {
+        quote: {
+          legs: [{ fromTokenId: "bittensor:substrate-native", toTokenId: HUB_TAO }],
+          fees: [{ tokenId: HUB_TAO }, { tokenId: "8453:evm-native" }],
+        } as unknown as BaseQuote,
+        fees: 0,
+        netUsd: null,
+        shortfall: null,
+      },
+    ]
+
+    renderHook(() =>
+      useSwapContextProvider({
+        stateInit: { entry: "dashboard", toTokenId: WTAO },
+      })
+    )
+
+    expect(registerAdditionalTokenRates).toHaveBeenLastCalledWith(
+      expect.arrayContaining([HUB_TAO, "8453:evm-native", "bittensor:substrate-native"])
+    )
   })
 })
 

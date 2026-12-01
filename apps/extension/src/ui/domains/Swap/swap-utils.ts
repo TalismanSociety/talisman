@@ -1,3 +1,4 @@
+import type { TokenId } from "@talismn/chaindata-provider"
 import { planckToTokens } from "@talismn/util"
 
 /**
@@ -102,3 +103,23 @@ export function parseUserInputToPlanckOrUndefined(
  */
 export const getAmountRefusal = (quoteErrorMessages: readonly string[]): string | null =>
   quoteErrorMessages.find((message) => /\bat most\b|\bUnstake everything\b/.test(message)) ?? null
+
+/**
+ * Every token the quotes price something in: each leg's tokens and each fee's token. A fee can
+ * be paid in a token of a network the user has not turned on, such as TAO on Bittensor EVM for
+ * ForeverMoney's CCIP fee, which gets a rate only once it is registered.
+ */
+export const getQuoteRateTokenIds = (
+  quotes: readonly {
+    legs: readonly { fromTokenId: TokenId; toTokenId: TokenId }[]
+    fees: readonly { tokenId: TokenId }[]
+  }[]
+): TokenId[] =>
+  [
+    ...new Set(
+      quotes.flatMap(({ legs, fees }) => [
+        ...legs.flatMap(({ fromTokenId, toTokenId }) => [fromTokenId, toTokenId]),
+        ...fees.map(({ tokenId }) => tokenId),
+      ])
+    ),
+  ].sort()
