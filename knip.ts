@@ -16,9 +16,6 @@ const config: KnipConfig = {
     "@polkadot-api/descriptors",
   ],
 
-  // Shell utilities used in package.json scripts — not npm binaries
-  ignoreBinaries: ["wait"],
-
   ignoreExportsUsedInFile: {
     interface: true,
     type: true,

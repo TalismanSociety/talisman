@@ -30,7 +30,10 @@ export const useSwapTxContext = (): SwapTxContext => {
   const { t } = useTranslation()
   const accounts = useAccountsMap()
   const networks = useNetworksMapById()
-  return useMemo(() => ({ t, accounts, networks }), [accounts, networks, t])
+  return useMemo(
+    () => ({ t: (key, options) => t(key, options ?? {}), accounts, networks }),
+    [accounts, networks, t]
+  )
 }
 
 const useExpandedCards = (cards: readonly SwapTxCardModel[]) => {
