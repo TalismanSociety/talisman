@@ -184,10 +184,10 @@ describe("resolveDepositAddress", () => {
 })
 
 describe("estimateDepositGas (ethereum)", () => {
-  const envWith = (client: Partial<PublicClient>) =>
+  const envWith = (client: Partial<PublicClient>, network: Record<string, unknown> = {}) =>
     ({
       getNetworksMap: async () => ({
-        "1": { id: "1", platform: "ethereum", nativeTokenId: "1:evm-native" },
+        "1": { id: "1", platform: "ethereum", nativeTokenId: "1:evm-native", ...network },
       }),
       getToken: async () => ({ id: "1:evm-native", decimals: 18 }),
       findEvmClient: async () => client as PublicClient,
@@ -206,6 +206,49 @@ describe("estimateDepositGas (ethereum)", () => {
       tokenId: "1:evm-native",
       amount: "0.00021",
     })
+  })
+
+  it("adds the L1 data fee a rollup charges", async () => {
+    const readContract = vi.fn(async () => 50_000_000_000_000n)
+    const fee = await estimateDepositGas(
+      envWith(
+        {
+          getGasPrice: async () => 10_000_000_000n,
+          estimateGas: async () => 21_000n,
+          readContract: readContract as unknown as PublicClient["readContract"],
+        },
+        { l2FeeType: { type: "op-stack" } }
+      ),
+      ETH,
+      EVM_FROM
+    )
+
+    expect(fee?.amount.toString()).toBe("0.00026")
+    expect(readContract).toHaveBeenCalledWith(
+      expect.objectContaining({
+        address: "0x420000000000000000000000000000000000000F",
+        functionName: "getL1Fee",
+      })
+    )
+  })
+
+  it("keeps the L2 fee when the rollup's L1 fee cannot be read", async () => {
+    const fee = await estimateDepositGas(
+      envWith(
+        {
+          getGasPrice: async () => 10_000_000_000n,
+          estimateGas: async () => 21_000n,
+          readContract: (async () => {
+            throw new Error("oracle unavailable")
+          }) as unknown as PublicClient["readContract"],
+        },
+        { l2FeeType: { type: "op-stack" } }
+      ),
+      ETH,
+      EVM_FROM
+    )
+
+    expect(fee?.amount.toString()).toBe("0.00021")
   })
 
   it("has no fee when the node cannot estimate the transfer", async () => {
