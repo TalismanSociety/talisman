@@ -255,7 +255,9 @@ const getQuote = async (
 
   // check for error object
   if (!output || typeof output !== "string")
-    return output && typeof output !== "string" ? quote(0n, [], output.description) : null
+    return output && typeof output !== "string"
+      ? quote(0n, [], output.description ?? output.error)
+      : null
 
   const gasFee = fromAddress ? await estimateDepositGas(env, fromAsset, fromAddress) : null
   // add talisman fee

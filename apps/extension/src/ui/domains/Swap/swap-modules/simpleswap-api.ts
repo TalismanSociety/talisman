@@ -1,9 +1,12 @@
 import { log } from "@common/log"
 import BigNumber from "bignumber.js"
-import type { SwapsConfig } from "./common.swap-module"
-import { getSimpleSwapApiKey } from "./fee-utils"
 
-type RouteProps = { currencyFrom: string; currencyTo: string }
+/**
+ * Talisman's proxy of the SimpleSwap v1 API, which adds the API key. It uses the discounted key
+ * when either currency is in `swaps.simpleswapDiscountedCurrencies`, the same rule
+ * `isSimpleSwapDiscountedRoute` applies to the Talisman fee shown in quotes.
+ */
+const API_URL = "https://simpleswap.talisman.xyz"
 
 type SimpleSwapCurrency = {
   name: string
@@ -63,19 +66,14 @@ export type Exchange = {
 type Range = { min: BigNumber }
 
 export const createSimpleSwapApi = ({
-  fetch,
-  getSwapsConfig,
+  proxyFetch,
 }: {
-  fetch: typeof globalThis.fetch
-  getSwapsConfig: () => Promise<SwapsConfig>
+  /** a fetch that carries the Gandalf token the proxy requires */
+  proxyFetch: typeof globalThis.fetch
 }) => {
-  const getApiKey = (route: RouteProps) => getSimpleSwapApiKey(route, getSwapsConfig)
   return {
     getAllCurrencies: async (): Promise<SimpleSwapCurrency[]> => {
-      const { simpleswapApiKey } = await getSwapsConfig()
-      const allCurrenciesRes = await fetch(
-        `https://api.simpleswap.io/get_all_currencies?api_key=${simpleswapApiKey}`
-      )
+      const allCurrenciesRes = await proxyFetch(`${API_URL}/get_all_currencies`)
       return await allCurrenciesRes.json()
     },
     getEstimate: async (props: {
@@ -87,18 +85,13 @@ export const createSimpleSwapApi = ({
       string | { code: number; error: string; description: string; trace_id: string } | null
     > => {
       try {
-        const api_key = await getApiKey(props)
-        if (!api_key) throw new Error("Simpleswap api key not found")
         const search = new URLSearchParams({
-          api_key,
           fixed: `${props.fixed}`,
           currency_from: props.currencyFrom,
           currency_to: props.currencyTo,
           amount: props.amount,
         })
-        const allCurrenciesRes = await fetch(
-          `https://api.simpleswap.io/get_estimated?${search.toString()}`
-        )
+        const allCurrenciesRes = await proxyFetch(`${API_URL}/get_estimated?${search.toString()}`)
         return await allCurrenciesRes.json()
       } catch (cause) {
         log.error(new Error("Failed to fetch all simpleswap currencies", { cause }))
@@ -112,14 +105,11 @@ export const createSimpleSwapApi = ({
       string[] | { code: number; error: string; description: string; trace_id: string } | null
     > => {
       try {
-        const { simpleswapApiKey } = await getSwapsConfig()
-        if (!simpleswapApiKey) throw new Error("Simpleswap api key not found")
         const search = new URLSearchParams({
-          api_key: simpleswapApiKey,
           fixed: `${props.fixed}`,
           symbol: props.symbol,
         })
-        const allPairs = await fetch(`https://api.simpleswap.io/get_pairs?${search.toString()}`)
+        const allPairs = await proxyFetch(`${API_URL}/get_pairs?${search.toString()}`)
         return await allPairs.json()
       } catch (cause) {
         log.error(new Error("Failed to fetch simpleswap pairs", { cause }))
@@ -136,50 +126,34 @@ export const createSimpleSwapApi = ({
       user_refund_address: string | null
       user_refund_extra_id: string | null
     }): Promise<Exchange> => {
-      const api_key = await getApiKey({
-        currencyFrom: props.currency_from,
-        currencyTo: props.currency_to,
+      // the proxy reads the currency pair from this JSON body to pick the API key
+      const exchange = await proxyFetch(`${API_URL}/create_exchange`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(props),
       })
-      if (!api_key) throw new Error("Simpleswap api key not found")
-      const search = new URLSearchParams({ api_key: api_key })
-      const exchange = await fetch(
-        `https://api.simpleswap.io/create_exchange?${search.toString()}`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(props),
-        }
-      )
 
       return exchange.json()
     },
     getExchange: async (id: string): Promise<Exchange> => {
-      const { simpleswapApiKey } = await getSwapsConfig()
-      if (!simpleswapApiKey) throw new Error("Simpleswap api key not found")
-      const search = new URLSearchParams({ api_key: simpleswapApiKey, id })
-      const exchange = await fetch(`https://api.simpleswap.io/get_exchange?${search.toString()}`)
+      const search = new URLSearchParams({ id })
+      const exchange = await proxyFetch(`${API_URL}/get_exchange?${search.toString()}`)
       return exchange.json()
     },
     getRange: async (props: {
       currency_from: string
       currency_to: string
     }): Promise<Range | undefined> => {
-      const api_key = await getApiKey({
-        currencyFrom: props.currency_from,
-        currencyTo: props.currency_to,
-      })
-      if (!api_key) throw new Error("Simpleswap api key not found")
       const search = new URLSearchParams({
-        api_key,
         fixed: "false",
         ...props,
       })
       const json:
         | { min?: string; trace_id?: string }
         | { code?: number; error?: string; description?: string; trace_id?: string } = await (
-        await fetch(`https://api.simpleswap.io/get_ranges?${search.toString()}`)
+        await proxyFetch(`${API_URL}/get_ranges?${search.toString()}`)
       ).json()
 
       if ("error" in json) throw new Error(json.error)

@@ -3,6 +3,7 @@ import type { RemoteConfigStoreData } from "../app/types"
 import type { SwapStatus, WalletTransactionInfo } from "../transactions/types"
 
 const LIFI_API_URL = "https://lifi.talisman.xyz/v1"
+const SIMPLESWAP_API_URL = "https://simpleswap.talisman.xyz"
 
 export type SwapStatusEnv = {
   fetch: typeof fetch
@@ -15,11 +16,8 @@ export async function fetchSimpleswapStatus(
   exchangeId: string,
   env: SwapStatusEnv
 ): Promise<SwapStatus> {
-  const { simpleswapApiKey } = await env.getSwapsConfig()
-  if (!simpleswapApiKey) throw new Error("SimpleSwap API key not found")
-
-  const params = new URLSearchParams({ api_key: simpleswapApiKey, id: exchangeId })
-  const res = await env.fetch(`https://api.simpleswap.io/get_exchange?${params}`)
+  const params = new URLSearchParams({ id: exchangeId })
+  const res = await env.proxyFetch(`${SIMPLESWAP_API_URL}/get_exchange?${params}`)
   if (!res.ok) throw new Error(`SimpleSwap API error: ${res.status}`)
 
   const data: { status: string } = await res.json()
