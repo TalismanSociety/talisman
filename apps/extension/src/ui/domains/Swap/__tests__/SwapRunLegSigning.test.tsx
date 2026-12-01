@@ -34,7 +34,9 @@ const {
         request: object | undefined,
         _networkId?: string,
         _isLocked?: boolean,
-        _isReplacement?: boolean
+        _isReplacement?: boolean,
+        _minNonce?: number,
+        _isGasLimitExact?: boolean
       ) => ({
         transaction: request && { ...request, nonce: 99 },
         error: undefined,
@@ -165,8 +167,8 @@ vi.mock("../swaps.api", () => ({
   swapModules: [
     {
       protocol: "forevermoney",
-      buildLeg: async () =>
-        builtLeg(GATEWAY, {
+      buildLeg: async () => ({
+        ...builtLeg(GATEWAY, {
           type: "swap-forevermoney",
           fromTokenId: "964:evm-native",
           toTokenId: "8453:evm-native",
@@ -175,6 +177,9 @@ vi.mock("../swaps.api", () => ({
           to: GATEWAY,
           destinationStartBlock: "1",
         }),
+        // a later ForeverMoney leg's value is fitted around its gas limit
+        isGasExact: true,
+      }),
     },
     { protocol: "bittensor-dtao", buildLeg: stakeBuildLeg },
     {
@@ -470,6 +475,35 @@ describe("useLegSigning", () => {
     expect(legSent).toHaveBeenCalledWith(1, LEG_HASH, landed)
   })
 
+  it("signs a leg fitted around its gas limit with that limit, not a padded estimate", async () => {
+    ethGetTransactionsCount.mockResolvedValue(8)
+    priced.mockClear()
+    renderSign()
+
+    await waitFor(() =>
+      expect(priced).toHaveBeenLastCalledWith(
+        expect.objectContaining({ gas: 21_000n }),
+        "964",
+        false,
+        false,
+        undefined,
+        true
+      )
+    )
+  })
+
+  it("lets the wallet set the gas limit of a leg built without an exact one", async () => {
+    ethGetTransactionsCount.mockResolvedValue(8)
+    client.allowance.mockResolvedValue(LIFI_LEG.inputAmount)
+    priced.mockClear()
+    renderSign(LIFI_RUN)
+
+    await waitFor(() =>
+      expect(priced.mock.calls.some(([request]) => request !== undefined)).toBe(true)
+    )
+    expect(priced.mock.calls.every((call) => call[5] === false)).toBe(true)
+  })
+
   it("rebuilds the leg on a fresh nonce once a sign attempt ends without the leg sent", async () => {
     ethGetTransactionsCount.mockResolvedValue(8)
     renderSign()
@@ -673,7 +707,7 @@ describe("useLegSigning", () => {
     expect(request).not.toHaveProperty("maxPriorityFeePerGas")
     expect(request).not.toHaveProperty("gasPrice")
     expect(networkId).toBe("964")
-    expect(isReplacement).toBeUndefined()
+    expect(isReplacement).toBeFalsy()
     expect(submitted.mock.lastCall?.[0]).toMatchObject({ payload: { nonce: 8 } })
     expect(buttonLabel()).toBe("Sign on Ledger")
   })

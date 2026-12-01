@@ -671,6 +671,8 @@ const buildLeg = async (
     ],
     expectedOutput,
     ...(expectedOutput < acceptedOutput && { acceptedOutput }),
+    // its value leaves the gas ceiling's cost on the account, and no more
+    ...(upTo && { isGasExact: true as const }),
     txInfo: {
       type: "swap-forevermoney",
       fromTokenId: leg.fromTokenId,
