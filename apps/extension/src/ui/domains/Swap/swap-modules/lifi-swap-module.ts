@@ -966,6 +966,7 @@ const buildLeg = async (
         txInfo: {
           type: "swap-lifi",
           protocolName: step.tool,
+          providerName: step.toolDetails.name,
           fromTokenId: leg.fromTokenId,
           toTokenId: leg.toTokenId,
           fromAmount: input.toString(),

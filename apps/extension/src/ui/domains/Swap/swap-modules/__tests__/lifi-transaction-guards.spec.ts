@@ -476,6 +476,7 @@ describe("lifi confirm screen", () => {
       txInfo: {
         type: "swap-lifi",
         protocolName: "1inch",
+        providerName: "1inch",
         fromTokenId: NATIVE_TOKEN_ID,
         toTokenId: NATIVE_TOKEN_ID,
         fromAmount: "1000000000000000000",
