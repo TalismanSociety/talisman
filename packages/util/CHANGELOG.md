@@ -1,5 +1,21 @@
 # @talismn/util
 
+## 2.3.1
+
+### Patch Changes
+
+- fc8773d: `formatDecimals` formats a value below its smallest digit at the precision it was asked for: `formatDecimals("0.0000001", 6)` is `"< 0.000001"`, not `"< < 0.0001"`, and the smallest value is formatted with the call's digits, options and locale. A negative value reads as its positive value with a minus sign: a value closer to zero than the last digit reads `"> -0.0001"` instead of `"-0"`, and the sign no longer counts as a digit (`-0.5966` was `"-0.6"`, `-1.23456` was `"-1.23"`, `-1234.56` was `"-1,240"`). A negative zero reads `"0"`.
+
+## 2.3.0
+
+### Minor Changes
+
+- 83b34df: ChainConnectorDot no longer fails requests or moves to another endpoint when the app resumes from the background: its timeouts count only the time the JS runtime ran (`setAwakeTimeout`), and sockets that sat through a long suspension reconnect to the same endpoint. A host whose runtime keeps running while it is cut off (a webview whose app is in the background) marks that time with `setSuspended()`, and from its first call only a gap of 15s or more between timer runs is taken for a suspension it didn't mark, so a busy JS thread doesn't restart the timeouts. In a hidden page, timer throttling is held as one suspension until the page is shown or its timers run on time again, so timeouts don't restart every time a throttled timer runs.
+
+### Patch Changes
+
+- 83b34df: Suspension timers work in a service worker whose `document` is a shim, and a timeout cancelled from a resume listener no longer fires. ChainConnectorDot no longer replaces the socket of an extrinsic in flight or watched after a long suspension, leaves a rate-limiting endpoint when a resume comes during the switch, and keeps the endpoint once more after a resume whose first event is a socket error. dTAO polls read the best block once per poll, so an unreachable chain is reported after one request timeout
+
 ## 2.2.0
 
 ### Minor Changes

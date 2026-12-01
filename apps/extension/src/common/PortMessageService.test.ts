@@ -44,6 +44,18 @@ describe("PortMessageService", () => {
 
     expect(classifyError(error)).toBe("unknown")
   })
+
+  it("keeps the network's runtime version on the rebuilt error", async () => {
+    const error = await rejectionOf({ error: "Another runtime", runtimeSpecVersion: 2_006_000 })
+
+    expect(error).toMatchObject({ runtimeSpecVersion: 2_006_000 })
+  })
+
+  it("ignores a runtime version that is not a number", async () => {
+    const error = await rejectionOf({ error: "Another runtime", runtimeSpecVersion: "2006000" })
+
+    expect(error).not.toHaveProperty("runtimeSpecVersion")
+  })
 })
 
 describe("PortMessageService when the background restarts", () => {

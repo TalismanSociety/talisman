@@ -239,6 +239,7 @@ export default class PortMessageService {
       rpcData?: unknown
       isEthProviderRpcError?: boolean
       errorCategory?: unknown
+      runtimeSpecVersion?: unknown
     }
   ): void {
     const handler = this.handlers[data.id]
@@ -283,6 +284,8 @@ export default class PortMessageService {
           )
         : new Error(data.error)
       if (isErrorCategory(data.errorCategory)) attachErrorCategory(error, data.errorCategory)
+      if (typeof data.runtimeSpecVersion === "number")
+        Object.assign(error, { runtimeSpecVersion: data.runtimeSpecVersion })
       handler.reject(error)
     } else handler.resolve(data.response)
   }

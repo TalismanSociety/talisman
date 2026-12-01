@@ -1,5 +1,22 @@
 # @talismn/on-chain-id
 
+## 1.0.12
+
+### Patch Changes
+
+- Updated dependencies [fc8773d]
+  - @talismn/util@2.3.1
+  - @talismn/chain-connectors@1.1.5
+
+## 1.0.11
+
+### Patch Changes
+
+- Updated dependencies [83b34df]
+- Updated dependencies [83b34df]
+  - @talismn/util@2.3.0
+  - @talismn/chain-connectors@1.1.4
+
 ## 1.0.10
 
 ### Patch Changes
