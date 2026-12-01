@@ -43,7 +43,6 @@ import { PopupContent, PopupFooter, PopupLayout } from "../Layout/PopupLayout"
 import {
   closeIfOpenedToLogin,
   PasswordMismatchScreen,
-  RestoreAccountsScreen,
   reportKeyringMismatch,
   reportUnlockFailed,
 } from "./LoginPasswordMismatch"
@@ -410,7 +409,6 @@ type LoginView =
   | { name: "password" }
   | { name: "help_and_support"; back: LoginView }
   | { name: "keyring_mismatch" }
-  | { name: "restore_accounts" }
 
 export const LoginViewManager = ({
   autoTriggerQuickUnlock,
@@ -427,13 +425,6 @@ export const LoginViewManager = ({
     case "keyring_mismatch":
       return (
         <PasswordMismatchScreen
-          onShowRestoreAccounts={() => setView({ name: "restore_accounts" })}
-        />
-      )
-    case "restore_accounts":
-      return (
-        <RestoreAccountsScreen
-          onTryAnotherPassword={() => setView({ name: "keyring_mismatch" })}
           onShowHelpAndSupport={() => setView({ name: "help_and_support", back: view })}
         />
       )

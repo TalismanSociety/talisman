@@ -111,22 +111,17 @@ describe("lock screen when the password doesn't open the accounts", () => {
     close.mockRestore()
   })
 
-  it("explains how to restore the accounts, with help one step away and no way in", async () => {
+  it("offers help and support, and no way into the wallet", async () => {
     await reachMismatchScreen()
 
-    fireEvent.click(screen.getByRole("button", { name: "I don't have another password" }))
-    expect(screen.getByText("Restore your accounts")).toBeDefined()
     expect(
       screen.getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)
-    ).toEqual(["Back", "Try another password", "Help & Support"])
+    ).toEqual(["Unlock", "Help & Support"])
 
     fireEvent.click(screen.getByRole("button", { name: "Help & Support" }))
     expect(screen.getByText("Need help?")).toBeDefined()
 
     fireEvent.click(screen.getByRole("button", { name: "Back" }))
-    expect(screen.getByText("Restore your accounts")).toBeDefined()
-
-    fireEvent.click(screen.getByRole("button", { name: "Try another password" }))
     expect(screen.getByText(MISMATCH_TITLE)).toBeDefined()
   })
 })

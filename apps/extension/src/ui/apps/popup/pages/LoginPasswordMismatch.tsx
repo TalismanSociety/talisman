@@ -1,6 +1,6 @@
 import { classifyError, type ErrorCategory } from "@common/analytics/errorCategory"
 import type { UNLOCK_METHODS } from "@common/analytics/properties"
-import { ChevronLeftIcon, HeadsetIcon, LockIcon } from "@talismn/icons"
+import { HeadsetIcon, LockIcon } from "@talismn/icons"
 import { getErrorMessage } from "@talismn/util"
 import { useForm } from "@tanstack/react-form"
 import { api } from "@ui/api"
@@ -8,7 +8,6 @@ import { track } from "@ui/api/track"
 import { Button } from "@ui/components/Button"
 import { CapsLockWarningIcon } from "@ui/components/CapsLockWarningIcon"
 import { FormFieldInputText } from "@ui/components/FormFieldInputText"
-import { IconButton } from "@ui/components/IconButton"
 import { type InlineError, useErrorShown } from "@ui/hooks/analytics/errorShown"
 import { useVirtualScreen } from "@ui/hooks/analytics/screens"
 import { cn } from "@ui/util/cn"
@@ -48,9 +47,9 @@ const LockedAccountsIcon = () => (
 const INPUT_CONTAINER_PROPS = { className: "bg-white/10" }
 
 export const PasswordMismatchScreen = ({
-  onShowRestoreAccounts,
+  onShowHelpAndSupport,
 }: {
-  onShowRestoreAccounts: () => void
+  onShowHelpAndSupport: () => void
 }) => {
   const { t } = useTranslation()
   useVirtualScreen("/login/password-mismatch")
@@ -147,70 +146,13 @@ export const PasswordMismatchScreen = ({
           </form.Subscribe>
           <button
             type="button"
-            className="mt-2 cursor-pointer text-body-disabled text-sm transition-colors hover:text-white"
-            onClick={onShowRestoreAccounts}
+            className="mt-2 flex cursor-pointer items-center justify-center gap-2 text-body-disabled text-sm transition-colors hover:text-white"
+            onClick={onShowHelpAndSupport}
           >
-            {t("I don't have another password")}
+            <HeadsetIcon />
+            {t("Help & Support")}
           </button>
         </form>
-      </PopupFooter>
-    </PopupLayout>
-  )
-}
-
-export const RestoreAccountsScreen = ({
-  onTryAnotherPassword,
-  onShowHelpAndSupport,
-}: {
-  onTryAnotherPassword: () => void
-  onShowHelpAndSupport: () => void
-}) => {
-  const { t } = useTranslation()
-  useVirtualScreen("/login/password-mismatch/restore")
-
-  return (
-    <PopupLayout>
-      <header className="relative flex h-32 shrink-0 items-center justify-center px-12">
-        <IconButton
-          className="absolute left-12"
-          onClick={onTryAnotherPassword}
-          aria-label={t("Back")}
-        >
-          <ChevronLeftIcon />
-        </IconButton>
-        <h1 className="font-bold text-base text-white">{t("Restore your accounts")}</h1>
-      </header>
-      <PopupContent>
-        <div className="flex flex-col gap-4 text-body-secondary text-sm">
-          <p>
-            {t(
-              "Without their password, your accounts stay locked. No one can recover or reset it, not even the Talisman team. Your funds are still on the blockchain."
-            )}
-          </p>
-          <p>
-            {t(
-              "To use them again, import your recovery phrases or private keys into Talisman in another browser profile. Once every account you need is there, you can remove Talisman from this browser and install it again."
-            )}
-          </p>
-          <p className="text-alert-warn">
-            {t(
-              "Removing Talisman erases all of its data in this browser: every account, including Ledger and watched ones, your contacts and your settings. Only do it if you have a recovery phrase or private key for every account you created or imported. If you don't, keep Talisman installed: the right password can still open your accounts."
-            )}
-          </p>
-        </div>
-      </PopupContent>
-      <PopupFooter className="flex flex-col items-center gap-4">
-        <Button fullWidth primary onClick={onTryAnotherPassword}>
-          {t("Try another password")}
-        </Button>
-        <button
-          type="button"
-          className="mt-2 flex cursor-pointer items-center justify-center gap-2 text-body-disabled text-sm transition-colors hover:text-white"
-          onClick={onShowHelpAndSupport}
-        >
-          <HeadsetIcon />
-          {t("Help & Support")}
-        </button>
       </PopupFooter>
     </PopupLayout>
   )
