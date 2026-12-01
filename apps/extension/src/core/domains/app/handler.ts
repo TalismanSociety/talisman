@@ -77,7 +77,7 @@ export default class AppHandler extends ExtensionHandler {
         const transformedPassword = await this.stores.password.transformPassword(pass)
 
         // attempt to log in via the legacy method
-        authenticateLegacyMethod(transformedPassword)
+        await authenticateLegacyMethod(transformedPassword)
 
         // we can now set up the auth secret
         await this.stores.password.setPassword(transformedPassword, {
