@@ -1,4 +1,6 @@
 import {
+  isTokenIdOfType,
+  parseSubDTaoTokenId,
   subDTaoTokenId,
   type Token,
   type TokenId,
@@ -37,6 +39,13 @@ export const getActiveTokenFlagId = (token: Token): TokenId =>
   token.type === "substrate-dtao" && token.hotkey
     ? subDTaoTokenId(token.networkId, token.netuid)
     : token.id
+
+/** getActiveTokenFlagId for a token known by its id only */
+export const getActiveTokenFlagIdOf = (tokenId: TokenId): TokenId => {
+  if (!isTokenIdOfType(tokenId, "substrate-dtao")) return tokenId
+  const { networkId, netuid, hotkey } = parseSubDTaoTokenId(tokenId)
+  return hotkey ? subDTaoTokenId(networkId, netuid) : tokenId
+}
 
 export const isTokenActive = (token: Token, activeTokens: ActiveTokens) =>
   Boolean(activeTokens[getActiveTokenFlagId(token)] ?? token.isDefault ?? false)

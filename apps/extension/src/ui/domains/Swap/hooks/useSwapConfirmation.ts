@@ -1,5 +1,8 @@
 import { activeNetworksStore } from "@core/domains/chaindata/store.activeNetworks"
-import { activeTokensStore } from "@core/domains/chaindata/store.activeTokens"
+import {
+  activeTokensStore,
+  getActiveTokenFlagIdOf,
+} from "@core/domains/chaindata/store.activeTokens"
 import type { WalletTransactionInfo } from "@core/domains/transactions/types"
 import { useCallback, useEffect, useState } from "react"
 
@@ -44,7 +47,8 @@ export function useSwapPostSubmit({
   return useCallback(
     (hash: string) => {
       if (toNetworkId) activeNetworksStore.setActive(toNetworkId, true)
-      if (toTokenId) activeTokensStore.setActive(toTokenId, true)
+      // a dTAO position staked with a validator is active by its subnet's token
+      if (toTokenId) activeTokensStore.setActive(getActiveTokenFlagIdOf(toTokenId), true)
       if (txInfo && fromNetworkId) gotoSubmitted({ hash, networkId: fromNetworkId, txInfo })
     },
     [fromNetworkId, gotoSubmitted, toNetworkId, toTokenId, txInfo]
