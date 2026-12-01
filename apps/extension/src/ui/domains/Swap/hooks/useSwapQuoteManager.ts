@@ -173,7 +173,11 @@ export const useSwapQuoteManager = (params: {
         ),
       enabled,
       placeholderData: keepPreviousData,
+      // a frozen quote is the one the user reviews: nothing fetches it again, so the route and
+      // amounts on the confirm screen are the ones that run
       refetchInterval: freezeQuote ? (false as const) : 20_000,
+      refetchOnWindowFocus: !freezeQuote,
+      refetchOnReconnect: !freezeQuote,
       retry: false,
     })),
   })

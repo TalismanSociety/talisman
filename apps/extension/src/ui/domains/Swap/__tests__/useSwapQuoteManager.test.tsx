@@ -1,4 +1,9 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import {
+  focusManager,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query"
 import { renderHook, waitFor as waitForWithDefaultInterval } from "@testing-library/react"
 import BigNumber from "bignumber.js"
 import type { PropsWithChildren } from "react"
@@ -290,6 +295,47 @@ describe("useSwapQuoteManager", () => {
     rerender()
 
     expect(result.current.selectedQuote).toBe(glacis)
+  })
+
+  it.each([
+    ["the window regains focus", (focused: boolean) => focusManager.setFocused(focused)],
+    ["the connection comes back", (online: boolean) => onlineManager.setOnline(online)],
+  ])("keeps the reviewed quote while the quote is frozen and %s", async (_, setUp) => {
+    const reviewed = makeQuote(300n)
+    getQuoteMock.mockResolvedValueOnce([reviewed, makeQuote(200n)])
+    getQuoteMock.mockResolvedValue([makeQuote(250n)])
+
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    )
+    let freezeQuote = false
+    const { result, rerender } = renderHook(
+      () =>
+        useSwapQuoteManager({
+          fromTokenId: "from-token",
+          toTokenId: "to-token",
+          fromSupportMap,
+          toSupportMap,
+          fromAmount: 1n,
+          fromAddress: account,
+          toAddress: "0x222",
+          selectedProtocol: null,
+          selectedSubProtocol: undefined,
+          quoteSorting: "bestRate",
+          freezeQuote,
+        }),
+      { wrapper }
+    )
+    await waitFor(() => expect(result.current.selectedQuote).toBe(reviewed))
+
+    freezeQuote = true
+    rerender()
+    setUp(false)
+    setUp(true)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(getQuoteMock).toHaveBeenCalledTimes(1)
+    expect(result.current.selectedQuote).toBe(reviewed)
   })
 
   it("keeps the previous quotes available while a new amount is refetching", async () => {
