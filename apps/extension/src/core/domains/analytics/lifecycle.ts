@@ -31,7 +31,7 @@ const reportLockFact = async (fact: LockFact) => {
   track("app_unlocked", {
     method: fact.how.method,
     lock_reason: isLockReason(stored) ? stored : "restart",
-    legacy_password: fact.how.passwordCheck === "keystore_moved",
+    password_check: fact.how.passwordCheck,
   })
 }
 

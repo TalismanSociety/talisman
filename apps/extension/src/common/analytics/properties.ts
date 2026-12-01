@@ -33,11 +33,18 @@ import { CHAIN_PLATFORMS, SETTLED_STATUSES, SIGNERS, SUBMITTERS, TX_TYPES } from
 
 export const UNLOCK_METHODS = ["password", "quick_unlock"] as const
 export const LOCK_REASONS = ["manual", "auto_lock", "error"] as const
-export const UNLOCK_FAILURES = ["rejected", "error"] as const
+export const UNLOCK_FAILURES = ["rejected", "error", "keyring_mismatch"] as const
 export const ERROR_SURFACES = ["toast", "field", "alert", "screen", "boundary"] as const
 export const DISMISS_CAUSES = ["escape", "backdrop", "button", "completed"] as const
 const TVL_TRIGGERS = ["daily", "update"] as const
 const ABANDON_CAUSES = ["left", "page_closed"] as const
+const PASSWORD_CHECKS = [
+  "keyring",
+  "keyring_record_removed",
+  "record_moved",
+  "keystore_moved",
+  "nothing_to_check",
+] as const
 
 const range = (description: string) => p.enum(COUNT_BUCKETS, `${description} As a range.`)
 
@@ -169,10 +176,13 @@ export const properties = {
     "Why the wallet was locked before this unlock. restart: the browser or the extension restarted."
   ),
   reason: p.enum(
-    [...LOCK_REASONS, "rejected"],
-    "app_locked: why the wallet locked, error when a failed key access or Quick Unlock attempt locked it. app_unlock_failed: rejected when the password or the user refused it, error for any other failure."
+    [...LOCK_REASONS, "rejected", "keyring_mismatch"],
+    "app_locked: why the wallet locked, error when a failed key access or Quick Unlock attempt locked it. app_unlock_failed: rejected when the password or the user refused it, keyring_mismatch when the password is the one an earlier version checked at unlock but the wallet's keys are encrypted with another, error for any other failure."
   ),
-  legacy_password: p.bool("The unlock went through the legacy password path."),
+  password_check: p.enum(
+    PASSWORD_CHECKS,
+    "What the password was checked against. keyring: the keyring's own password check. keyring_record_removed: the same, and the unlock record an earlier version kept was deleted. record_moved: the keyring had no check, the earlier unlock record accepted the password and it moved into the keyring. keystore_moved: the keyring had no check and there was no unlock record, an account keystore of a version older than 1.19 accepted it. nothing_to_check: the wallet stored nothing to check against, so the password became the wallet's."
+  ),
 
   trigger: p.enum(
     TVL_TRIGGERS,

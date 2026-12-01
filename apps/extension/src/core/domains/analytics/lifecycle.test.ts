@@ -55,7 +55,7 @@ describe("onLockFact", () => {
     await vi.waitFor(() => expect(trackedCalls()).toHaveLength(2))
     expect(trackedCalls()).toEqual([
       ["app_locked", { reason: "manual" }],
-      ["app_unlocked", { method: "password", lock_reason: "manual", legacy_password: false }],
+      ["app_unlocked", { method: "password", lock_reason: "manual", password_check: "keyring" }],
     ])
   })
 
@@ -69,7 +69,7 @@ describe("onLockFact", () => {
     await vi.waitFor(() => expect(trackedCalls()).toHaveLength(2))
     expect(trackedCalls()[1]).toEqual([
       "app_unlocked",
-      { method: "quick_unlock", lock_reason: "restart", legacy_password: false },
+      { method: "quick_unlock", lock_reason: "restart", password_check: "keyring" },
     ])
   })
 })
