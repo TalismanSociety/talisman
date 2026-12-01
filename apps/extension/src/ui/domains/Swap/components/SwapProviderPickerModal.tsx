@@ -12,13 +12,15 @@ import { useFiatValueForAmount } from "../hooks/useFiatValueForAmount"
 import { useSwap } from "../SwapProvider"
 import type { BaseQuote } from "../swap-modules/common.swap-module"
 import { formatSwapDuration, formatSwapExchangeRate } from "../swap-utils"
+import { UnreachableProvidersNote } from "./UnreachableProvidersNote"
 
 export const SwapProviderPickerModal: FC<{
   isOpen: boolean
   onClose: () => void
 }> = ({ isOpen, onClose }) => {
   const { t } = useTranslation()
-  const { sortedQuotes, selectedProtocol, selectedSubProtocol, pickQuote } = useSwap()
+  const { sortedQuotes, selectedProtocol, selectedSubProtocol, pickQuote, hasUnreachableProvider } =
+    useSwap()
 
   const handleSelect = useCallback(
     (quote: BaseQuote) => {
@@ -37,6 +39,7 @@ export const SwapProviderPickerModal: FC<{
     >
       <ModalDialog variant="wizard" title={t("Provider")} onBackClick={onClose}>
         <div className="flex flex-col gap-[12px]">
+          {hasUnreachableProvider && <UnreachableProvidersNote />}
           {sortedQuotes.map(({ quote, shortfall }, idx) => {
             const isSelected =
               selectedProtocol === quote.protocol &&
@@ -47,7 +50,7 @@ export const SwapProviderPickerModal: FC<{
                 key={`${quote.protocol}-${quote.subProtocol ?? ""}`}
                 quote={quote}
                 isSelected={isSelected}
-                isBestRate={idx === 0 && !shortfall}
+                isBestRate={idx === 0 && !shortfall && !hasUnreachableProvider}
                 shortfall={shortfall}
                 onClick={() => handleSelect(quote)}
               />

@@ -93,6 +93,7 @@ const { lifiSwapModule: lifiPageModule } = await import("../lifi-swap-module")
 const { uiSwapEnv, withSwapEnv } = await import("../../swapEnv.ui")
 const lifiSwapModule = withSwapEnv(lifiPageModule, uiSwapEnv)
 const { quoteFromLegs } = await import("../helpers")
+const { SwapProviderUnreachableError } = await import("../errors")
 const { prepareTransactionRequestWithGasCheck } = await import("../evm-gas-check")
 const { confirmSwap } = await import("./confirmSwap")
 
@@ -424,6 +425,47 @@ describe("lifi getQuote — additional fees", () => {
       ["Bridge Fee", true],
       ["Protocol Fee", false],
     ])
+  })
+})
+
+describe("lifi getQuote — LI.FI unreachable", () => {
+  // the SDK wraps a failed request in an SDKError; a non-2xx answer's cause is an HTTPError
+  const sdkError = (cause: Error) =>
+    Object.assign(new Error("request failed", { cause }), { name: "SDKError" })
+  const httpError = (status: number) =>
+    Object.assign(new Error(`Request failed with status code ${status}`), {
+      name: "HTTPError",
+      status,
+    })
+  const quoteOnce = (error: Error) => {
+    vi.mocked(lifiSdk.getRoutes).mockRejectedValueOnce(error)
+    return lifiSwapModule.getQuote(
+      {
+        fromTokenId: NATIVE_TOKEN_ID,
+        toTokenId: NATIVE_TOKEN_ID,
+        fromAmount: ONE_ETH,
+        fromAddress: FROM_ADDRESS,
+        toAddress: FROM_ADDRESS,
+        input: "exact",
+      },
+      new AbortController().signal
+    )
+  }
+
+  it.each([
+    ["rate limited", sdkError(httpError(429))],
+    ["down", sdkError(httpError(503))],
+    ["not answering", sdkError(new TypeError("Failed to fetch"))],
+  ])("says LI.FI couldn't be reached when it is %s", async (_, error) => {
+    await seedAssetCache()
+
+    await expect(quoteOnce(error)).rejects.toBeInstanceOf(SwapProviderUnreachableError)
+  })
+
+  it("has no quote when LI.FI refuses the request", async () => {
+    await seedAssetCache()
+
+    await expect(quoteOnce(sdkError(httpError(400)))).resolves.toBeNull()
   })
 })
 

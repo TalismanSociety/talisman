@@ -13,6 +13,7 @@ import type {
   SupportedSwapProtocol,
   SwapModule,
 } from "../swap-modules/common.swap-module"
+import { SwapProviderUnreachableError } from "../swap-modules/errors"
 import { quoteFromLegs } from "../swap-modules/helpers"
 
 const account = "0x8eb8a3b98659cce290402893d0123abb75e3ab28"
@@ -336,6 +337,39 @@ describe("useSwapQuoteManager", () => {
 
     expect(getQuoteMock).toHaveBeenCalledTimes(1)
     expect(result.current.selectedQuote).toBe(reviewed)
+  })
+
+  it("drops a provider's last quotes and says so once it can't be reached", async () => {
+    getQuoteMock.mockResolvedValueOnce([makeQuote(300n)])
+    getQuoteMock.mockRejectedValue(new SwapProviderUnreachableError("LI.FI couldn't be reached"))
+
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    )
+    const { result } = renderHook(
+      () =>
+        useSwapQuoteManager({
+          fromTokenId: "from-token",
+          toTokenId: "to-token",
+          fromSupportMap,
+          toSupportMap,
+          fromAmount: 1n,
+          fromAddress: account,
+          toAddress: "0x222",
+          selectedProtocol: null,
+          selectedSubProtocol: undefined,
+          quoteSorting: "bestRate",
+        }),
+      { wrapper }
+    )
+    await waitFor(() => expect(result.current.sortedQuotes).toHaveLength(1))
+    expect(result.current.hasUnreachableProvider).toBe(false)
+
+    await queryClient.refetchQueries({ queryKey: ["swap-quote"] })
+
+    await waitFor(() => expect(result.current.hasUnreachableProvider).toBe(true))
+    await waitFor(() => expect(result.current.sortedQuotes).toEqual([]))
+    expect(result.current.selectedQuote).toBeNull()
   })
 
   it("keeps the previous quotes available while a new amount is refetching", async () => {

@@ -59,3 +59,16 @@ export const solanaTransactionBytes = (data: string) =>
   data.startsWith("0x")
     ? Buffer.from(data.slice(2), "hex")
     : Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
+
+/**
+ * Whether a LI.FI request failed for want of the service rather than for what it asked: no
+ * response (the fetch itself or the Gandalf token failed), a rate limit (429) or a server error
+ * (5xx). LI.FI answers a request it cannot route with another 4xx, or with no routes.
+ */
+export const isLifiUnreachableError = (error: unknown): boolean => {
+  // read by name, as the SDK's own classes are: SDKError wraps every failed request
+  if (!(error instanceof Error) || error.name !== "SDKError") return false
+  const cause = error.cause as { name?: unknown; status?: unknown } | undefined
+  if (cause?.name !== "HTTPError" || typeof cause.status !== "number") return true
+  return cause.status === 429 || cause.status >= 500
+}

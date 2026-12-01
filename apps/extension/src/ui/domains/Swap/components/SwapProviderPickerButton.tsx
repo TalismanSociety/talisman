@@ -7,6 +7,7 @@ import { useSwap } from "../SwapProvider"
 import type { BaseQuote } from "../swap-modules/common.swap-module"
 import { formatSwapExchangeRate, getAmountRefusal } from "../swap-utils"
 import { SwapProviderPickerModal } from "./SwapProviderPickerModal"
+import { UnreachableProvidersNote } from "./UnreachableProvidersNote"
 
 export const SwapProviderPickerButton = () => {
   const { fromTokenId, toTokenId, fromAmount } = useSwap()
@@ -28,6 +29,7 @@ const Details = () => {
     sortedQuotes,
     isLoadingQuotes,
     hasQuoteError,
+    hasUnreachableProvider,
     isAllQuotesSettled,
     isQuoteDataCurrent,
     quoteErrorMessages,
@@ -83,9 +85,10 @@ const Details = () => {
     const idx = selectedIdx >= 0 ? selectedIdx : 0
     return {
       displayQuote: sortedQuotes[idx],
-      isBestRate: idx === 0 && !sortedQuotes[idx]?.shortfall,
+      // a provider that gave no answer may have the better rate
+      isBestRate: idx === 0 && !sortedQuotes[idx]?.shortfall && !hasUnreachableProvider,
     }
-  }, [sortedQuotes, selectedProtocol, selectedSubProtocol])
+  }, [sortedQuotes, selectedProtocol, selectedSubProtocol, hasUnreachableProvider])
 
   // Extract the lowest provider minimum from error messages (e.g. "SimpleSwap minimum is 0.001 BTC")
   const minimumHint = useMemo(() => {
@@ -106,6 +109,13 @@ const Details = () => {
   if (!isQuoteDataCurrent) return <LoadingUI />
 
   if (sortedQuotes.length === 0 && (isAllQuotesSettled || hasQuoteError)) {
+    // another provider's minimum or refusal is not the answer while one gave none
+    if (hasUnreachableProvider)
+      return (
+        <SwapProviderError
+          message={t("Some providers couldn't be reached. Try again in a few minutes.")}
+        />
+      )
     if (minimumHint) return <SwapProviderErrorAmountTooLow minimumHint={minimumHint} />
     const amountRefusal = getAmountRefusal(quoteErrorMessages)
     if (amountRefusal) return <SwapProviderError message={amountRefusal} />
@@ -124,6 +134,7 @@ const Details = () => {
         showBestRate={isBestRate}
         onClick={openModal}
       />
+      {hasUnreachableProvider && <UnreachableProvidersNote />}
       <SwapProviderPickerModal isOpen={isModalOpen} onClose={closeModal} />
     </div>
   )
