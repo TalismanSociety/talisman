@@ -22,10 +22,12 @@ export const formatDecimals = (
   if (digits < MIN_DIGITS) digits = MIN_DIGITS
 
   const value = new BigNumber(num)
-  // very small numbers should display "< 0.0001"
+  // very small numbers should display "< 0.0001", or "< 0.000001" for 6 digits
   const minDisplayVal = 1 / 10 ** digits
 
-  if (value.gt(0) && value.lt(minDisplayVal)) return `< ${formatDecimals(minDisplayVal)}`
+  // formatted with the same arguments, so the smallest value shows at this call's precision
+  if (value.gt(0) && value.lt(minDisplayVal))
+    return `< ${formatDecimals(minDisplayVal, digits, options, locale)}`
 
   // count digits
   const flooredValue = value.integerValue()

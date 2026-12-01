@@ -29,4 +29,13 @@ describe("formatDecimals", () => {
     expect(formatDecimals("12345678", 0)).toEqual("12.35M")
     expect(formatDecimals("123456789", 0)).toEqual("123.5M")
   })
+
+  it("shows a value below its smallest digit at the precision it was asked for", () => {
+    expect(formatDecimals("0.0000001", 6)).toEqual("< 0.000001")
+    expect(formatDecimals("0.000001", 6)).toEqual("0.000001")
+    expect(formatDecimals("0.0000000000001", 12, { notation: "standard" })).toEqual(
+      "< 0.000000000001"
+    )
+    expect(formatDecimals("0.0000000000000000001", 18)).toEqual("< 0.000000000000000001")
+  })
 })
