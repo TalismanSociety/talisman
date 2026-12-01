@@ -134,6 +134,8 @@ export const useScreenRegistration = (joined: JoinedPattern | null, depth: numbe
 export type VirtualScreen =
   | "/login"
   | "/login/help-and-support"
+  | "/login/keyring-mismatch"
+  | "/login/keyring-mismatch/options"
   | "/quick-unlock-offer"
   | "/locked"
   | "/migrating"

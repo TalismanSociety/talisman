@@ -36,7 +36,7 @@ import { SwapModal } from "@ui/domains/Swap/components/SwapModal"
 import { MigrationProgress } from "@ui/domains/System/MigrationProgress"
 import { ExplorerNetworkPickerModal } from "@ui/domains/ViewOnExplorer"
 import { useLoginCheck } from "@ui/hooks/useLoginCheck"
-import { Suspense, useEffect, useRef } from "react"
+import { Suspense, useEffect, useRef, useState } from "react"
 import { Navigate, Route } from "react-router-dom"
 
 import { LedgerPolkadotUpgradeAlertDrawer } from "./components/LedgerPolkadotUpgradeDrawer"
@@ -64,6 +64,7 @@ import { VrfSignRequest } from "./pages/VrfSign"
 const Popup = () => {
   const { isLoggedIn, isOnboarded, isMigrating } = useLoginCheck()
   const canOfferQuickUnlock = useCanOfferQuickUnlock()
+  const [openedWithoutKeys, setOpenedWithoutKeys] = useState(false)
 
   // the user locking the wallet (or the autolock timer) swaps the portfolio for the login screen
   // in a popup that is on its way out - quick unlock must not prompt on their behalf there
@@ -83,11 +84,18 @@ const Popup = () => {
     }
   }, [isOnboarded])
 
-  if (!isLoggedIn) return <LoginViewManager autoTriggerQuickUnlock={!wasLoggedIn.current} />
+  if (!isLoggedIn)
+    return (
+      <LoginViewManager
+        autoTriggerQuickUnlock={!wasLoggedIn.current}
+        onOpenWithoutKeys={() => setOpenedWithoutKeys(true)}
+      />
+    )
 
   if (isMigrating) return <MigrationProgress />
 
-  if (!canOfferQuickUnlock) return <PopupRoutes />
+  // quick unlock can't be turned on in a session whose password doesn't open the accounts
+  if (!canOfferQuickUnlock || openedWithoutKeys) return <PopupRoutes />
 
   return (
     <QuickUnlockOfferGate>
