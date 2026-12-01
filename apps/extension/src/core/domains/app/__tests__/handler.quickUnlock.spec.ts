@@ -23,7 +23,6 @@ vi.setConfig({ testTimeout: 20_000 })
 
 const randomPrfOutput = () => base64.encode(crypto.getRandomValues(new Uint8Array(32)))
 
-/** The unlock record of earlier versions, opened by `hashedPw` */
 const unlockRecordFor = async (hashedPw: string) => {
   const secret = crypto.randomUUID()
   return { secret, check: await encrypt(hashedPw, { secret }) }

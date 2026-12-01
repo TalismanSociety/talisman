@@ -280,7 +280,6 @@ export default class AppHandler extends ExtensionHandler {
     try {
       const verdict = await verifyWalletPassword(password)
       if (verdict.result !== "accepted") {
-        // the enrolled password can never open the wallet's keys
         log.error("Quick unlock password does not open the wallet, clearing enrollment", {
           result: verdict.result,
         })
@@ -293,7 +292,6 @@ export default class AppHandler extends ExtensionHandler {
         passwordCheck: verdict.check,
       })
     } catch (cause) {
-      // storage failed, not the password: the enrollment may still work on the next attempt
       await this.stores.password.clearPassword("error")
       log.error("Quick unlock could not start the session", { cause })
       return "failed"

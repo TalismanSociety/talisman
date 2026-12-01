@@ -28,7 +28,6 @@ export type PasswordStoreData = {
   salt?: string
   isTrimmed: boolean
   isHashed: boolean
-  /** unlock record of earlier versions: the first unlock after the update moves it into the keyring */
   secret?: string
   check?: string
 }
@@ -110,9 +109,6 @@ export class PasswordStore extends StorageProvider<PasswordStoreData> {
     await chrome.alarms.create(ALARM_NAME, { delayInMinutes })
   }
 
-  /**
-   * Hashes a new password with a new salt. Saves nothing: the caller saves both with the keyring.
-   */
   async createPassword(plaintextPw: string) {
     const salt = await generateSalt()
     const pwResult = await getHashedPassword(plaintextPw, salt)
@@ -121,10 +117,6 @@ export class PasswordStore extends StorageProvider<PasswordStoreData> {
     return { password: pwResult.val, salt }
   }
 
-  /**
-   * Applies `settings` and drops the unlock record of earlier versions, in the same storage write
-   * as the keyring's items.
-   */
   saveWithKeyring(settings: Partial<PasswordSettings>, keyringItems: { keyring: KeyringStorage }) {
     return this.mutateAlongside(
       ({ secret: _secret, check: _check, ...current }) => ({ ...current, ...settings }),

@@ -4,10 +4,6 @@ import { getLegacyPjsAccounts, type LegacyPjsAccountJson } from "../keyring/lega
 const isEncrypted = ({ encoding }: LegacyPjsAccountJson) =>
   [encoding.type].flat().includes("xsalsa20-poly1305")
 
-/**
- * Wallets older than v1.19 kept their accounts in the polkadot-js keystore, encrypted with the
- * wallet password. none: no account there holds a secret.
- */
 export const checkLegacyKeystorePassword = async (
   password: string
 ): Promise<"matched" | "mismatched" | "none"> => {

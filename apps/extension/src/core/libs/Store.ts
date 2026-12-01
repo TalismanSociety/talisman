@@ -41,7 +41,6 @@ class StorageProvider<T extends { [index: string]: any }> implements Store<T> {
     mutation: (currentValue: T) => T
     /** A function which is called after the mutation completes. */
     callback?: (newValue: T) => void
-    /** Other storage items written in the same `chrome.storage.local.set` as the new value. */
     alongside?: Record<string, unknown>
     onError: (error: unknown) => void
   }>()

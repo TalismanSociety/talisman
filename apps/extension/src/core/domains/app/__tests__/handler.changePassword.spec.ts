@@ -33,7 +33,6 @@ const accountAddress = async () => {
   return account.address
 }
 
-/** What an unlock after a browser restart would compute and check, from storage alone */
 const storedWalletOpensWith = async (plaintextPw: string) =>
   (await storedKeyring()).verifyPassword(await passwordStore.transformPassword(plaintextPw))
 

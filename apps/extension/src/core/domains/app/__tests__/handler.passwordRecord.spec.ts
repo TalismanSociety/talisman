@@ -44,10 +44,6 @@ const signWithFirstAccount = async () => {
   return withSecretKey(account.address, () => "signed")
 }
 
-/**
- * A wallet as an earlier version left it: the unlock record (secret/check) under one password,
- * and the keyring's accounts under another, or under none.
- */
 const seedWallet = async ({
   unlockRecordPassword,
   keyringPassword,

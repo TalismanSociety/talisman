@@ -27,13 +27,6 @@ export interface RequestLogin {
   pass: string
 }
 
-/**
- * The outcome of a password unlock:
- * - `unlocked` - the wallet is unlocked
- * - `incorrect` - the password is wrong
- * - `keyring_mismatch` - the password is the one earlier versions checked at unlock, but the
- *   wallet's keys are encrypted with another password
- */
 export type AuthenticateResult = "unlocked" | "incorrect" | "keyring_mismatch"
 
 export interface RequestRoute {

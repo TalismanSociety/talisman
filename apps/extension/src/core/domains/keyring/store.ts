@@ -28,15 +28,10 @@ import { passwordStore } from "../app/store.password"
 
 const TALISMAN_KEYRING_LOCAL_STORAGE_KEY = "keyring"
 
-/**
- * Receives the keyring's storage items, and must write them in one `chrome.storage.local.set`
- * together with its own items.
- */
 type PersistKeyring = (items: {
   [TALISMAN_KEYRING_LOCAL_STORAGE_KEY]: KeyringStorage
 }) => Promise<unknown>
 
-/** none: the keyring has no password yet, so it holds no secret */
 export type KeyringPasswordCheck = "matched" | "mismatched" | "none"
 
 /**
@@ -273,10 +268,6 @@ class KeyringStore {
     return (await keyring.verifyPassword(password)) ? "matched" : "mismatched"
   }
 
-  /**
-   * Gives a keyring without a password this one. A keyring that already has this password is
-   * persisted as it is, so a rerun after a crash converges.
-   */
   public async initialisePassword(password: string, persist: PersistKeyring): Promise<void> {
     return this.withLock(async () => {
       const keyring = await this.load()
