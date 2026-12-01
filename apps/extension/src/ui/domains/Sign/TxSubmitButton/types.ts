@@ -27,6 +27,12 @@ export type TxSubmitButtonTransactionSol = {
   networkId: SolNetworkId
   payload: SolTransaction
   txInfo?: WalletTransactionInfo
+  /**
+   * sign with the latest blockhash in place of the payload's, for a transaction built when its
+   * confirm screen opened, which may have waited there longer than a blockhash lasts. Only for a
+   * transaction the wallet signs alone: a new blockhash drops any signature it already holds.
+   */
+  withLatestBlockhash?: true
 }
 
 export type TxSubmitButtonTransaction =
