@@ -20,8 +20,8 @@ import { buildAssetRegistry } from "./swap-services/token-filtering"
 import { uiSwapEnv, withSwapEnv } from "./swapEnv.ui"
 import {
   deserializeAssetRegistry,
-  deserializeSafeTokens,
   getUniswapSafeTokenKeys,
+  selectSafeTokens,
   serializeAssetRegistry,
   serializeSafeTokens,
 } from "./swaps.api.serialization"
@@ -211,7 +211,7 @@ export const useSafeTokens = () => {
 
       return serializeSafeTokens(merged)
     },
-    select: deserializeSafeTokens,
+    select: selectSafeTokens,
     // the lists change: a set fetched more than a day ago is served while it is fetched again,
     // and stays when that fetch fails
     staleTime: SAFE_TOKENS_STALE_TIME,

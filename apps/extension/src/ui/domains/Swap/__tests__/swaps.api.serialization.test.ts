@@ -5,6 +5,7 @@ import {
   deserializeSafeTokens,
   getUniswapSafeTokenKey,
   getUniswapSafeTokenKeys,
+  selectSafeTokens,
   serializeAssetRegistry,
   serializeSafeTokens,
 } from "../swaps.api.serialization"
@@ -102,5 +103,17 @@ describe("swaps.api serialization helpers", () => {
     ])("throws on %s, so it counts as a failed list", (_, data) => {
       expect(() => getUniswapSafeTokenKeys(data)).toThrow()
     })
+  })
+})
+
+describe("selectSafeTokens", () => {
+  const BASE_WTAO = "8453:0xf3081494b87e8d5fb7960f066e931d1d0e6e3d67"
+
+  it("counts the WTAO that ForeverMoney's routes bridge as safe, whatever the stored set holds", () => {
+    expect(selectSafeTokens([]).has(BASE_WTAO)).toBe(true)
+  })
+
+  it("keeps the stored keys", () => {
+    expect(selectSafeTokens(["1:0xabc"]).has("1:0xabc")).toBe(true)
   })
 })

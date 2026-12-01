@@ -1,3 +1,5 @@
+import { FOREVERMONEY_ROUTES } from "@core/domains/forevermoney/constants"
+import { isTokenIdOfType, parseTokenId } from "@talismn/chaindata-provider"
 import { isEthereumAddress, isSolanaAddress } from "@talismn/crypto"
 
 import type { SupportedSwapProtocol } from "./swap-modules/common.swap-module"
@@ -70,3 +72,22 @@ export const serializeSafeTokens = (safeTokens: Set<string>): SerializableSafeTo
 
 export const deserializeSafeTokens = (safeTokens: SerializableSafeTokens): Set<string> =>
   new Set(safeTokens)
+
+/** the keys of the ERC-20 tokens ForeverMoney's routes bridge TAO to and from: WTAO on its spokes */
+const FOREVERMONEY_ROUTE_TOKEN_KEYS = [
+  ...new Set(
+    FOREVERMONEY_ROUTES.flatMap(({ fromTokenId, toTokenId }) => [fromTokenId, toTokenId])
+      .filter((tokenId) => isTokenIdOfType(tokenId, "evm-erc20"))
+      .map((tokenId) => {
+        const { networkId, contractAddress } = parseTokenId<"evm-erc20">(tokenId)
+        return `${networkId}:${contractAddress.toLowerCase()}`
+      })
+  ),
+]
+
+/**
+ * The stored safe set, with the tokens ForeverMoney's routes bridge. Added here rather than to
+ * the stored set, so a set persisted before a route was added counts its token too.
+ */
+export const selectSafeTokens = (safeTokens: SerializableSafeTokens): Set<string> =>
+  new Set([...deserializeSafeTokens(safeTokens), ...FOREVERMONEY_ROUTE_TOKEN_KEYS])
