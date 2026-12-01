@@ -20,6 +20,7 @@ vi.setConfig({ testTimeout: 20_000 })
 
 const mnemonic = "seed sock milk update focus rotate barely fade car face mechanic mercy"
 const accountName = "Test Polkadot Account"
+const passwordStore = extensionStores.password
 
 const storedKeyring = async () => {
   const { keyring } = await chrome.storage.local.get("keyring")
@@ -32,11 +33,9 @@ const accountAddress = async () => {
   return account.address
 }
 
-const passwordStoreUnlocksWith = (hashedPw: string) =>
-  extensionStores.password.checkHashedPassword(hashedPw).then(
-    () => true,
-    () => false
-  )
+/** What an unlock after a browser restart would compute and check, from storage alone */
+const storedWalletOpensWith = async (plaintextPw: string) =>
+  (await storedKeyring()).verifyPassword(await passwordStore.transformPassword(plaintextPw))
 
 describe("App handler password change", () => {
   let messageSender: ReturnType<typeof getMessageSenderFn>
@@ -48,49 +47,6 @@ describe("App handler password change", () => {
       newPw,
       newPwConfirm: newPw,
     })
-
-  beforeAll(async () => {
-    await chrome.storage.local.clear()
-    await keyringStore.reset()
-
-    messageSender = getMessageSenderFn(
-      new Extension(extensionStores),
-      chrome.runtime.connect("talismanTest")
-    )
-
-    await messageSender("pri(app.onboardCreatePassword)", {
-      pass: currentPw,
-      passConfirm: currentPw,
-    })
-
-    await messageSender("pri(accounts.add.derive)", [
-      {
-        type: "new-mnemonic",
-        mnemonic,
-        mnemonicName: "Test Mnemonic",
-        derivationPath: "",
-        name: accountName,
-        curve: "sr25519",
-        confirmed: true,
-      },
-    ])
-  })
-
-  test("unlocks and decrypts accounts with the new password once it is saved", async () => {
-    const newPw = "second-passw0rd"
-    expect(await changePassword(newPw)).toBe(true)
-    currentPw = newPw
-
-    await messageSender("pri(app.lock)", null)
-    expect(await messageSender("pri(app.authenticate)", { pass: newPw })).toBe(true)
-
-    const hashedNewPw = await extensionStores.password.transformPassword(newPw)
-    expect(await extensionStores.password.getPassword()).toBe(hashedNewPw)
-    expect(await keyringStore.getAccountSecretKey(await accountAddress(), hashedNewPw)).toBeTruthy()
-    expect(
-      await (await storedKeyring()).getAccountSecretKey(await accountAddress(), hashedNewPw)
-    ).toBeTruthy()
-  })
 
   const changePasswordUntilBrowserDeath = async (newPw: string, survivingWrites: number) => {
     const setLocalStorageItems = vi.mocked(chrome.storage.local.set)
@@ -122,38 +78,109 @@ describe("App handler password change", () => {
     }
   }
 
-  const storedSecretsAccept = async (hashedPw: string) => ({
-    unlock: await passwordStoreUnlocksWith(hashedPw),
-    keyring: await (await storedKeyring()).verifyPassword(hashedPw),
-  })
+  const onboardWithAccount = async () => {
+    await chrome.storage.local.clear()
+    await keyringStore.reset()
+    currentPw = "first-passw0rd"
 
-  test("keeps the current password everywhere when the browser dies before the save", async () => {
-    const hashedCurrentPw = await extensionStores.password.transformPassword(currentPw)
-    const address = await accountAddress()
+    messageSender = getMessageSenderFn(
+      new Extension(extensionStores),
+      chrome.runtime.connect("talismanTest")
+    )
 
-    const restartBrowser = await changePasswordUntilBrowserDeath("third-passw0rd", 0)
-    try {
-      expect(await storedSecretsAccept(hashedCurrentPw)).toEqual({ unlock: true, keyring: true })
+    await messageSender("pri(app.onboardCreatePassword)", {
+      pass: currentPw,
+      passConfirm: currentPw,
+    })
+
+    await messageSender("pri(accounts.add.derive)", [
+      {
+        type: "new-mnemonic",
+        mnemonic,
+        mnemonicName: "Test Mnemonic",
+        derivationPath: "",
+        name: accountName,
+        curve: "sr25519",
+        confirmed: true,
+      },
+    ])
+  }
+
+  describe("with a hashed password", () => {
+    beforeAll(onboardWithAccount)
+
+    test("unlocks and decrypts accounts with the new password once it is saved", async () => {
+      const newPw = "second-passw0rd"
+      expect(await changePassword(newPw)).toBe(true)
+      currentPw = newPw
+
+      await messageSender("pri(app.lock)", null)
+      expect(await messageSender("pri(app.authenticate)", { pass: newPw })).toBe("unlocked")
+
+      const hashedNewPw = await passwordStore.transformPassword(newPw)
+      expect(await passwordStore.getPassword()).toBe(hashedNewPw)
       expect(
-        await (await storedKeyring()).getAccountSecretKey(address, hashedCurrentPw)
+        await keyringStore.getAccountSecretKey(await accountAddress(), hashedNewPw)
       ).toBeTruthy()
-      expect(await keyringStore.getAccountSecretKey(address, hashedCurrentPw)).toBeTruthy()
-    } finally {
-      await restartBrowser()
-    }
+      expect(
+        await (await storedKeyring()).getAccountSecretKey(await accountAddress(), hashedNewPw)
+      ).toBeTruthy()
+    })
+
+    test("keeps the current password when the browser dies before the save", async () => {
+      const previousPw = currentPw
+      const hashedCurrentPw = await passwordStore.transformPassword(currentPw)
+      const address = await accountAddress()
+
+      const restartBrowser = await changePasswordUntilBrowserDeath("third-passw0rd", 0)
+      try {
+        expect(await storedWalletOpensWith(previousPw)).toBe(true)
+        expect(await storedWalletOpensWith("third-passw0rd")).toBe(false)
+        expect(
+          await (await storedKeyring()).getAccountSecretKey(address, hashedCurrentPw)
+        ).toBeTruthy()
+        expect(await keyringStore.getAccountSecretKey(address, hashedCurrentPw)).toBeTruthy()
+      } finally {
+        await restartBrowser()
+      }
+    })
+
+    test("saves the new password when the browser dies right after the first write", async () => {
+      const previousPw = currentPw
+      const restartBrowser = await changePasswordUntilBrowserDeath("fourth-passw0rd", 1)
+      try {
+        expect(await storedWalletOpensWith("fourth-passw0rd")).toBe(true)
+        expect(await storedWalletOpensWith(previousPw)).toBe(false)
+      } finally {
+        await restartBrowser()
+      }
+    })
   })
 
-  test("saves the new password everywhere when the browser dies right after the first write", async () => {
-    const newPw = "fourth-passw0rd"
-    const hashedCurrentPw = await extensionStores.password.transformPassword(currentPw)
-    const hashedNewPw = await extensionStores.password.getHashedPassword(newPw)
+  describe("with a password of a version before hashing", () => {
+    beforeAll(async () => {
+      await onboardWithAccount()
 
-    const restartBrowser = await changePasswordUntilBrowserDeath(newPw, 1)
-    try {
-      expect(await storedSecretsAccept(hashedNewPw)).toEqual({ unlock: true, keyring: true })
-      expect(await storedSecretsAccept(hashedCurrentPw)).toEqual({ unlock: false, keyring: false })
-    } finally {
-      await restartBrowser()
-    }
+      const hashedPw = await passwordStore.transformPassword(currentPw)
+      await keyringStore.restore(
+        await keyringStore.backup(hashedPw, currentPw),
+        currentPw,
+        currentPw
+      )
+      await passwordStore.replace({ isTrimmed: true, isHashed: false })
+      await passwordStore.setPassword(currentPw, "password_change")
+    })
+
+    test("saves the new salt with the keyring when the browser dies right after the first write", async () => {
+      expect(await storedWalletOpensWith(currentPw)).toBe(true)
+
+      const restartBrowser = await changePasswordUntilBrowserDeath("fifth-passw0rd", 1)
+      try {
+        expect(await passwordStore.get("isHashed")).toBe(true)
+        expect(await storedWalletOpensWith("fifth-passw0rd")).toBe(true)
+      } finally {
+        await restartBrowser()
+      }
+    })
   })
 })

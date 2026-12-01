@@ -304,7 +304,7 @@ const Login = ({
       setQuickUnlockError(undefined)
       try {
         const result = await api.authenticate(password)
-        if (result) {
+        if (result === "unlocked") {
           const qs = new URLSearchParams(window.location.search)
           if (qs.get("closeAfterLogin") === "true") window.close()
         } else throw attachErrorCategory(new Error(t("Talisman access denied")), "wrong_password")

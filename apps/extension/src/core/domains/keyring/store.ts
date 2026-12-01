@@ -36,6 +36,9 @@ type PersistKeyring = (items: {
   [TALISMAN_KEYRING_LOCAL_STORAGE_KEY]: KeyringStorage
 }) => Promise<unknown>
 
+/** none: the keyring has no password yet, so it holds no secret */
+export type KeyringPasswordCheck = "matched" | "mismatched" | "none"
+
 /**
  * Keyring with data stored in extension's local storage.
  * Also provides observables for accounts and mnemonics.
@@ -261,6 +264,26 @@ class KeyringStore {
     return this.withLock(() => {
       const emptyKeyring = Keyring.create()
       this.#json$.next(emptyKeyring.toJson())
+    })
+  }
+
+  public async checkPassword(password: string): Promise<KeyringPasswordCheck> {
+    const keyring = await firstValueFrom(this.#keyring$)
+    if (!keyring.hasPassword()) return "none"
+    return (await keyring.verifyPassword(password)) ? "matched" : "mismatched"
+  }
+
+  /**
+   * Gives a keyring without a password this one. A keyring that already has this password is
+   * persisted as it is, so a rerun after a crash converges.
+   */
+  public async initialisePassword(password: string, persist: PersistKeyring): Promise<void> {
+    return this.withLock(async () => {
+      const keyring = await this.load()
+      if (!keyring.hasPassword()) await keyring.initializePassword(password)
+      else assert(await keyring.verifyPassword(password), "The keyring has another password")
+
+      await this.persistWith(keyring.toJson(), persist)
     })
   }
 

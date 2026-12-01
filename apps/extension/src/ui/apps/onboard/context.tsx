@@ -67,8 +67,8 @@ const useAppOnboardProvider = () => {
   // handle case where user has navigated back, and a password already exists in the store
   // biome-ignore lint/correctness/useExhaustiveDependencies: legacy
   useEffect(() => {
-    passwordStore.get("secret").then((pw) => {
-      setPasswordExists(!!pw)
+    passwordStore.get("salt").then((salt) => {
+      setPasswordExists(!!salt)
     })
   }, [stage])
 

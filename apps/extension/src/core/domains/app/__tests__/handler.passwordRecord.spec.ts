@@ -1,6 +1,8 @@
 import { encrypt } from "@metamask/browser-passworder"
+import { encryptPjsKeystore } from "@talismn/crypto"
 import { Keyring, type KeyringStorage } from "@talismn/keyring"
-import { beforeEach, describe, expect, test, vi } from "vitest"
+import { assert } from "@talismn/util"
+import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest"
 
 import { getMessageSenderFn } from "../../../../../tests/core/util"
 import Extension from "../../../handlers/Extension"
@@ -145,5 +147,86 @@ describe("first unlock of a wallet whose keyring holds no keys", () => {
 
     expect((await storedKeyring()).hasPassword()).toBe(false)
     expect(await unlock("password A")).toBe("unlocked")
+  })
+})
+
+describe("first unlock when the keyring's storage write fails", () => {
+  beforeEach(() => seedWallet({ unlockRecordPassword: "password A" }))
+
+  test("keeps the unlock record, so the next unlock still works", async () => {
+    const setLocalStorageItems = vi.mocked(chrome.storage.local.set)
+    const storeItems = setLocalStorageItems.getMockImplementation()
+    assert(storeItems, "chrome.storage.local.set has no implementation")
+    setLocalStorageItems.mockImplementation((items, callback) =>
+      "keyring" in items
+        ? Promise.reject(new Error("storage write failed"))
+        : storeItems(items, callback)
+    )
+    try {
+      expect(await unlock("password A")).toBe("incorrect")
+    } finally {
+      setLocalStorageItems.mockImplementation(storeItems)
+    }
+
+    expect((await storedKeyring()).hasPassword()).toBe(false)
+    expect(await passwordStore.get("secret")).toBeDefined()
+    expect(await unlock("password A")).toBe("unlocked")
+  })
+})
+
+describe("first unlock of a wallet older than v1.19", () => {
+  const PKCS8_HEADER = [48, 83, 2, 1, 1, 48, 5, 6, 3, 43, 101, 112, 4, 34, 4, 32]
+  const PKCS8_DIVIDER = [161, 35, 3, 33, 0]
+  let legacyAccount: Record<string, unknown>
+
+  beforeAll(() => {
+    const pkcs8 = Uint8Array.from([
+      ...PKCS8_HEADER,
+      ...crypto.getRandomValues(new Uint8Array(64)),
+      ...PKCS8_DIVIDER,
+      ...crypto.getRandomValues(new Uint8Array(32)),
+    ])
+    legacyAccount = {
+      address: "5HGjWAeFDfFCWPsjFQdVV2Msvz2XtMktvgocEZcCj68kUMaw",
+      ...encryptPjsKeystore(pkcs8, ["pkcs8", "sr25519"], "password A"),
+      meta: { name: "Legacy Account", origin: "ROOT" },
+    }
+  })
+
+  beforeEach(async () => {
+    await seedWallet({})
+    await passwordStore.replace({ isTrimmed: true, isHashed: false })
+    await chrome.storage.local.set({ "account:0x01": legacyAccount })
+  })
+
+  test("moves the password that opens its account keystore into the keyring", async () => {
+    expect(await unlock("password A")).toBe("unlocked")
+
+    expect(await (await storedKeyring()).verifyPassword("password A")).toBe(true)
+  })
+
+  test("refuses a password that doesn't open its account keystore", async () => {
+    expect(await unlock("password B")).toBe("incorrect")
+
+    expect((await storedKeyring()).hasPassword()).toBe(false)
+  })
+})
+
+describe("first unlock of a wallet that stores nothing to check the password against", () => {
+  beforeEach(() => seedWallet({}))
+
+  test("makes the typed password the wallet's", async () => {
+    expect(await unlock("password A")).toBe("unlocked")
+    await lock()
+
+    expect(await unlock("password B")).toBe("incorrect")
+    expect(await unlock("password A")).toBe("unlocked")
+  })
+
+  test("refuses any password before onboarding", async () => {
+    await extensionStores.app.set({ onboarded: "FALSE" })
+
+    expect(await unlock("password A")).toBe("incorrect")
+    expect((await storedKeyring()).hasPassword()).toBe(false)
   })
 })

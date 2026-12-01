@@ -50,7 +50,7 @@ afterEach(() => {
 describe("onLockFact", () => {
   it("reports an unlock with the reason of the lock before it", async () => {
     onLockFact({ type: "locked", reason: "manual" })
-    onLockFact({ type: "unlocked", how: { method: "password", legacyPassword: false } })
+    onLockFact({ type: "unlocked", how: { method: "password", passwordCheck: "keyring" } })
 
     await vi.waitFor(() => expect(trackedCalls()).toHaveLength(2))
     expect(trackedCalls()).toEqual([
@@ -64,7 +64,7 @@ describe("onLockFact", () => {
     await vi.waitFor(() => expect(trackedCalls()).toHaveLength(1))
     await sessionStorage.clear()
 
-    onLockFact({ type: "unlocked", how: { method: "quick_unlock", legacyPassword: false } })
+    onLockFact({ type: "unlocked", how: { method: "quick_unlock", passwordCheck: "keyring" } })
 
     await vi.waitFor(() => expect(trackedCalls()).toHaveLength(2))
     expect(trackedCalls()[1]).toEqual([

@@ -20,6 +20,7 @@ import type {
   RequestRiskReport,
 } from "@core/domains/analytics/exports"
 import type {
+  AuthenticateResult,
   ChangePasswordStatusUpdate,
   LoggedinType,
   QuickUnlockAuthenticateResult,
@@ -99,7 +100,7 @@ export default interface MessageTypes {
   analyticsFlowAttributes: (report: FlowAttributesReport) => Promise<boolean>
   // UNSORTED
   onboardCreatePassword: (pass: string, passConfirm: string) => Promise<boolean>
-  authenticate: (pass: string) => Promise<boolean>
+  authenticate: (pass: string) => Promise<AuthenticateResult>
   lock: () => Promise<boolean>
   changePassword: (currentPw: string, newPw: string, newPwConfirm: string) => Promise<boolean>
   changePasswordSubscribe: (

@@ -12,7 +12,10 @@ describe("Test password store password not hashed", () => {
   test("setting isTrimmed false ensures passwords with spaces are not trimmed", async () => {
     const passwordStore = new PasswordStore("password", pwStoreInitial)
     await passwordStore.set({ isTrimmed: false })
-    await passwordStore.setPlaintextPassword(spaceyPw)
+    await passwordStore.setPassword(
+      await passwordStore.transformPassword(spaceyPw),
+      "password_change"
+    )
     const returnedPw = await passwordStore.getPassword()
     expect(returnedPw).toEqual(spaceyPw)
   })
@@ -20,7 +23,10 @@ describe("Test password store password not hashed", () => {
   test("setting isTrimmed true ensures passwords with spaces are trimmed", async () => {
     const passwordStore = new PasswordStore("password", pwStoreInitial)
     expect(await passwordStore.get("isTrimmed")).toBe(true)
-    await passwordStore.setPlaintextPassword(spaceyPw)
+    await passwordStore.setPassword(
+      await passwordStore.transformPassword(spaceyPw),
+      "password_change"
+    )
     const returnedPw = await passwordStore.getPassword()
     expect(returnedPw).toEqual(spaceyPw.trim())
   })
@@ -32,7 +38,10 @@ describe("Test password store password not hashed", () => {
     const { ok, val: expectedHashedPw } = await getHashedPassword(spaceyPw, salt)
     expect(ok)
     expect(await passwordStore.get("isHashed")).toBe(true)
-    await passwordStore.setPlaintextPassword(spaceyPw)
+    await passwordStore.setPassword(
+      await passwordStore.transformPassword(spaceyPw),
+      "password_change"
+    )
     const returnedPw = await passwordStore.getPassword()
     expect(returnedPw).toEqual(expectedHashedPw)
   })
@@ -41,7 +50,10 @@ describe("Test password store password not hashed", () => {
     // set up the logged-in password store
     const passwordStore = new PasswordStore("password", { isHashed: false, isTrimmed: false })
     expect(await passwordStore.get("isHashed")).toBe(false)
-    await passwordStore.setPlaintextPassword(spaceyPw)
+    await passwordStore.setPassword(
+      await passwordStore.transformPassword(spaceyPw),
+      "password_change"
+    )
     const returnedPw = await passwordStore.getPassword()
     expect(returnedPw).toEqual(spaceyPw)
 
