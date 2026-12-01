@@ -256,12 +256,16 @@ class KeyringStore {
     })
   }
 
-  public async changePassword(oldPassword: string, newPassword: string): Promise<void> {
+  public async changePassword(
+    oldPassword: string,
+    newPassword: string,
+    persist: (storageItems: Record<string, KeyringStorage>) => Promise<unknown>
+  ): Promise<void> {
     return this.withLock(async () => {
       const keyring = await this.load()
       const serialized = await keyring.export(oldPassword, newPassword)
 
-      await chrome.storage.local.set({ [TALISMAN_KEYRING_LOCAL_STORAGE_KEY]: serialized })
+      await persist({ [TALISMAN_KEYRING_LOCAL_STORAGE_KEY]: serialized })
       this.#json$.next(serialized)
     })
   }

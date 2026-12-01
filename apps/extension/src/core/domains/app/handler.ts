@@ -156,12 +156,7 @@ export default class AppHandler extends ExtensionHandler {
       // precompute password check data so we dont attempt to change keyring password if this fails
       const secretResult = await this.stores.password.createAuthSecret(hashedNewPw)
 
-      // the change is atomic: if this breaks then local storage wont be updated, we dont need to bother with a backup/restore mechanism
       updateProgress(ChangePasswordStatusUpdateStatus.KEYPAIRS)
-      await keyringStore.changePassword(transformedPw, hashedNewPw)
-
-      // update password storage
-      updateProgress(ChangePasswordStatusUpdateStatus.AUTH)
       const pwStoreData: Partial<PasswordStoreData> = {
         ...secretResult,
         isTrimmed: false,
@@ -170,13 +165,11 @@ export default class AppHandler extends ExtensionHandler {
       if (newSalt) {
         pwStoreData.salt = newSalt
       }
-      try {
-        await this.stores.password.set(pwStoreData)
-      } catch (error) {
-        await keyringStore.changePassword(hashedNewPw, transformedPw)
-        throw error
-      }
-      await this.stores.password.setPlaintextPassword(newPw)
+      await keyringStore.changePassword(transformedPw, hashedNewPw, (keyringStorageItems) =>
+        this.stores.password.setAlongside(pwStoreData, keyringStorageItems)
+      )
+      updateProgress(ChangePasswordStatusUpdateStatus.AUTH)
+      await this.stores.password.setPassword(hashedNewPw, "password_change")
 
       // invalidate quick unlock enrollment since password changed
       await this.stores.quickUnlock.unenroll()

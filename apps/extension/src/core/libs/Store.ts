@@ -41,6 +41,7 @@ class StorageProvider<T extends { [index: string]: any }> implements Store<T> {
     mutation: (currentValue: T) => T
     /** A function which is called after the mutation completes. */
     callback?: (newValue: T) => void
+    otherItems?: Record<string, unknown>
     onError: (error: unknown) => void
   }>()
 
@@ -123,26 +124,28 @@ class StorageProvider<T extends { [index: string]: any }> implements Store<T> {
             onError: (error: unknown) => void
           }> = []
           let newValue = currentValue
+          let otherItemsToWrite: Record<string, unknown> = {}
 
-          for (const { mutation, callback, onError } of mutations) {
+          for (const { mutation, callback, otherItems, onError } of mutations) {
             try {
               newValue = mutation(newValue)
             } catch (error) {
               onError(error)
               continue
             }
+            otherItemsToWrite = { ...otherItemsToWrite, ...otherItems }
             const valueAfterThisMutation = newValue
             appliedMutations.push({ onStored: () => callback?.(valueAfterThisMutation), onError })
           }
 
-          return { newValue, appliedMutations }
+          return { newValue, otherItemsToWrite, appliedMutations }
         }),
 
         // store the result in browser storage, then notify the callbacks once stored
         // concatMap ensures that we wait before proceeding
-        concatMap(async ({ newValue, appliedMutations }) => {
+        concatMap(async ({ newValue, otherItemsToWrite, appliedMutations }) => {
           try {
-            await chrome.storage.local.set({ [this.#prefix]: newValue })
+            await chrome.storage.local.set({ ...otherItemsToWrite, [this.#prefix]: newValue })
           } catch (error) {
             for (const { onError } of appliedMutations) onError(error)
             return
@@ -207,6 +210,13 @@ class StorageProvider<T extends { [index: string]: any }> implements Store<T> {
   async set(value: Partial<T>): Promise<T> {
     const mutation = (currentValue: T) => ({ ...currentValue, ...value })
     return await this.mutate(mutation)
+  }
+
+  async setAlongside(value: Partial<T>, otherItems: Record<string, unknown>): Promise<T> {
+    const mutation = (currentValue: T) => ({ ...currentValue, ...value })
+    return await new Promise((resolve, reject) =>
+      this.#mutationQueue.next({ mutation, callback: resolve, otherItems, onError: reject })
+    )
   }
 
   /** Replace stored value. */
