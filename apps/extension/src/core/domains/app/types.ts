@@ -25,7 +25,12 @@ export interface RequestOnboardCreatePassword {
 
 export interface RequestLogin {
   pass: string
+  /** unlock even though the password doesn't open the keyring, after the user was told so */
+  openWithoutKeys?: boolean
 }
+
+/** keyring_mismatch: the password unlocks the wallet, but doesn't open the keyring's secrets */
+export type AuthenticateResult = "unlocked" | "incorrect" | "keyring_mismatch"
 
 export interface RequestRoute {
   route: string
@@ -109,7 +114,7 @@ export interface QuickUnlockCredentialInfo {
 
 export interface AppMessages {
   "pri(app.onboardCreatePassword)": [RequestOnboardCreatePassword, boolean]
-  "pri(app.authenticate)": [RequestLogin, boolean]
+  "pri(app.authenticate)": [RequestLogin, AuthenticateResult]
   "pri(app.authStatus.subscribe)": [null, boolean, LoggedinType]
   "pri(app.lock)": [null, boolean]
   "pri(app.changePassword)": [ChangePasswordRequest, boolean]

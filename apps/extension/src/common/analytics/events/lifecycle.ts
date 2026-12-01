@@ -19,11 +19,12 @@ export const lifecycleEvents = defineEventGroup(properties, {
       method: { narrow: z.enum(UNLOCK_METHODS) },
       lock_reason: "required",
       legacy_password: "required",
+      keyring_password: "optional",
     },
   },
   app_unlock_failed: {
     description:
-      "An unlock attempt failed: a wrong password, or a Quick Unlock that did not complete. A Quick Unlock prompt the wallet opened by itself and the user dismissed is not an attempt.",
+      "An unlock attempt failed: a wrong password, a password that unlocks the wallet but not the keys of its accounts, or a Quick Unlock that did not complete. A Quick Unlock prompt the wallet opened by itself and the user dismissed is not an attempt.",
     props: {
       method: { narrow: z.enum(UNLOCK_METHODS) },
       reason: { narrow: z.enum(UNLOCK_FAILURES) },

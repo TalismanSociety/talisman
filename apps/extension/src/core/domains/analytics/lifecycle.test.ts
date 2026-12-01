@@ -59,6 +59,24 @@ describe("onLockFact", () => {
     ])
   })
 
+  it("reports what the keyring said about the unlock password", async () => {
+    onLockFact({
+      type: "unlocked",
+      how: { method: "password", legacyPassword: false, keyringPassword: "repaired" },
+    })
+
+    await vi.waitFor(() => expect(trackedCalls()).toHaveLength(1))
+    expect(trackedCalls()[0]).toEqual([
+      "app_unlocked",
+      {
+        method: "password",
+        lock_reason: "restart",
+        legacy_password: false,
+        keyring_password: "repaired",
+      },
+    ])
+  })
+
   it("reports an unlock after a restart, which cleared the lock reason", async () => {
     onLockFact({ type: "locked", reason: "auto_lock" })
     await vi.waitFor(() => expect(trackedCalls()).toHaveLength(1))

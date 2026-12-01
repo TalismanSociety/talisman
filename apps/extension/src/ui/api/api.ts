@@ -25,7 +25,8 @@ export const api: MessageTypes = {
   // UNSORTED
   onboardCreatePassword: (pass, passConfirm) =>
     messageService.sendMessage("pri(app.onboardCreatePassword)", { pass, passConfirm }),
-  authenticate: (pass) => messageService.sendMessage("pri(app.authenticate)", { pass }),
+  authenticate: (pass, options) =>
+    messageService.sendMessage("pri(app.authenticate)", { pass, ...options }),
   lock: () => messageService.sendMessage("pri(app.lock)"),
   changePassword: (currentPw, newPw, newPwConfirm) =>
     messageService.sendMessage("pri(app.changePassword)", { currentPw, newPw, newPwConfirm }),

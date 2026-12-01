@@ -46,7 +46,7 @@ describe("App handler on a wallet that predates the unlock record", () => {
   })
 
   test("refuses a password that no legacy account can confirm", async () => {
-    expect(await authenticate("anything")).toBe(false)
+    expect(await authenticate("anything")).toBe("incorrect")
     expect(password.isLoggedIn.value).toBe("FALSE")
     expect(await password.get("check")).toBeUndefined()
   })
@@ -54,14 +54,14 @@ describe("App handler on a wallet that predates the unlock record", () => {
   test("unlocks with the legacy account's password and sets up the unlock record", async () => {
     await saveLegacyRootAccount()
 
-    expect(await authenticate("wrong")).toBe(false)
+    expect(await authenticate("wrong")).toBe("incorrect")
     expect(await password.get("check")).toBeUndefined()
 
-    expect(await authenticate(` ${legacyPassword} `)).toBe(true)
+    expect(await authenticate(` ${legacyPassword} `)).toBe("unlocked")
     expect(await password.get("check")).toBeTruthy()
 
     await messageSender("pri(app.lock)", null)
-    expect(await authenticate("wrong")).toBe(false)
-    expect(await authenticate(legacyPassword)).toBe(true)
+    expect(await authenticate("wrong")).toBe("incorrect")
+    expect(await authenticate(legacyPassword)).toBe("unlocked")
   })
 })

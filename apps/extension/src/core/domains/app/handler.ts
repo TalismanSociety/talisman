@@ -15,6 +15,7 @@ import { decryptPassword, encryptPassword, isUsablePrfOutput } from "./quickUnlo
 import type { PasswordStoreData } from "./store.password"
 import { isCompleteEnrollment } from "./store.quickUnlock"
 import type {
+  AuthenticateResult,
   ChangePasswordStatusUpdate,
   ChangePasswordStatusUpdateType,
   LoggedinType,
@@ -28,6 +29,9 @@ import type {
   SendFundsOpenRequest,
 } from "./types"
 import { ChangePasswordStatusUpdateStatus } from "./types"
+
+const QUICK_UNLOCK_KEYRING_MISMATCH_MESSAGE =
+  "To turn on Quick Unlock, unlock Talisman with a password that opens your accounts."
 
 export default class AppHandler extends ExtensionHandler {
   private async createPassword({
@@ -68,36 +72,71 @@ export default class AppHandler extends ExtensionHandler {
     return true
   }
 
-  private async authenticate({ pass }: RequestLogin): Promise<boolean> {
+  private async authenticate({ pass, openWithoutKeys }: RequestLogin): Promise<AuthenticateResult> {
+    if (this.stores.password.isLoggedIn.value === "TRUE") return "unlocked"
     if (!(DEBUG || TEST)) await sleep(1000)
 
     try {
       const { secret, check } = await this.stores.password.get()
-      if (!secret || !check) {
-        const transformedPassword = await this.stores.password.transformPassword(pass)
+      const result =
+        secret && check
+          ? await this.authenticateWithAuthSecret(pass, openWithoutKeys)
+          : await this.authenticateLegacy(pass)
+      if (result !== "unlocked") return result
 
-        // attempt to log in via the legacy method
-        await authenticateLegacyMethod(transformedPassword)
-
-        // we can now set up the auth secret
-        await this.stores.password.setPassword(transformedPassword, {
-          method: "password",
-          legacyPassword: true,
-        })
-        await this.stores.password.setupAuthSecret(transformedPassword)
-      } else {
-        await this.stores.password.authenticate(pass)
-      }
-      // start the autolock timer
       this.stores.settings
         .get()
         .then(({ autoLockMinutes }) => this.stores.password.resetAutolockTimer(autoLockMinutes))
-
-      return true
+      return "unlocked"
     } catch {
       await this.stores.password.clearPassword("error")
-      return false
+      return "incorrect"
     }
+  }
+
+  private async authenticateWithAuthSecret(
+    pass: string,
+    openWithoutKeys = false
+  ): Promise<AuthenticateResult> {
+    const hashedPw = await this.stores.password.transformPassword(pass)
+    const [opensAuthSecret, keyring] = await Promise.all([
+      this.stores.password.checkHashedPassword(hashedPw).then(
+        () => true,
+        () => false
+      ),
+      keyringStore.checkPassword(hashedPw),
+    ])
+
+    if (opensAuthSecret && keyring === "mismatched" && !openWithoutKeys) return "keyring_mismatch"
+
+    if (!opensAuthSecret) {
+      if (keyring !== "matched") return "incorrect"
+
+      // the keyring holds the keys, so its password is the one the user set last
+      await this.stores.quickUnlock.unenroll()
+      await this.stores.password.setupAuthSecret(hashedPw)
+    }
+
+    await this.stores.password.setPassword(hashedPw, {
+      method: "password",
+      legacyPassword: false,
+      keyringPassword: opensAuthSecret ? keyring : "repaired",
+    })
+    return "unlocked"
+  }
+
+  private async authenticateLegacy(pass: string): Promise<AuthenticateResult> {
+    const transformedPassword = await this.stores.password.transformPassword(pass)
+
+    await authenticateLegacyMethod(transformedPassword)
+
+    // we can now set up the auth secret
+    await this.stores.password.setPassword(transformedPassword, {
+      method: "password",
+      legacyPassword: true,
+    })
+    await this.stores.password.setupAuthSecret(transformedPassword)
+    return "unlocked"
   }
 
   private authStatus(): LoggedinType {
@@ -247,6 +286,10 @@ export default class AppHandler extends ExtensionHandler {
 
     const password = await this.stores.password.getPassword()
     assert(password, "No password in session")
+    assert(
+      (await keyringStore.checkPassword(password)) !== "mismatched",
+      QUICK_UNLOCK_KEYRING_MISMATCH_MESSAGE
+    )
 
     // the transformed password is encrypted here and never leaves the background
     const { encryptedPassword, iv } = await encryptPassword(password, request.prfOutput)
@@ -327,10 +370,20 @@ export default class AppHandler extends ExtensionHandler {
       return "unenrolled"
     }
 
+    // an enrolled password that doesn't open the keyring never will: drop it, so the password
+    // screen explains the mismatch instead of starting a session that can't sign
+    const keyringPassword = await keyringStore.checkPassword(password)
+    if (keyringPassword === "mismatched") {
+      log.error("Quick unlock password doesn't open the keyring, clearing enrollment")
+      await this.stores.quickUnlock.unenroll()
+      return "unenrolled"
+    }
+
     try {
       await this.stores.password.setPassword(password, {
         method: "quick_unlock",
         legacyPassword: false,
+        keyringPassword,
       })
     } catch (cause) {
       // the password is proven good, so this is the session write failing - the enrollment is still

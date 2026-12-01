@@ -1,4 +1,5 @@
 import { base64 } from "@talismn/crypto"
+import type { KeyringStorage } from "@talismn/keyring"
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest"
 
 import { getMessageSenderFn } from "../../../../../tests/core/util"
@@ -32,6 +33,7 @@ describe("App handler quick unlock", () => {
   const mnemonic = "seed sock milk update focus rotate barely fade car face mechanic mercy"
   const password = "passw0rd"
   let initialStoreData: Partial<GettableStoreData> = {}
+  let initialKeyring: KeyringStorage
   let mnemonicId: string
 
   afterAll(async () => {
@@ -64,10 +66,13 @@ describe("App handler quick unlock", () => {
 
     mnemonicId = (await keyringStore.getExistingMnemonicId(mnemonic)) as string
     initialStoreData = await getLocalStorage()
+    initialKeyring = (await chrome.storage.local.get("keyring")).keyring
   })
 
   beforeEach(async () => {
     await extensionStores.password.set(initialStoreData.password ?? {})
+    const hashedPassword = await extensionStores.password.transformPassword(password)
+    await keyringStore.restore(initialKeyring, hashedPassword, hashedPassword)
     await extensionStores.quickUnlock.unenroll()
     await extensionStores.password.clearPassword("manual")
     await messageSender("pri(app.authenticate)", { pass: password })

@@ -117,4 +117,18 @@ describe("withSecretKey", () => {
     expect(passwordStore.clearPassword).toHaveBeenCalledOnce()
     expect(cb).not.toHaveBeenCalled()
   })
+
+  it("keeps the wallet unlocked when the session password doesn't open the keyring", async () => {
+    vi.mocked(keyringStore.getAccountSecretKey).mockRejectedValue(
+      new Error("Failed to decrypt data")
+    )
+    vi.spyOn(keyringStore, "checkPassword").mockResolvedValue("mismatched")
+    const cb = vi.fn()
+
+    const result = await withSecretKey(ADDRESS, cb)
+
+    expect(result.err && String(result.val)).toContain("couldn't unlock this account for signing")
+    expect(passwordStore.clearPassword).not.toHaveBeenCalled()
+    expect(cb).not.toHaveBeenCalled()
+  })
 })

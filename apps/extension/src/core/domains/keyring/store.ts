@@ -28,6 +28,9 @@ import { passwordStore } from "../app/store.password"
 
 const TALISMAN_KEYRING_LOCAL_STORAGE_KEY = "keyring"
 
+/** no_keys: the keyring holds no secret, so it has no password to check against */
+export type KeyringPasswordCheck = "matched" | "mismatched" | "no_keys"
+
 /**
  * Keyring with data stored in extension's local storage.
  * Also provides observables for accounts and mnemonics.
@@ -143,6 +146,12 @@ class KeyringStore {
 
       return returnValue as T
     })
+  }
+
+  public async checkPassword(password: string): Promise<KeyringPasswordCheck> {
+    const keyring = await firstValueFrom(this.#keyring$)
+    if (!keyring.hasPassword()) return "no_keys"
+    return (await keyring.verifyPassword(password)) ? "matched" : "mismatched"
   }
 
   public addMnemonic(options: AddMnemonicOptions) {

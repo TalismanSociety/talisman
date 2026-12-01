@@ -1,3 +1,4 @@
+import type { KeyringPasswordOutcome } from "@core/domains/app/store.password"
 import { z } from "zod/v4"
 
 import { ACCOUNT_METHODS, ACCOUNT_MOVES, ACCOUNT_ORIGINS, ACCOUNT_TREES } from "./accounts"
@@ -33,7 +34,13 @@ import { CHAIN_PLATFORMS, SETTLED_STATUSES, SIGNERS, SUBMITTERS, TX_TYPES } from
 
 export const UNLOCK_METHODS = ["password", "quick_unlock"] as const
 export const LOCK_REASONS = ["manual", "auto_lock", "error"] as const
-export const UNLOCK_FAILURES = ["rejected", "error"] as const
+export const UNLOCK_FAILURES = ["rejected", "keyring_mismatch", "error"] as const
+const KEYRING_PASSWORD_OUTCOMES = [
+  "matched",
+  "no_keys",
+  "repaired",
+  "mismatched",
+] as const satisfies readonly KeyringPasswordOutcome[]
 export const ERROR_SURFACES = ["toast", "field", "alert", "screen", "boundary"] as const
 export const DISMISS_CAUSES = ["escape", "backdrop", "button", "completed"] as const
 const TVL_TRIGGERS = ["daily", "update"] as const
@@ -169,10 +176,14 @@ export const properties = {
     "Why the wallet was locked before this unlock. restart: the browser or the extension restarted."
   ),
   reason: p.enum(
-    [...LOCK_REASONS, "rejected"],
-    "app_locked: why the wallet locked, error when a failed key access or Quick Unlock attempt locked it. app_unlock_failed: rejected when the password or the user refused it, error for any other failure."
+    [...LOCK_REASONS, "rejected", "keyring_mismatch"],
+    "app_locked: why the wallet locked, error when a failed key access or Quick Unlock attempt locked it. app_unlock_failed: rejected when the password or the user refused it, keyring_mismatch when the password unlocks the wallet but not the keys of its accounts, sent before the user chooses whether to open the wallet anyway, error for any other failure."
   ),
   legacy_password: p.bool("The unlock went through the legacy password path."),
+  keyring_password: p.enum(
+    KEYRING_PASSWORD_OUTCOMES,
+    "Whether the unlock password also opened the keys of the accounts created or imported in the wallet. matched: it did. no_keys: the wallet holds no such keys. repaired: it opened the keys but not the unlock record, which was rewritten to match them. mismatched: it opened the wallet but not the keys, and the user chose to open the wallet anyway. Absent on a legacy password unlock."
+  ),
 
   trigger: p.enum(
     TVL_TRIGGERS,

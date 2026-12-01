@@ -5,12 +5,16 @@ import type { Address } from "../../types/base"
 import { passwordStore } from "../app/store.password"
 import { keyringStore } from "./store"
 
+const KEYRING_PASSWORD_MISMATCH_MESSAGE =
+  "Talisman couldn't unlock this account for signing. Lock Talisman to try another password or see your recovery options."
+
 export const withSecretKey = async <T>(
   address: Address,
   cb: (secretKey: Uint8Array, curve: KeypairCurve) => T | Promise<T>
 ): Promise<Result<T, "Unauthorised" | "Account not found" | "Private key unavailable" | Error>> => {
   let secretKey: Uint8Array | null = null
   let curve: KeypairCurve
+  let password: string | undefined
 
   try {
     try {
@@ -19,12 +23,16 @@ export const withSecretKey = async <T>(
       if (!account) return Err("Account not found")
       if (account.type !== "keypair") return Err("Private key unavailable")
 
-      const password = await passwordStore.getPassword()
+      password = await passwordStore.getPassword()
       if (!password) return Err("Unauthorised")
 
       secretKey = await keyringStore.getAccountSecretKey(address, password)
       curve = account.curve
     } catch (error) {
+      // the user chose to open the wallet with a password that doesn't open the keyring
+      if (password && (await keyringStore.checkPassword(password)) === "mismatched")
+        return Err(new Error(KEYRING_PASSWORD_MISMATCH_MESSAGE))
+
       await passwordStore.clearPassword("error")
       throw error
     }

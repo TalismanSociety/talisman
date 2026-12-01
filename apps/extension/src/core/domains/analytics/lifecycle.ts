@@ -32,6 +32,7 @@ const reportLockFact = async (fact: LockFact) => {
     method: fact.how.method,
     lock_reason: isLockReason(stored) ? stored : "restart",
     legacy_password: fact.how.legacyPassword,
+    keyring_password: fact.how.keyringPassword,
   })
 }
 

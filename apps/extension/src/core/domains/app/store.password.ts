@@ -7,6 +7,7 @@ import { Err, Ok, type Result } from "ts-results"
 import { StorageProvider } from "../../libs/Store"
 import { createNotification } from "../../notifications"
 import { sessionStorage } from "../../util/sessionStorageCompat"
+import type { KeyringPasswordCheck } from "../keyring/store"
 import { DEFAULT_AUTO_LOCK_MINUTES, isUsableAutoLockDuration } from "./autoLock"
 
 /* ----------------------------------------------------------------
@@ -41,7 +42,17 @@ const initialData = {
 const ALARM_NAME = "talisman-autolock-alarm"
 
 export type LockReason = "manual" | "auto_lock" | "error"
-export type UnlockMethod = { method: "password" | "quick_unlock"; legacyPassword: boolean }
+/**
+ * What the keyring said about the password that started the session.
+ * repaired: the auth secret was out of date and was rewritten to match the keyring.
+ * mismatched: the user chose to open the wallet without access to the keyring's secrets.
+ */
+export type KeyringPasswordOutcome = KeyringPasswordCheck | "repaired"
+export type UnlockMethod = {
+  method: "password" | "quick_unlock"
+  legacyPassword: boolean
+  keyringPassword?: KeyringPasswordOutcome
+}
 export type SessionStart = UnlockMethod | "onboarding" | "password_change"
 
 export type LockFact =
@@ -138,19 +149,9 @@ export class PasswordStore extends StorageProvider<PasswordStoreData> {
     return { password: pwResult.val, salt, secret, check }
   }
 
-  async authenticate(password: string) {
-    if (this.isLoggedIn.value === TRUE) return
-
-    const pw = await this.transformPassword(password)
-    await this.authenticateHashed(pw, { method: "password", legacyPassword: false })
-  }
-
   /**
    * Checks an already transformed (hashed) password against the stored auth secret, without
    * starting a session. Throws if it doesn't match.
-   *
-   * Split out of `authenticateHashed` so callers can tell a password that will never match from a
-   * session that merely failed to start.
    */
   async checkHashedPassword(hashedPw: string) {
     const { secret, check } = await this.get()
@@ -158,18 +159,6 @@ export class PasswordStore extends StorageProvider<PasswordStoreData> {
 
     const result = (await decrypt(hashedPw, check)) as { secret: string }
     assert(result.secret && result.secret === secret, "Incorrect Password")
-  }
-
-  /**
-   * Authenticates using an already transformed (hashed) password, as recovered by quick unlock.
-   * Throws if it doesn't match the stored auth secret.
-   */
-  async authenticateHashed(hashedPw: string, how: UnlockMethod) {
-    if (this.isLoggedIn.value === TRUE) return
-
-    await this.checkHashedPassword(hashedPw)
-
-    await this.setPassword(hashedPw, how)
   }
 
   async setPassword(password: string, start: SessionStart) {
