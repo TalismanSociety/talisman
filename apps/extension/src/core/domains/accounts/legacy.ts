@@ -6,9 +6,9 @@ const isEncrypted = ({ encoding }: LegacyPjsAccountJson) =>
 
 export const checkLegacyKeystorePassword = async (
   password: string
-): Promise<"matched" | "mismatched" | "none"> => {
+): Promise<"matched" | "mismatched" | "no_encrypted_account"> => {
   const keystore = (await getLegacyPjsAccounts()).find(isEncrypted)
-  if (!keystore) return "none"
+  if (!keystore) return "no_encrypted_account"
 
   try {
     getSecretKeyFromPjsJson(keystore, password)

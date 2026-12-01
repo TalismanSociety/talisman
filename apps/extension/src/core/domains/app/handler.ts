@@ -54,7 +54,7 @@ export default class AppHandler extends ExtensionHandler {
       },
     })
 
-    const { password: hashedPw, salt } = await this.stores.password.createPassword(pass)
+    const { password: hashedPw, salt } = await this.stores.password.hashNewPassword(pass)
     assert(hashedPw, "Password creation failed")
 
     await keyringStore.initialisePassword(hashedPw, (keyringItems) =>
@@ -136,7 +136,7 @@ export default class AppHandler extends ExtensionHandler {
 
       const { password: hashedNewPw, salt: newSalt } = isHashedAlready
         ? { password: await this.stores.password.getHashedPassword(newPw), salt: undefined }
-        : await this.stores.password.createPassword(newPw)
+        : await this.stores.password.hashNewPassword(newPw)
 
       const transformedPw = await this.stores.password.transformPassword(currentPw)
 

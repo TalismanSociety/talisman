@@ -3,7 +3,7 @@ import { decrypt } from "@metamask/browser-passworder"
 import { checkLegacyKeystorePassword } from "../accounts/legacy"
 import { keyringStore } from "../keyring/store"
 import { appStore } from "./store.app"
-import { passwordStore } from "./store.password"
+import { type LegacyUnlockRecord, passwordStore } from "./store.password"
 
 export type PasswordCheck =
   | "keyring"
@@ -17,12 +17,13 @@ export type PasswordVerdict =
   | { result: "keyring_mismatch" }
   | { result: "incorrect" }
 
-type UnlockRecord = { secret: string; check: string }
-
 const accepted = (check: PasswordCheck): PasswordVerdict => ({ result: "accepted", check })
 const INCORRECT: PasswordVerdict = { result: "incorrect" }
 
-const opensUnlockRecord = async ({ secret, check }: UnlockRecord, hashedPw: string) => {
+const opensUnlockRecord = async (
+  { secret, check }: Required<LegacyUnlockRecord>,
+  hashedPw: string
+) => {
   try {
     const decrypted = (await decrypt(hashedPw, check)) as { secret?: string }
     return decrypted.secret === secret
@@ -43,7 +44,7 @@ const verifyWithoutRecord = async (hashedPw: string): Promise<PasswordVerdict> =
       return accepted("keystore_moved")
     case "mismatched":
       return INCORRECT
-    case "none":
+    case "no_encrypted_account":
       if (!(await appStore.getIsOnboarded())) return INCORRECT
       await moveIntoKeyring(hashedPw)
       return accepted("nothing_to_check")
@@ -63,7 +64,7 @@ export const verifyWalletPassword = async (hashedPw: string): Promise<PasswordVe
       return record && (await opensUnlockRecord(record, hashedPw))
         ? { result: "keyring_mismatch" }
         : INCORRECT
-    case "none":
+    case "no_password":
       if (!record) return verifyWithoutRecord(hashedPw)
       if (!(await opensUnlockRecord(record, hashedPw))) return INCORRECT
       await moveIntoKeyring(hashedPw)

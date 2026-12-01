@@ -24,12 +24,12 @@ const UNKNOWN: LOGGEDIN_UNKNOWN = "UNKNOWN"
 
 export type LoggedInType = LOGGEDIN_TRUE | LOGGEDIN_FALSE | LOGGEDIN_UNKNOWN
 
-export type PasswordStoreData = {
+export type LegacyUnlockRecord = { secret?: string; check?: string }
+
+export type PasswordStoreData = LegacyUnlockRecord & {
   salt?: string
   isTrimmed: boolean
   isHashed: boolean
-  secret?: string
-  check?: string
 }
 
 type PasswordSettings = Pick<PasswordStoreData, "isTrimmed" | "isHashed" | "salt">
@@ -109,7 +109,7 @@ export class PasswordStore extends StorageProvider<PasswordStoreData> {
     await chrome.alarms.create(ALARM_NAME, { delayInMinutes })
   }
 
-  async createPassword(plaintextPw: string) {
+  async hashNewPassword(plaintextPw: string) {
     const salt = await generateSalt()
     const pwResult = await getHashedPassword(plaintextPw, salt)
     if (!pwResult.ok) pwResult.unwrap()

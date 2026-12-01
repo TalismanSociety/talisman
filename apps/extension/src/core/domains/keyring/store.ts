@@ -32,7 +32,7 @@ type PersistKeyring = (items: {
   [TALISMAN_KEYRING_LOCAL_STORAGE_KEY]: KeyringStorage
 }) => Promise<unknown>
 
-export type KeyringPasswordCheck = "matched" | "mismatched" | "none"
+export type KeyringPasswordCheck = "matched" | "mismatched" | "no_password"
 
 /**
  * Keyring with data stored in extension's local storage.
@@ -264,7 +264,7 @@ class KeyringStore {
 
   public async checkPassword(password: string): Promise<KeyringPasswordCheck> {
     const keyring = await firstValueFrom(this.#keyring$)
-    if (!keyring.hasPassword()) return "none"
+    if (!keyring.hasPassword()) return "no_password"
     return (await keyring.verifyPassword(password)) ? "matched" : "mismatched"
   }
 
