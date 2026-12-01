@@ -23,6 +23,7 @@ export const ERROR_CATEGORIES = [
   "below_minimum",
   "storage",
   "clipboard",
+  "background_disconnected",
   "unknown",
 ] as const
 
