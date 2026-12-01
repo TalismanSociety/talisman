@@ -123,18 +123,22 @@ const readDelivery = async (delivery: Delivery, env: SwapEnv): Promise<LegOutcom
   return receipt && landedWith(sourceHash, netReceived(receipt.logs, token, recipient))
 }
 
+/**
+ * Resolves after `ms`, or rejects as soon as `signal` aborts. The abort listener goes once the
+ * time is up, so the poll loop, which waits on one signal, leaves none behind.
+ */
 const wait = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
     signal.throwIfAborted()
-    const timer = setTimeout(resolve, ms)
-    signal.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer)
-        reject(signal.reason)
-      },
-      { once: true }
-    )
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(signal.reason)
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort)
+      resolve()
+    }, ms)
+    signal.addEventListener("abort", onAbort, { once: true })
   })
 
 export const settleLifiLeg = async (
