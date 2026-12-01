@@ -29,6 +29,14 @@ import type {
 import { ChangePasswordStatusUpdateStatus } from "./types"
 import { verifyWalletPassword } from "./walletPassword"
 
+let passwordOperations: Promise<unknown> = Promise.resolve()
+
+const oneAtATime = <T>(operation: () => Promise<T>): Promise<T> => {
+  const result = passwordOperations.then(operation)
+  passwordOperations = result.catch(() => {})
+  return result
+}
+
 export default class AppHandler extends ExtensionHandler {
   private async createPassword({
     pass,
@@ -54,7 +62,10 @@ export default class AppHandler extends ExtensionHandler {
       },
     })
 
-    const { password: hashedPw, salt } = await this.stores.password.hashNewPassword(pass)
+    const savedSalt = await this.stores.password.get("salt")
+    const { password: hashedPw, salt } = savedSalt
+      ? { password: await this.stores.password.getHashedPassword(pass), salt: savedSalt }
+      : await this.stores.password.hashNewPassword(pass)
     assert(hashedPw, "Password creation failed")
 
     await keyringStore.initialisePassword(hashedPw, (keyringItems) =>
@@ -149,7 +160,12 @@ export default class AppHandler extends ExtensionHandler {
       )
 
       updateProgress(ChangePasswordStatusUpdateStatus.AUTH)
-      await this.stores.password.setPassword(hashedNewPw, "password_change")
+      await this.stores.password
+        .setPassword(hashedNewPw, "password_change")
+        .catch(async (cause) => {
+          await this.stores.password.clearPassword("error")
+          throw cause
+        })
 
       // invalidate quick unlock enrollment since password changed
       await this.stores.quickUnlock.unenroll()
@@ -313,10 +329,10 @@ export default class AppHandler extends ExtensionHandler {
       // app handlers -------------------------------------------------------
       // --------------------------------------------------------------------
       case "pri(app.onboardCreatePassword)":
-        return this.createPassword(request as RequestOnboardCreatePassword)
+        return oneAtATime(() => this.createPassword(request as RequestOnboardCreatePassword))
 
       case "pri(app.authenticate)":
-        return this.authenticate(request as RequestLogin)
+        return oneAtATime(() => this.authenticate(request as RequestLogin))
 
       case "pri(app.authStatus.subscribe)":
         return genericSubscription<"pri(app.authStatus.subscribe)">(
@@ -330,10 +346,8 @@ export default class AppHandler extends ExtensionHandler {
 
       case "pri(app.changePassword)":
       case "pri(app.changePassword.subscribe)":
-        return await this.changePassword(
-          id,
-          port,
-          request as RequestTypes["pri(app.changePassword)"]
+        return await oneAtATime(() =>
+          this.changePassword(id, port, request as RequestTypes["pri(app.changePassword)"])
         )
 
       case "pri(app.checkPassword)":
@@ -383,7 +397,9 @@ export default class AppHandler extends ExtensionHandler {
         return this.quickUnlockGetCredentialInfo()
 
       case "pri(app.quickUnlock.authenticate)":
-        return this.quickUnlockAuthenticate(request as QuickUnlockAuthenticateRequest)
+        return oneAtATime(() =>
+          this.quickUnlockAuthenticate(request as QuickUnlockAuthenticateRequest)
+        )
 
       default:
         throw new Error(`Unable to handle message of type ${type}`)

@@ -1,3 +1,4 @@
+import { log } from "@common/log"
 import { decrypt } from "@metamask/browser-passworder"
 
 import { checkLegacyKeystorePassword } from "../accounts/legacy"
@@ -58,7 +59,12 @@ export const verifyWalletPassword = async (hashedPw: string): Promise<PasswordVe
   switch (await keyringStore.checkPassword(hashedPw)) {
     case "matched":
       if (!record) return accepted("keyring")
-      await passwordStore.delete(["secret", "check"])
+      try {
+        await passwordStore.delete(["secret", "check"])
+      } catch (cause) {
+        log.error("The earlier unlock record could not be deleted", { cause })
+        return accepted("keyring")
+      }
       return accepted("keyring_record_removed")
     case "mismatched":
       return record && (await opensUnlockRecord(record, hashedPw))
