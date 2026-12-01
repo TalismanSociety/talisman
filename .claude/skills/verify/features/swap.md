@@ -12,13 +12,15 @@ A user swaps one token for another, on one network or across networks: pick two 
 ## How to get to it (user POV)
 
 - The `Swap` button in the dashboard portfolio header, or on the Earn page.
-- The popup: `Swap` in the bottom nav, or in the "Total Portfolio" card.
+- The popup: `Swap` in the bottom nav, in the "Total Portfolio" card, or on the Earn page.
+- The Get Started card of a new wallet, and the SEEK fee discount drawer, which opens it with SEEK picked. From source, not driven.
 
 ## Driving it with agent-browser
 
 Preconditions:
 
 - An account of each type the route needs. The recipient of a swap across account types is a second account: the form does not fill it in.
+- LI.FI, StealthEX and SimpleSwap quote through Talisman's proxy, which needs the token the wallet gets from Talisman's backend at start. A dev build gets one too: on 2026-12-02, `TAO` to `USDC` on Base had quotes from StealthEX and SimpleSwap. When the token request fails, those providers give no quote. The testnet route below needs no token.
 - For the signed route: `<sub1>` or `<sub2>` holds testTAO, and Bittensor Testnet is active, as in [Send funds](./send-funds.md). Turn it off again at cleanup if it was off.
 
 Steps:
@@ -43,4 +45,5 @@ To see a plan of two steps without a signature: swap `TAO` on Bittensor to `TAO`
 - `No route found. Try at least 0.139 TAO.` is the form's text for a low amount. The minimum changes with the price.
 - The first EVM signature of a profile opens the `Automatic risk assessments` drawer over `Confirm Swap`: click `No` (`data-testid` `risk-analysis-button-no`) first.
 - The first search in the token picker can return nothing while the list loads: search again.
+- When every provider reads "Needs … more to use this route", the form shows no "Best Rate": the provider button still shows the first quote. Open it to read that line.
 - From source, not driven: signing a plan of several steps, `Sign` on each later step, `Finish the swap`, and the `Finish swap` prompt on the form for a swap left unfinished.
