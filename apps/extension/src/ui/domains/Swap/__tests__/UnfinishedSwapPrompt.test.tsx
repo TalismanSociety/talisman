@@ -155,6 +155,29 @@ describe("UnfinishedSwapPrompt", () => {
     })
   })
 
+  it("fills in the amount the run left", async () => {
+    await appStore.set({ unfinishedSwaps: [{ ...UNFINISHED, fromAmount: "500000000000000000" }] })
+    renderPrompt()
+
+    fireEvent.click(await screen.findByText("Finish swap"))
+
+    expect(openSwapModal).toHaveBeenCalledWith(
+      expect.objectContaining({ fromAmount: "500000000000000000" })
+    )
+  })
+
+  it("fills in no more than the account holds now", async () => {
+    await appStore.set({ unfinishedSwaps: [{ ...UNFINISHED, fromAmount: "500000000000000000" }] })
+    held.planck = 250_000_000_000_000_000n
+    renderPrompt()
+
+    fireEvent.click(await screen.findByText("Finish swap"))
+
+    expect(openSwapModal).toHaveBeenCalledWith(
+      expect.objectContaining({ fromAmount: "250000000000000000" })
+    )
+  })
+
   it("forgets the swap when dismissed", async () => {
     renderPrompt()
 

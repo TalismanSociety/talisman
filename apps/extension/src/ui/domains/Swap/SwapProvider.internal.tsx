@@ -1,5 +1,5 @@
 import type { WalletTransactionInfo } from "@core/domains/transactions/types"
-import { isTokenInTypes } from "@talismn/chaindata-provider"
+import { isTokenIdInTypes, isTokenInTypes } from "@talismn/chaindata-provider"
 import type { TokenRiskVerdict } from "@ui/domains/TokenRisk/tokenRiskScan"
 import { type FlowStep, flows, useFlow } from "@ui/hooks/analytics/flows"
 import { useAdditionalTokenRates } from "@ui/hooks/useAdditionalTokenRates"
@@ -188,9 +188,12 @@ export const useSwapContextProvider = ({ stateInit, isOpen = false }: SwapProvid
 
     if (fromAssetIds.includes(stateInit.fromTokenId)) {
       setFromTokenId(stateInit.fromTokenId)
+      // A native token also pays the swap's fee, so its amount is left to the user, as Max is
+      if (stateInit.fromAmount && !isTokenIdInTypes(stateInit.fromTokenId, NATIVE_TOKEN_TYPES))
+        setFromAmount(BigInt(stateInit.fromAmount))
       fromInitDone.current = true
     }
-  }, [stateInit?.fromTokenId, fromAssetIds])
+  }, [stateInit?.fromTokenId, stateInit?.fromAmount, fromAssetIds])
 
   useEffect(() => {
     if (!stateInit?.toTokenId || toInitDone.current) return

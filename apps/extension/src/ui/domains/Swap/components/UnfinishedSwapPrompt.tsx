@@ -16,10 +16,12 @@ import { clearUnfinishedSwap } from "../unfinishedSwaps"
 
 const NO_SWAPS: UnfinishedSwap[] = []
 
+type HeldSwap = { swap: UnfinishedSwap; transferable: bigint }
+
 const useLatestHeldSwap = (
   swaps: readonly UnfinishedSwap[],
   formFromTokenId: TokenId | null
-): UnfinishedSwap | null => {
+): HeldSwap | null => {
   const addressesAndTokens = useMemo(
     () => ({
       addresses: [...new Set(swaps.map((swap) => swap.fromAddress))],
@@ -36,13 +38,21 @@ const useLatestHeldSwap = (
         (balance) =>
           balance.tokenId === swap.fromTokenId && isAddressEqual(balance.address, swap.fromAddress)
       ).each[0]
-      if (balance?.status === "live" && balance.transferable.planck > 0n) return swap
+      if (balance?.status === "live" && balance.transferable.planck > 0n)
+        return { swap, transferable: balance.transferable.planck }
     }
     return null
   }, [balances, formFromTokenId, swaps])
 }
 
-const FinishSwapPrompt: FC<{ swap: UnfinishedSwap }> = ({ swap }) => {
+/** what the run left, but no more than the account holds now */
+const finishAmount = ({ swap, transferable }: HeldSwap) => {
+  if (swap.fromAmount === undefined) return undefined
+  return transferable < BigInt(swap.fromAmount) ? transferable.toString() : swap.fromAmount
+}
+
+const FinishSwapPrompt: FC<{ held: HeldSwap }> = ({ held }) => {
+  const { swap } = held
   const { t } = useTranslation()
   const { open: openSwapModal } = useSwapModal()
   const fromToken = useToken(swap.fromTokenId)
@@ -79,6 +89,7 @@ const FinishSwapPrompt: FC<{ swap: UnfinishedSwap }> = ({ swap }) => {
               fromTokenId: swap.fromTokenId,
               toTokenId: swap.toTokenId,
               fromAddress: swap.fromAddress,
+              fromAmount: finishAmount(held),
             })
           }
         >
@@ -112,5 +123,5 @@ export const UnfinishedSwapPrompt: FC<{ formFromTokenId: TokenId | null }> = ({
   const finishable = useFinishableSwaps(isMultiHopEnabled ? unfinishedSwaps : NO_SWAPS)
   const held = useLatestHeldSwap(finishable, formFromTokenId)
 
-  return held ? <FinishSwapPrompt swap={held} /> : null
+  return held ? <FinishSwapPrompt held={held} /> : null
 }

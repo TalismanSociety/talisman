@@ -144,6 +144,38 @@ describe("useSwapContextProvider stateInit initialization", () => {
   })
 })
 
+describe("useSwapContextProvider stateInit amount", () => {
+  const WTAO = "8453:evm-erc20:0xf3081494b87e8d5fb7960f066e931d1d0e6e3d67"
+  const HUB_TAO = "964:evm-native"
+
+  beforeEach(() => {
+    mockFromAssetIds = [WTAO, HUB_TAO]
+    mockToAssetIds = []
+  })
+
+  it("fills in the amount with the from token", () => {
+    const { result } = renderHook(() =>
+      useSwapContextProvider({
+        stateInit: { entry: "swap_plan", fromTokenId: WTAO, fromAmount: "500000000000000000" },
+      })
+    )
+
+    expect(result.current.fromTokenId).toBe(WTAO)
+    expect(result.current.fromAmount).toBe(500_000_000_000_000_000n)
+  })
+
+  it("leaves the amount of a native token, which also pays the fee, to the user", () => {
+    const { result } = renderHook(() =>
+      useSwapContextProvider({
+        stateInit: { entry: "swap_plan", fromTokenId: HUB_TAO, fromAmount: "500000000000000000" },
+      })
+    )
+
+    expect(result.current.fromTokenId).toBe(HUB_TAO)
+    expect(result.current.fromAmount).toBeNull()
+  })
+})
+
 describe("useSwapContextProvider isInitializing", () => {
   beforeEach(() => {
     mockFromAssetIds = undefined

@@ -28,6 +28,8 @@ export type UnfinishedSwap = {
   fromAddress: string
   fromTokenId: TokenId
   toTokenId: TokenId
+  /** what the leg before the held funds delivered, in planck; absent while it has not landed */
+  fromAmount?: string
 }
 
 export type AppStoreData = {
