@@ -37,5 +37,35 @@ describe("formatDecimals", () => {
       "< 0.000000000001"
     )
     expect(formatDecimals("0.0000000000000000001", 18)).toEqual("< 0.000000000000000001")
+    expect(formatDecimals("-0.00004")).toEqual("> -0.0001")
+    expect(formatDecimals("-0.0001")).toEqual("-0.0001")
+    expect(formatDecimals("-0.0000001", 6)).toEqual("> -0.000001")
+  })
+
+  it("formats a negative value as its positive value with a minus sign", () => {
+    for (const value of [
+      "0.0005966",
+      "0.01",
+      "0.12345",
+      "0.5966",
+      "1",
+      "1.23456",
+      "5.403",
+      "1000.0100000001",
+      "1234.56",
+      "12345",
+      "123456789",
+    ])
+      expect(formatDecimals(`-${value}`)).toEqual(`-${formatDecimals(value)}`)
+
+    expect(formatDecimals("-0.5966")).toEqual("-0.597")
+    expect(formatDecimals("-1.23456")).toEqual("-1.235")
+    expect(formatDecimals("-12345")).toEqual("-12.35K")
+  })
+
+  it("formats zero without a sign", () => {
+    expect(formatDecimals("0")).toEqual("0")
+    expect(formatDecimals("-0")).toEqual("0")
+    expect(formatDecimals(-0)).toEqual("0")
   })
 })
