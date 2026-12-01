@@ -20,7 +20,7 @@ A user swaps one token for another, on one network or across networks: pick two 
 Preconditions:
 
 - An account of each type the route needs. The recipient of a swap across account types is a second account: the form does not fill it in.
-- LI.FI, StealthEX and SimpleSwap quote through Talisman's proxy, which needs the token the wallet gets from Talisman's backend at start. A dev build gets one too: on 2026-12-02, `TAO` to `USDC` on Base had quotes from StealthEX and SimpleSwap. When the token request fails, those providers give no quote. The testnet route below needs no token.
+- LI.FI, StealthEX and SimpleSwap quote through Talisman's proxy, which needs an access token that the wallet requests from Talisman's backend when it first needs one. A dev build gets one too: on 2026-12-02, `TAO` to `USDC` on Base had quotes from StealthEX and SimpleSwap. When the token request fails, those providers give no quote. The testnet route below needs no token.
 - For the signed route: `<sub1>` or `<sub2>` holds testTAO, and Bittensor Testnet is active, as in [Send funds](./send-funds.md). Turn it off again at cleanup if it was off.
 
 Steps:

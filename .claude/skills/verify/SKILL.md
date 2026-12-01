@@ -136,7 +136,7 @@ All in `.claude/skills/verify/bin/`, run from the repo root. Each finds the CDP 
 | --- | --- | --- |
 | `doctor.mjs` | `doctor.mjs` | `PASS`/`FAIL` per check, exit 1 on any `FAIL` |
 | `sw-eval.mjs` | `sw-eval.mjs 'chrome.storage.local.get(null).then(Object.keys)'` | JSON result of the expression in the service worker |
-| `sw-restart.mjs` | `sw-restart.mjs [seconds]` | `{"before":…,"after":…}`, the start times of the stopped and the new service worker; exit 1 when nothing restarts it within 20 s by default |
+| `sw-restart.mjs` | `sw-restart.mjs [seconds]` | `{"before":…,"after":…}`, the start times of the stopped and the new service worker; exit 1 when the worker does not stop or nothing restarts it within 20 s by default |
 | `popup-url.sh` | `popup-url.sh [seconds]` | the URL of each open `popup.html#/…` target, waits up to 20 s by default |
 | `tabs.sh` | `tabs.sh baseline "$RUN"` / `tabs.sh cleanup "$RUN"` | records, then closes, page targets |
 | `ab` | `ab <agent-browser command>` | agent-browser on this checkout's browser |
