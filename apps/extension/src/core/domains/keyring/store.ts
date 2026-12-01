@@ -29,6 +29,14 @@ import { passwordStore } from "../app/store.password"
 const TALISMAN_KEYRING_LOCAL_STORAGE_KEY = "keyring"
 
 /**
+ * Receives the keyring's storage items, and must write them in one `chrome.storage.local.set`
+ * together with its own items.
+ */
+type PersistKeyring = (items: {
+  [TALISMAN_KEYRING_LOCAL_STORAGE_KEY]: KeyringStorage
+}) => Promise<unknown>
+
+/**
  * Keyring with data stored in extension's local storage.
  * Also provides observables for accounts and mnemonics.
  */
@@ -256,14 +264,20 @@ class KeyringStore {
     })
   }
 
-  public async changePassword(oldPassword: string, newPassword: string): Promise<void> {
+  public async changePassword(
+    oldPassword: string,
+    newPassword: string,
+    persist: PersistKeyring
+  ): Promise<void> {
     return this.withLock(async () => {
       const keyring = await this.load()
-      const serialized = await keyring.export(oldPassword, newPassword)
-
-      await chrome.storage.local.set({ [TALISMAN_KEYRING_LOCAL_STORAGE_KEY]: serialized })
-      this.#json$.next(serialized)
+      await this.persistWith(await keyring.export(oldPassword, newPassword), persist)
     })
+  }
+
+  private async persistWith(json: KeyringStorage, persist: PersistKeyring) {
+    await persist({ [TALISMAN_KEYRING_LOCAL_STORAGE_KEY]: json })
+    this.#json$.next(json)
   }
 
   public async backup(password: string, jsonPassword: string) {
