@@ -342,6 +342,28 @@ describe("toGammaResults", () => {
     ])
   })
 
+  it("keeps the lent label when only the owner of an emptied deposit's key is not read", () => {
+    const reads = answered(
+      NO_GAMMA_READS,
+      planGammaReads(PAIRS, LENT, NO_GAMMA_READS, false),
+      { [LENDER]: [...LENDER_DEPOSITS, deposit(API_KEY, LENDER, 0n)] },
+      { [`51:${BORROWER}`]: BORROWED }
+    )
+    const owners = new Map([
+      [LENDER, null],
+      [BORROWER, null],
+    ])
+
+    expect(view(toGammaResults("bittensor", DEFS, reads, owners)).balances[0]).toEqual([
+      LENDER,
+      [
+        [LENDER, 204530599n, "balance"],
+        [BORROWER, 198130878n, "lent"],
+      ],
+      null,
+    ])
+  })
+
   it("reports each pair of an account whose funded read failed, and keeps the others", () => {
     const reads = answered(
       NO_GAMMA_READS,

@@ -138,7 +138,7 @@ export const toGammaResults = (
       fail(funded)
       continue
     }
-    const deposits = funded.filter(({ netuid }) => netuid === token.netuid)
+    const deposits = funded.filter(({ netuid, balance }) => netuid === token.netuid && balance > 0n)
     const borrowed = reads.borrowed.get(gammaSlotId(token.netuid, address))?.value ?? null
     const balance = toGammaBalance(
       address,
