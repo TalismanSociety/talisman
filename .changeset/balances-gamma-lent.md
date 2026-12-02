@@ -2,4 +2,4 @@
 "@talismn/balances": minor
 ---
 
-Read the coldkey linked to each gamma API key, and mark a deposit on a key linked outside the wallet as lent in `getGammaDeposits(balance, walletAddresses)`. A failed owner read shows every deposit as balance.
+`getGammaDeposits(balance)` marks a deposit lent when its key is neither the account nor linked on chain to it, and `getGammaBorrowed(balance)` returns the gamma another coldkey funded on the account's own key. Borrowed gamma never counts in a total.
