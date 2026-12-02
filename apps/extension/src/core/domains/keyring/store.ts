@@ -24,13 +24,9 @@ import {
 } from "rxjs"
 
 import { isBackgroundPage } from "../../util/isBackgroundPage"
-import { passwordStore } from "../app/store.password"
+import { type PasswordSettings, passwordStore } from "../app/store.password"
 
 const TALISMAN_KEYRING_LOCAL_STORAGE_KEY = "keyring"
-
-type PersistKeyring = (items: {
-  [TALISMAN_KEYRING_LOCAL_STORAGE_KEY]: KeyringStorage
-}) => Promise<unknown>
 
 export type KeyringPasswordCheck = "matched" | "mismatched" | "no_password"
 
@@ -268,30 +264,31 @@ class KeyringStore {
     return (await keyring.verifyPassword(password)) ? "matched" : "mismatched"
   }
 
-  public async initialisePassword(password: string, persist: PersistKeyring): Promise<void> {
+  public async initialisePassword(password: string): Promise<void> {
     return this.withLock(async () => {
       const keyring = await this.load()
       if (!keyring.hasPassword()) await keyring.initializePassword(password)
       else assert(await keyring.verifyPassword(password), "The keyring has another password")
 
-      await this.persistWith(keyring.toJson(), persist)
+      await this.save(keyring)
     })
   }
 
+  /** Saves the password settings in the keyring's storage write: a crash keeps both or neither. */
   public async changePassword(
     oldPassword: string,
     newPassword: string,
-    persist: PersistKeyring
+    passwordSettings: PasswordSettings
   ): Promise<void> {
     return this.withLock(async () => {
       const keyring = await this.load()
-      await this.persistWith(await keyring.export(oldPassword, newPassword), persist)
+      const json = await keyring.export(oldPassword, newPassword)
+      await chrome.storage.local.set({
+        ...(await passwordStore.storageItemWithSettings(passwordSettings)),
+        [TALISMAN_KEYRING_LOCAL_STORAGE_KEY]: json,
+      })
+      this.#json$.next(json)
     })
-  }
-
-  private async persistWith(json: KeyringStorage, persist: PersistKeyring) {
-    await persist({ [TALISMAN_KEYRING_LOCAL_STORAGE_KEY]: json })
-    this.#json$.next(json)
   }
 
   public async backup(password: string, jsonPassword: string) {

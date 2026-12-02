@@ -1,4 +1,3 @@
-import type { KeyringStorage } from "@talismn/keyring"
 import { assert } from "@talismn/util"
 import { compare, genSalt, hash } from "bcryptjs"
 import { BehaviorSubject, Subject } from "rxjs"
@@ -32,7 +31,12 @@ export type PasswordStoreData = LegacyUnlockRecord & {
   isHashed: boolean
 }
 
-type PasswordSettings = Pick<PasswordStoreData, "isTrimmed" | "isHashed" | "salt">
+export type PasswordSettings = Pick<PasswordStoreData, "isTrimmed" | "isHashed" | "salt">
+
+const withSettings = (
+  { secret: _secret, check: _check, ...data }: PasswordStoreData,
+  settings: PasswordSettings
+): PasswordStoreData => ({ ...data, ...settings })
 
 const initialData = {
   // passwords from early versions of Talisman were 'trimmed'.
@@ -117,11 +121,12 @@ export class PasswordStore extends StorageProvider<PasswordStoreData> {
     return { password: pwResult.val, salt }
   }
 
-  saveWithKeyring(settings: Partial<PasswordSettings>, keyringItems: { keyring: KeyringStorage }) {
-    return this.mutateAlongside(
-      ({ secret: _secret, check: _check, ...current }) => ({ ...current, ...settings }),
-      keyringItems
-    )
+  saveSettings(settings: PasswordSettings) {
+    return this.mutate((data) => withSettings(data, settings))
+  }
+
+  async storageItemWithSettings(settings: PasswordSettings) {
+    return { [PASSWORD_STORAGE_KEY]: withSettings(await this.get(), settings) }
   }
 
   async setPassword(password: string, start: SessionStart) {
@@ -213,4 +218,6 @@ export const getHashedPassword = async (
   }
 }
 
-export const passwordStore = new PasswordStore("password", initialData)
+const PASSWORD_STORAGE_KEY = "password"
+
+export const passwordStore = new PasswordStore(PASSWORD_STORAGE_KEY, initialData)

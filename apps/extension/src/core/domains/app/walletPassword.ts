@@ -33,10 +33,20 @@ const opensUnlockRecord = async (
   }
 }
 
-const moveIntoKeyring = (hashedPw: string) =>
-  keyringStore.initialisePassword(hashedPw, (keyringItems) =>
-    passwordStore.saveWithKeyring({}, keyringItems)
-  )
+const deleteUnlockRecord = async () => {
+  try {
+    await passwordStore.delete(["secret", "check"])
+    return true
+  } catch (cause) {
+    log.error("The earlier unlock record could not be deleted", { cause })
+    return false
+  }
+}
+
+const moveIntoKeyring = async (hashedPw: string) => {
+  await keyringStore.initialisePassword(hashedPw)
+  await deleteUnlockRecord()
+}
 
 const verifyWithoutRecord = async (hashedPw: string): Promise<PasswordVerdict> => {
   switch (await checkLegacyKeystorePassword(hashedPw)) {
@@ -59,13 +69,7 @@ export const verifyWalletPassword = async (hashedPw: string): Promise<PasswordVe
   switch (await keyringStore.checkPassword(hashedPw)) {
     case "matched":
       if (!record) return accepted("keyring")
-      try {
-        await passwordStore.delete(["secret", "check"])
-      } catch (cause) {
-        log.error("The earlier unlock record could not be deleted", { cause })
-        return accepted("keyring")
-      }
-      return accepted("keyring_record_removed")
+      return accepted((await deleteUnlockRecord()) ? "keyring_record_removed" : "keyring")
     case "mismatched":
       return record && (await opensUnlockRecord(record, hashedPw))
         ? { result: "keyring_mismatch" }

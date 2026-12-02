@@ -41,7 +41,6 @@ class StorageProvider<T extends { [index: string]: any }> implements Store<T> {
     mutation: (currentValue: T) => T
     /** A function which is called after the mutation completes. */
     callback?: (newValue: T) => void
-    alongside?: Record<string, unknown>
     onError: (error: unknown) => void
   }>()
 
@@ -124,28 +123,26 @@ class StorageProvider<T extends { [index: string]: any }> implements Store<T> {
             onError: (error: unknown) => void
           }> = []
           let newValue = currentValue
-          let alongsideItems: Record<string, unknown> = {}
 
-          for (const { mutation, callback, alongside, onError } of mutations) {
+          for (const { mutation, callback, onError } of mutations) {
             try {
               newValue = mutation(newValue)
             } catch (error) {
               onError(error)
               continue
             }
-            alongsideItems = { ...alongsideItems, ...alongside }
             const valueAfterThisMutation = newValue
             appliedMutations.push({ onStored: () => callback?.(valueAfterThisMutation), onError })
           }
 
-          return { newValue, alongsideItems, appliedMutations }
+          return { newValue, appliedMutations }
         }),
 
         // store the result in browser storage, then notify the callbacks once stored
         // concatMap ensures that we wait before proceeding
-        concatMap(async ({ newValue, alongsideItems, appliedMutations }) => {
+        concatMap(async ({ newValue, appliedMutations }) => {
           try {
-            await chrome.storage.local.set({ ...alongsideItems, [this.#prefix]: newValue })
+            await chrome.storage.local.set({ [this.#prefix]: newValue })
           } catch (error) {
             for (const { onError } of appliedMutations) onError(error)
             return
@@ -234,24 +231,6 @@ class StorageProvider<T extends { [index: string]: any }> implements Store<T> {
   async mutate(mutation: (currentValue: T) => T): Promise<T> {
     return await new Promise((resolve, reject) =>
       this.#mutationQueue.next({ mutation, callback: resolve, onError: reject })
-    )
-  }
-
-  /**
-   * Like `mutate`, and writes `otherItems` in the same `chrome.storage.local.set`, so that a crash
-   * keeps either both or neither.
-   */
-  async mutateAlongside(
-    mutation: (currentValue: T) => T,
-    otherItems: Record<string, unknown>
-  ): Promise<T> {
-    return await new Promise((resolve, reject) =>
-      this.#mutationQueue.next({
-        mutation,
-        callback: resolve,
-        alongside: otherItems,
-        onError: reject,
-      })
     )
   }
 

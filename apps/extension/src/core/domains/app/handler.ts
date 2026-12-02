@@ -68,9 +68,8 @@ export default class AppHandler extends ExtensionHandler {
       : await this.stores.password.hashNewPassword(pass)
     assert(hashedPw, "Password creation failed")
 
-    await keyringStore.initialisePassword(hashedPw, (keyringItems) =>
-      this.stores.password.saveWithKeyring({ isTrimmed: false, isHashed: true, salt }, keyringItems)
-    )
+    await this.stores.password.saveSettings({ isTrimmed: false, isHashed: true, salt })
+    await keyringStore.initialisePassword(hashedPw)
     await this.stores.password.setPassword(hashedPw, "onboarding")
 
     return true
@@ -152,12 +151,11 @@ export default class AppHandler extends ExtensionHandler {
       const transformedPw = await this.stores.password.transformPassword(currentPw)
 
       updateProgress(ChangePasswordStatusUpdateStatus.KEYPAIRS)
-      await keyringStore.changePassword(transformedPw, hashedNewPw, (keyringItems) =>
-        this.stores.password.saveWithKeyring(
-          { isTrimmed: false, isHashed: true, ...(newSalt && { salt: newSalt }) },
-          keyringItems
-        )
-      )
+      await keyringStore.changePassword(transformedPw, hashedNewPw, {
+        isTrimmed: false,
+        isHashed: true,
+        ...(newSalt && { salt: newSalt }),
+      })
 
       updateProgress(ChangePasswordStatusUpdateStatus.AUTH)
       await this.stores.password

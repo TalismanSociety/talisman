@@ -60,16 +60,6 @@ const failStorageWrites = async <T>(
   }
 }
 
-const writesOfKeyring = async (run: () => Promise<unknown>) => {
-  const setLocalStorageItems = vi.mocked(chrome.storage.local.set)
-  const callsBefore = setLocalStorageItems.mock.calls.length
-  await run()
-  return setLocalStorageItems.mock.calls
-    .slice(callsBefore)
-    .map(([items]) => Object.keys(items).sort())
-    .filter((keys) => keys.includes("keyring"))
-}
-
 const signWithFirstAccount = async () => {
   const [account] = await keyringStore.getAccounts()
   return withSecretKey(account.address, () => "signed")
@@ -167,9 +157,7 @@ describe("onboarding", () => {
     messageSender("pri(app.onboardCreatePassword)", { pass, passConfirm: pass })
 
   test("saves the password in the keyring, even before any account exists", async () => {
-    expect(await writesOfKeyring(() => createPassword("password A"))).toEqual([
-      ["keyring", "password"],
-    ])
+    expect(await createPassword("password A")).toBe(true)
 
     const keyring = await storedKeyring()
     expect(keyring.hasPassword()).toBe(true)
@@ -177,6 +165,30 @@ describe("onboarding", () => {
       true
     )
   })
+
+  test.each(["password", "keyring"])(
+    "accepts the same password again after the %s write failed",
+    async (failedItem) => {
+      vi.mocked(genSalt as (rounds?: number) => Promise<string>)
+        .mockResolvedValueOnce("salt-first")
+        .mockResolvedValueOnce("salt-retry")
+
+      await expect(
+        failStorageWrites(
+          (items) => failedItem in items,
+          () => createPassword("password A")
+        )
+      ).rejects.toThrow()
+      expect(isUnlocked()).toBe(false)
+
+      expect(await createPassword("password A")).toBe(true)
+      expect(
+        await (await storedKeyring()).verifyPassword(
+          await passwordStore.transformPassword("password A")
+        )
+      ).toBe(true)
+    }
+  )
 
   test("accepts the same password again after the session failed to start", async () => {
     vi.mocked(genSalt as (rounds?: number) => Promise<string>)
@@ -250,9 +262,7 @@ describe("first unlock of a wallet whose keyring holds no keys", () => {
   beforeEach(() => seedWallet({ unlockRecordPassword: "password A" }))
 
   test("moves the unlock record's password into the keyring", async () => {
-    expect(
-      await writesOfKeyring(async () => expect(await unlock("password A")).toBe("unlocked"))
-    ).toEqual([["keyring", "password"]])
+    expect(await unlock("password A")).toBe("unlocked")
     expect(await passwordStore.get("secret")).toBeUndefined()
 
     const keyring = await storedKeyring()
@@ -291,6 +301,25 @@ describe("first unlock when the keyring's storage write fails", () => {
     expect((await storedKeyring()).hasPassword()).toBe(false)
     expect(await passwordStore.get("secret")).toBeDefined()
     expect(await unlock("password A")).toBe("unlocked")
+  })
+})
+
+describe("first unlock when the record can't be deleted after the move", () => {
+  beforeEach(() => seedWallet({ unlockRecordPassword: "password A" }))
+
+  test("still opens the wallet, and deletes the record at a later unlock", async () => {
+    expect(
+      await failStorageWrites(
+        (items) => "password" in items,
+        () => unlock("password A")
+      )
+    ).toBe("unlocked")
+    expect((await storedKeyring()).hasPassword()).toBe(true)
+    expect(await passwordStore.get("secret")).toBeDefined()
+
+    await lock()
+    expect(await unlock("password A")).toBe("unlocked")
+    expect(await passwordStore.get("secret")).toBeUndefined()
   })
 })
 
