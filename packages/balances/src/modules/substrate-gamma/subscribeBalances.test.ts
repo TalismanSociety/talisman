@@ -147,6 +147,38 @@ describe("substrate-gamma subscribeBalances", () => {
     ])
   })
 
+  it("keeps at most 4 runtime calls in flight when 12 accounts fund gamma on the first snapshot, and reads all 12", async () => {
+    const twelve = accounts.slice(0, 12)
+    const chain = fakeGammaChain({
+      deposits: twelve.map((account) => ({
+        netuid: 51,
+        hotkey: account,
+        coldkey: account,
+        balance: 5n,
+      })),
+    })
+    const { emits, subscription } = subscribe(chain)
+    await settle()
+
+    expect(chain.takeRequests()).toEqual([
+      ...PIN,
+      ["state_subscribeStorage", ...stage1(accounts)],
+      ["state_subscribeStorage", ...owners(...twelve)],
+      ...PIN,
+      ["state_queryStorageAt", ...stage1(twelve)],
+      ["state_queryStorageAt", ...owners(...twelve)],
+      ...twelve.map((account) => ["get_gamma_deposits_for_coldkey", account]),
+    ])
+    expect(chain.peakCallsInFlight()).toBe(4)
+    expect(emits.map(view)).toEqual([
+      {
+        balances: twelve.map((account) => [account, [[account, 5n, "balance"]], null]),
+        errors: [],
+      },
+    ])
+    subscription.unsubscribe()
+  })
+
   it("sends nothing but the two subscriptions' requests for accounts without gamma", async () => {
     const chain = fakeGammaChain()
     const { emits, subscription } = subscribe(chain)

@@ -1,12 +1,18 @@
 import type { IChainConnectorDot } from "@talismn/chain-connectors"
 import { uniq } from "lodash-es"
+import PQueue from "p-queue"
 
 import log from "../../log"
 import type { MiniMetadata } from "../../types"
 import type { FetchBalanceResults, IBalanceModule } from "../../types/IBalanceModule"
 import { fetchBestBlockHash, getBalanceDefs } from "../shared"
 import type { BalanceDef } from "../shared/types"
-import { fetchBorrowedGammaDeposits, fetchMetadataRpcAt, fetchOwnedGammaDeposits } from "./chain"
+import {
+  fetchBorrowedGammaDeposits,
+  fetchMetadataRpcAt,
+  fetchOwnedGammaDeposits,
+  type GammaCallLimit,
+} from "./chain"
 import { MODULE_TYPE } from "./config"
 import { getMiniMetadata } from "./getMiniMetadata"
 import {
@@ -100,14 +106,21 @@ export const pinGammaBlock = async ({ connector, networkId, miniMetadata }: Gamm
   return { connector, networkId, metadataRpc, at }
 }
 
+/** The public finney RPC answers a burst of runtime calls with "RPC work limit exceeded". */
+const RUNTIME_CALLS_IN_FLIGHT = 4
+
 const runGammaPlan = async (
   block: Awaited<ReturnType<typeof pinGammaBlock>>,
-  { funded, borrowed }: GammaPlan
+  { funded, borrowed }: GammaPlan,
+  signal: AbortSignal | undefined
 ): Promise<GammaReads> => {
+  const queue = new PQueue({ concurrency: RUNTIME_CALLS_IN_FLIGHT })
+  const limit: GammaCallLimit = (call) => queue.add(call, { signal })
   const [fundedDeposits, borrowedDeposits] = await Promise.all([
-    fetchOwnedGammaDeposits({ ...block, coldkeys: funded.map(({ account }) => account) }),
+    fetchOwnedGammaDeposits({ ...block, limit, coldkeys: funded.map(({ account }) => account) }),
     fetchBorrowedGammaDeposits({
       ...block,
+      limit,
       slots: borrowed.map(({ netuid, account }) => ({ netuid, hotkey: account })),
     }),
   ])
@@ -134,21 +147,26 @@ const runGammaPlan = async (
 /**
  * Brings the reads of `pairs` up to date at one best block: reads their storage, then runs only
  * the runtime calls that storage shows are out of date. The returned reads are marked with the
- * storage of that block, never with a storage push that the block may not hold yet.
+ * storage of that block, never with a storage push that the block may not hold yet. Once `signal`
+ * aborts it sends nothing more and throws.
  */
 export const readGammaBalances = async (
   request: GammaRequest,
   pairs: GammaPair[],
   reads: GammaReads,
-  refresh: boolean
+  refresh: boolean,
+  signal?: AbortSignal
 ): Promise<{ reads: GammaReads; owners: GammaStorage["owners"] }> => {
   const block = await pinGammaBlock(request)
+  signal?.throwIfAborted()
   const storage = await readGammaStorage(block, pairs)
+  signal?.throwIfAborted()
   const plan = planGammaReads(pairs, storage, reads, refresh)
   const next = mergeGammaReads(
     mergeGammaReads(reads, plan.settled),
-    await runGammaPlan(block, plan)
+    await runGammaPlan(block, plan, signal)
   )
+  signal?.throwIfAborted()
   if (storage.fundedKeys) return { reads: next, owners: storage.owners }
 
   const fundedKeys = [...next.funded.values()].flatMap(({ value }) =>

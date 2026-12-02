@@ -60,6 +60,7 @@ describe("substrate-gamma getMiniMetadata", () => {
       metadataRpc: miniMetadata.data,
       coldkeys: [SINGLE],
       at: AT,
+      limit: (call) => call(),
     })
 
     expect(deposits).toEqual(

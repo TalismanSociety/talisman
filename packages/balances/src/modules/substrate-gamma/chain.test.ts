@@ -120,7 +120,15 @@ const fetchDeposits = (
   connector: IChainConnectorDot,
   metadataRpc: `0x${string}`,
   coldkeys: string[]
-) => fetchOwnedGammaDeposits({ connector, networkId: "bittensor", metadataRpc, coldkeys, at: AT })
+) =>
+  fetchOwnedGammaDeposits({
+    connector,
+    networkId: "bittensor",
+    metadataRpc,
+    coldkeys,
+    at: AT,
+    limit: (call) => call(),
+  })
 
 const read = async (metadataRpc: `0x${string}`, coldkey: string, response: string) =>
   (await fetchDeposits(stubConnector(() => response).connector, metadataRpc, [coldkey])).get(
@@ -361,6 +369,7 @@ describe("fetchBorrowedGammaDeposits", () => {
       metadataRpc,
       slots,
       at: FAKE_CHAIN_AT,
+      limit: (call) => call(),
     })
   }
   const BORROWED_A: GammaDeposit = {

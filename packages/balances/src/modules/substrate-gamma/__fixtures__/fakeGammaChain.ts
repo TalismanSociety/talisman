@@ -114,7 +114,8 @@ type Subscription = {
  * in words. It answers storage reads, storage subscriptions and both gamma runtime calls from the
  * same deposits. It pushes a subscription's every value first, then only the values a `set`
  * changes. A read or a call that is not pinned to `AT` throws. While `holdBestBlock` is on, reads
- * and calls answer from the chain as it was, the way a best block behind a pushed change does.
+ * and calls answer from the chain as it was, the way a best block behind a pushed change does. A
+ * stalled gamma runtime call is recorded when it is sent and answers only on `release`.
  */
 export const fakeGammaChain = ({
   deposits = [],
@@ -136,6 +137,10 @@ export const fakeGammaChain = ({
   const requests: unknown[][] = []
   const subscriptions = new Set<Subscription>()
   let isFailing = (_request: unknown[]): boolean => false
+  let isStalled = (_request: unknown[]): boolean => false
+  const stalled: (() => void)[] = []
+  let callsInFlight = 0
+  let peakCallsInFlight = 0
 
   const readKey = (key: string): { words: string; value: (from: State) => string | null } => {
     if (key.startsWith(DEPOSIT_PREFIX)) {
@@ -186,6 +191,11 @@ export const fakeGammaChain = ({
     if (isFailing(request)) throw new Error("rpc down")
   }
 
+  const runtimeCall = async (request: unknown[]) => {
+    record(request)
+    if (isStalled(request)) await new Promise<void>((resolve) => stalled.push(resolve))
+  }
+
   const pinned = (at: unknown) => {
     if (at !== AT) throw new Error(`request is not pinned to the best block: ${at}`)
   }
@@ -211,50 +221,58 @@ export const fakeGammaChain = ({
     if (changes.length) subscription.callback(null, { block: AT, changes })
   }
 
+  const answer = async (method: string, params: unknown[]) => {
+    if (method === "chain_getBlockHash") {
+      record([method])
+      return AT
+    }
+    if (method === "state_getRuntimeVersion") {
+      record([method])
+      pinned(params[0])
+      return { specVersion: bestBlock().specVersion }
+    }
+    if (method === "state_queryStorageAt") {
+      const keys = (params[0] as string[]).map((key) => ({ key, ...readKey(key) }))
+      record([method, ...keys.map(({ words }) => words)])
+      pinned(params[1])
+      return [{ block: AT, changes: keys.map(({ key, value }) => [key, value(bestBlock())]) }]
+    }
+    if (method === "state_call") {
+      pinned(params[2])
+      if (params[0] === "Metadata_metadata_at_version") {
+        record([params[0]])
+        return metadata()
+      }
+      if (params[0] === "GammaRuntimeApi_get_gamma_deposits_for_coldkey") {
+        const [coldkey] = fundedCall.args.dec(params[1] as string) as [string]
+        await runtimeCall(["get_gamma_deposits_for_coldkey", coldkey])
+        return toHex(
+          fundedCall.value.enc(
+            bestBlock()
+              .deposits.filter((d) => d.coldkey === coldkey)
+              .map(fundedInfo)
+          )
+        )
+      }
+      if (params[0] === "GammaRuntimeApi_get_gamma_deposit") {
+        const [netuid, hotkey] = borrowedCall.args.dec(params[1] as string) as [number, string]
+        await runtimeCall(["get_gamma_deposit", netuid, hotkey])
+        const deposit = bestBlock().deposits.find((d) => d.netuid === netuid && d.hotkey === hotkey)
+        return toHex(borrowedCall.value.enc(deposit && fundedInfo(deposit)))
+      }
+    }
+    throw new Error(`unexpected ${method} ${params[0]}`)
+  }
+
   const connector = {
     send: async (_networkId: string, method: string, params: unknown[]) => {
-      if (method === "chain_getBlockHash") {
-        record([method])
-        return AT
+      const isGammaCall = method === "state_call" && String(params[0]).startsWith("GammaRuntimeApi")
+      if (isGammaCall) peakCallsInFlight = Math.max(peakCallsInFlight, ++callsInFlight)
+      try {
+        return await answer(method, params)
+      } finally {
+        if (isGammaCall) callsInFlight--
       }
-      if (method === "state_getRuntimeVersion") {
-        record([method])
-        pinned(params[0])
-        return { specVersion: bestBlock().specVersion }
-      }
-      if (method === "state_queryStorageAt") {
-        const keys = (params[0] as string[]).map((key) => ({ key, ...readKey(key) }))
-        record([method, ...keys.map(({ words }) => words)])
-        pinned(params[1])
-        return [{ block: AT, changes: keys.map(({ key, value }) => [key, value(bestBlock())]) }]
-      }
-      if (method === "state_call") {
-        pinned(params[2])
-        if (params[0] === "Metadata_metadata_at_version") {
-          record([params[0]])
-          return metadata()
-        }
-        if (params[0] === "GammaRuntimeApi_get_gamma_deposits_for_coldkey") {
-          const [coldkey] = fundedCall.args.dec(params[1] as string) as [string]
-          record(["get_gamma_deposits_for_coldkey", coldkey])
-          return toHex(
-            fundedCall.value.enc(
-              bestBlock()
-                .deposits.filter((d) => d.coldkey === coldkey)
-                .map(fundedInfo)
-            )
-          )
-        }
-        if (params[0] === "GammaRuntimeApi_get_gamma_deposit") {
-          const [netuid, hotkey] = borrowedCall.args.dec(params[1] as string) as [number, string]
-          record(["get_gamma_deposit", netuid, hotkey])
-          const deposit = bestBlock().deposits.find(
-            (d) => d.netuid === netuid && d.hotkey === hotkey
-          )
-          return toHex(borrowedCall.value.enc(deposit && fundedInfo(deposit)))
-        }
-      }
-      throw new Error(`unexpected ${method} ${params[0]}`)
     },
     subscribe: async (
       _networkId: string,
@@ -288,6 +306,17 @@ export const fakeGammaChain = ({
     failOn: (matches: (request: unknown[]) => boolean) => {
       isFailing = matches
     },
+    /** Holds the gamma runtime calls that match unanswered until `release`. */
+    stall: (matches: (request: unknown[]) => boolean) => {
+      isStalled = matches
+    },
+    /** Answers the held calls, and holds no more. */
+    release: () => {
+      isStalled = () => false
+      for (const resolve of stalled.splice(0)) resolve()
+    },
+    /** The most gamma runtime calls that were sent and not yet answered at one time */
+    peakCallsInFlight: () => peakCallsInFlight,
     holdBestBlock: (hold: boolean) => {
       heldBestBlock = hold ? { ...state } : null
     },

@@ -101,31 +101,38 @@ const parseDepositsForColdkey = (coldkey: string, decoded: unknown): GammaDeposi
     return toGammaDeposit(DEPOSITS_FOR_COLDKEY, info)
   })
 
+/** Runs a runtime call when the batch has room for it */
+export type GammaCallLimit = <T>(call: () => Promise<T>) => Promise<T>
+
 export const fetchOwnedGammaDeposits = async ({
   connector,
   networkId,
   metadataRpc,
   coldkeys,
   at,
+  limit,
 }: {
   connector: IChainConnectorDot
   networkId: string
   metadataRpc: `0x${string}`
   coldkeys: string[]
   at: `0x${string}`
+  limit: GammaCallLimit
 }): Promise<Map<string, GammaDeposit[] | Error>> =>
   new Map(
     await Promise.all(
       coldkeys.map(async (coldkey): Promise<[string, GammaDeposit[] | Error]> => {
         try {
-          const decoded = await fetchRuntimeCallResult<unknown>(
-            connector,
-            networkId,
-            metadataRpc,
-            RUNTIME_API,
-            DEPOSITS_FOR_COLDKEY,
-            [coldkey],
-            at
+          const decoded = await limit(() =>
+            fetchRuntimeCallResult<unknown>(
+              connector,
+              networkId,
+              metadataRpc,
+              RUNTIME_API,
+              DEPOSITS_FOR_COLDKEY,
+              [coldkey],
+              at
+            )
           )
           return [coldkey, parseDepositsForColdkey(coldkey, decoded)]
         } catch (error) {
@@ -147,24 +154,28 @@ export const fetchBorrowedGammaDeposits = ({
   metadataRpc,
   slots,
   at,
+  limit,
 }: {
   connector: IChainConnectorDot
   networkId: string
   metadataRpc: `0x${string}`
   slots: GammaDepositSlot[]
   at: `0x${string}`
+  limit: GammaCallLimit
 }): Promise<(GammaDeposit | null | Error)[]> =>
   Promise.all(
     slots.map(async ({ netuid, hotkey }) => {
       try {
-        const decoded = await fetchRuntimeCallResult<unknown>(
-          connector,
-          networkId,
-          metadataRpc,
-          RUNTIME_API,
-          DEPOSIT,
-          [netuid, hotkey],
-          at
+        const decoded = await limit(() =>
+          fetchRuntimeCallResult<unknown>(
+            connector,
+            networkId,
+            metadataRpc,
+            RUNTIME_API,
+            DEPOSIT,
+            [netuid, hotkey],
+            at
+          )
         )
         const info = parseWireShape(DEPOSIT, DepositInfoSchema.optional(), decoded)
         return info ? { ...toGammaDeposit(DEPOSIT, info), netuid, hotkey } : null
