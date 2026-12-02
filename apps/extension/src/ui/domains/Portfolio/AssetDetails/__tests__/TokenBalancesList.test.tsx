@@ -166,7 +166,7 @@ describe.each([
     expect(document.activeElement).toBe(tag)
     const tooltip = await screen.findByRole("tooltip")
     expect(textOf(tooltip)).toBe(
-      "You own this. Their API key can spend it. Move it back any time; spent gamma isn't returned."
+      "You own this. The API key it sits on can spend it. Move it back any time; spent gamma isn't returned."
     )
     expect(tag.getAttribute("aria-describedby")).toBe(tooltip.id)
   })

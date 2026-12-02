@@ -75,7 +75,7 @@ export const GammaLentTag = () => {
       </TooltipTrigger>
       <TooltipContent>
         {t(
-          "You own this. Their API key can spend it. Move it back any time; spent gamma isn't returned."
+          "You own this. The API key it sits on can spend it. Move it back any time; spent gamma isn't returned."
         )}
       </TooltipContent>
     </Tooltip>
