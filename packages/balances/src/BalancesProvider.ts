@@ -45,7 +45,7 @@ import {
 } from "rxjs"
 import { withRetry } from "viem"
 
-import { BALANCE_MODULES, type ChainConnectors, findDTaoConvictionLock } from "."
+import { BALANCE_MODULES, type ChainConnectors, findDTaoConvictionLock, getGammaBorrowed } from "."
 import { getBalanceId, getRawLocks, getRawTotalPlanck } from "./classes"
 import { getMiniMetadatas, getSpecVersion } from "./getMiniMetadatas"
 import log from "./log"
@@ -91,6 +91,26 @@ type ProviderBalancesStorage = {
 const DEFAULT_STORAGE: BalancesStorage = {
   balances: [],
   miniMetadatas: [],
+}
+
+/**
+ * Excludes zero balances, but keeps balances that only hold a lock (eg dtao conviction locks,
+ * reported on the subnet's base token, including zero-mass "ghost" locks with residual
+ * conviction, which still pin the hotkey of future lock_stake calls) and gamma balances that only
+ * hold borrowed gamma, which never counts in the total.
+ * Raw helpers instead of new Balance(b): this filter runs per result per block, and Balance.total
+ * allocates several BalanceFormatters per access.
+ */
+export const isNonEmptyDotBalance = (b: IBalance): boolean => {
+  const rawLocks = getRawLocks(b)
+  return (
+    getRawTotalPlanck(b) > 0n ||
+    rawLocks.some((lock) => BigInt(lock.amount) > 0n) ||
+    !!findDTaoConvictionLock(
+      rawLocks.map((lock) => ({ amount: { planck: BigInt(lock.amount) }, meta: lock.meta }))
+    ) ||
+    getGammaBorrowed(b) !== null
+  )
 }
 
 export class BalancesProvider {
@@ -397,25 +417,7 @@ export class BalancesProvider {
           map(
             (results): BalancesResult => ({
               status: "live",
-              // exclude zero balances, but keep balances that only hold a lock
-              // (eg dtao conviction locks, reported on the subnet's base token — including
-              // zero-mass "ghost" locks with residual conviction, which still pin the hotkey
-              // of future lock_stake calls)
-              // raw helpers instead of new Balance(b): this filter runs per result per
-              // block, and Balance.total allocates several BalanceFormatters per access
-              balances: results.success.filter((b) => {
-                const rawLocks = getRawLocks(b)
-                return (
-                  getRawTotalPlanck(b) > 0n ||
-                  rawLocks.some((lock) => BigInt(lock.amount) > 0n) ||
-                  !!findDTaoConvictionLock(
-                    rawLocks.map((lock) => ({
-                      amount: { planck: BigInt(lock.amount) },
-                      meta: lock.meta,
-                    }))
-                  )
-                )
-              }),
+              balances: results.success.filter(isNonEmptyDotBalance),
               failedBalanceIds: results.errors.map(({ tokenId, address }) =>
                 getBalanceId({ tokenId, address })
               ),
