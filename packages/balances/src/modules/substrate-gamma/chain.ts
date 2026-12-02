@@ -192,8 +192,8 @@ export const fetchGammaHotkeyOwners = async ({
 export type GammaDepositSlot = { netuid: number; hotkey: string }
 
 /**
- * The deposits another coldkey funded on these (subnet, key) slots, above zero. Empty when the
- * read fails: the held deposits are never part of a balance's total, so they must never fail it.
+ * The deposits another coldkey funded on these (subnet, key) slots, above zero. `null` when the
+ * read fails: the caller must not take that for "nothing is borrowed".
  */
 export const fetchHeldGammaDeposits = async ({
   connector,
@@ -207,7 +207,7 @@ export const fetchHeldGammaDeposits = async ({
   metadataRpc: `0x${string}`
   slots: GammaDepositSlot[]
   at: `0x${string}`
-}): Promise<GammaDeposit[]> => {
+}): Promise<GammaDeposit[] | null> => {
   try {
     const { builder } = parseMetadataRpcCached(metadataRpc)
     const depositStorage = builder.buildStorage(PALLET, GAMMA_DEPOSITS)
@@ -224,7 +224,7 @@ export const fetchHeldGammaDeposits = async ({
       return deposit.balance > 0n && !isAddressEqual(deposit.coldkey, slot.hotkey)
     })
 
-    return await Promise.all(
+    const infos = await Promise.all(
       held.map(async ({ netuid, hotkey }) => {
         const decoded = await fetchRuntimeCallResult<unknown>(
           connector,
@@ -235,15 +235,14 @@ export const fetchHeldGammaDeposits = async ({
           [netuid, hotkey],
           at
         )
-        const info = parseWireShape(DEPOSIT, DepositInfoSchema, decoded)
-        return { ...toGammaDeposit(DEPOSIT, info), netuid, hotkey }
+        const info = parseWireShape(DEPOSIT, DepositInfoSchema.optional(), decoded)
+        return info ? [{ ...toGammaDeposit(DEPOSIT, info), netuid, hotkey }] : []
       })
     )
+    return infos.flat()
   } catch (err) {
-    log.warn(`Failed to read borrowed gamma on ${networkId}: no deposit shows as borrowed`, {
-      err,
-    })
-    return []
+    log.warn(`Failed to read borrowed gamma on ${networkId}`, { err })
+    return null
   }
 }
 

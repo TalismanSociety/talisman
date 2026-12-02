@@ -627,17 +627,26 @@ describe("fetchHeldGammaDeposits", () => {
     expect(sent.map(({ method }) => method)).toEqual(["state_queryStorageAt"])
   })
 
-  it("reads nothing held when the storage read fails", async () => {
+  it("returns null, not an empty list, when the storage read fails", async () => {
     const connector = {
       send: async () => {
         throw new Error("rpc down")
       },
     } as unknown as IChainConnectorDot
 
+    expect(await fetchHeld(connector, [{ netuid: 51, hotkey: SN51_BORROWER_A }])).toBeNull()
+  })
+
+  it("skips a slot whose deposit the runtime no longer reports", async () => {
+    const { connector } = heldChain(METADATA_497, SN51_DEPOSITS)
+    const send = connector.send.bind(connector)
+    connector.send = (async (networkId: string, method: string, params: unknown[]) =>
+      method === "state_call" ? "0x00" : send(networkId, method, params)) as typeof connector.send
+
     expect(await fetchHeld(connector, [{ netuid: 51, hotkey: SN51_BORROWER_A }])).toEqual([])
   })
 
-  it("reads nothing held when a runtime call fails", async () => {
+  it("returns null when a runtime call fails", async () => {
     const { connector } = heldChain(METADATA_497, SN51_DEPOSITS)
     const send = connector.send.bind(connector)
     connector.send = (async (networkId: string, method: string, params: unknown[]) => {
@@ -650,6 +659,6 @@ describe("fetchHeldGammaDeposits", () => {
         { netuid: 51, hotkey: SN51_BORROWER_A },
         { netuid: 51, hotkey: SN51_BORROWER_B },
       ])
-    ).toEqual([])
+    ).toBeNull()
   })
 })

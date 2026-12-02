@@ -99,7 +99,7 @@ const DEFAULT_STORAGE: BalancesStorage = {
  * conviction, which still pin the hotkey of future lock_stake calls) and gamma balances that only
  * hold borrowed gamma, which never counts in the total.
  * Raw helpers instead of new Balance(b): this filter runs per result per block, and Balance.total
- * allocates several BalanceFormatters per access.
+ * allocates several BalanceFormatters per access. Exported for tests.
  */
 export const isNonEmptyDotBalance = (b: IBalance): boolean => {
   const rawLocks = getRawLocks(b)

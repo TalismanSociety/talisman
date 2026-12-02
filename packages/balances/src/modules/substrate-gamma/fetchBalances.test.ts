@@ -609,7 +609,7 @@ describe("substrate-gamma fetchBalances borrowed gamma", () => {
     ])
   })
 
-  it("keeps the funded balances and drops the borrowed one when the held read fails", async () => {
+  it("keeps the funded balances and reports the borrowed-only one as failed when the held read fails", async () => {
     vi.mocked(log.warn).mockClear()
     const rpcDown = new Error("rpc down")
     const { connector } = stubConnector({
@@ -628,12 +628,17 @@ describe("substrate-gamma fetchBalances borrowed gamma", () => {
         [deposit(SN51_LENDER, "204530599", null), deposit(SN51_BORROWER, "198130878", null)],
       ],
     ])
-    expect(result.errors).toEqual([])
-    expect(vi.mocked(log.warn).mock.calls).toEqual([
+    expect(
+      result.errors.map(({ tokenId, address, error }) => [tokenId, address, error.message])
+    ).toEqual([
       [
-        "Failed to read borrowed gamma on bittensor: no deposit shows as borrowed",
-        { err: rpcDown },
+        "bittensor:substrate-gamma:51",
+        SN51_BORROWER,
+        "Failed to read borrowed substrate-gamma on bittensor",
       ],
+    ])
+    expect(vi.mocked(log.warn).mock.calls).toEqual([
+      ["Failed to read borrowed gamma on bittensor", { err: rpcDown }],
     ])
   })
 })

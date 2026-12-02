@@ -114,10 +114,17 @@ export const fetchBalances: IBalanceModule<typeof MODULE_TYPE>["fetchBalances"] 
         def.token.id,
         (deposits ?? []).filter(({ netuid }) => netuid === def.token.netuid),
         hotkeyOwners,
-        held.find(({ netuid, hotkey }) => netuid === def.token.netuid && hotkey === def.address) ??
+        held?.find(({ netuid, hotkey }) => netuid === def.token.netuid && hotkey === def.address) ??
           null
       )
       if (balance) success.push(balance)
+      // An error keeps a stored borrowed-only balance as stale; no result would delete it.
+      else if (!held)
+        errors.push({
+          tokenId: def.token.id,
+          address: def.address,
+          error: new Error(`Failed to read borrowed ${MODULE_TYPE} on ${networkId}`),
+        })
     }
 
     const requestedTokenIds = new Set(balanceDefs.map((def) => def.token.id))
