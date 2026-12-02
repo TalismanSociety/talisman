@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
 import { useRef } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { useClickAway } from "./useClickAway"
@@ -56,11 +56,15 @@ describe("useClickAway", () => {
 
   it("stops listening after unmount", () => {
     const onClickAway = vi.fn()
-    const { unmount } = render(<Menu onClickAway={onClickAway} />)
+    const ref = { current: document.createElement("div") }
+    const { unmount } = renderHook(() => useClickAway(ref, onClickAway))
+    fireEvent.mouseDown(document.body)
+    expect(onClickAway).toHaveBeenCalledOnce()
 
     unmount()
     fireEvent.mouseDown(document.body)
+    fireEvent.touchStart(document.body)
 
-    expect(onClickAway).not.toHaveBeenCalled()
+    expect(onClickAway).toHaveBeenCalledOnce()
   })
 })

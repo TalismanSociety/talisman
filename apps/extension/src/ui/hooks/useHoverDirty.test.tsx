@@ -1,6 +1,6 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
 import { useRef } from "react"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { useHoverDirty } from "./useHoverDirty"
 
 const Hoverable = () => {
@@ -39,5 +39,17 @@ describe("useHoverDirty", () => {
 
     fireEvent.mouseOut(child)
     expect(hoverable.textContent).toBe("idle")
+  })
+
+  it("removes on unmount every listener it added", () => {
+    const element = document.createElement("div")
+    const added = vi.spyOn(element, "addEventListener")
+    const removed = vi.spyOn(element, "removeEventListener")
+    const { unmount } = renderHook(() => useHoverDirty({ current: element }))
+
+    unmount()
+
+    expect(added).toHaveBeenCalledTimes(2)
+    expect(removed.mock.calls).toEqual(added.mock.calls)
   })
 })

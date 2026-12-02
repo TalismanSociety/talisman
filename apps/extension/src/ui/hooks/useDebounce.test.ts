@@ -44,7 +44,7 @@ describe("useDebounce", () => {
 
   it("keeps waiting when it re-renders with the same dependencies", () => {
     const fn = vi.fn()
-    const { rerender } = renderHook(({ value }) => useDebounce(fn, 250, [value]), {
+    const { rerender } = renderHook(({ value }) => useDebounce(() => fn(), 250, [value]), {
       initialProps: { value: "a" },
     })
 
