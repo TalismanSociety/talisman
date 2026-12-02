@@ -6,7 +6,7 @@ A user opens a site that a phishing list reports. Talisman replaces the tab with
 
 - `phishing-block-host` redirects a tab whose host is on the Polkadot deny list or the MetaMask blocklist.
 - `phishing-block-fuzzy` redirects a lookalike of a MetaMask fuzzylist host, such as `etherscan.net` for `etherscan.io`.
-- `phishing-block-path` redirects only one path of a host that the MetaMask `blocklistPaths` list names. From source, not driven: see the gotchas.
+- `phishing-block-path` redirects a path that the MetaMask `blocklistPaths` list names, and the paths under it, but not the rest of its host. From source, not driven: see the gotchas.
 - `phishing-leave` sends the tab to `https://app.talisman.xyz`.
 - `phishing-trust` adds an exception and loads the site again. The exception is the host, or only the URL when a path entry matched.
 
@@ -20,12 +20,12 @@ A user opens a site that a phishing list reports. Talisman replaces the tab with
 Preconditions:
 
 - The doctor passes. An extension page is open, so that `sw-restart.mjs` can restart the background at the undo.
-- `mmpns.pages.dev` is not an exception yet: `sw-eval.mjs 'chrome.storage.session.get("phishingExceptions")'` prints `{}`, or `hosts` without it.
+- `mmpns.pages.dev` is not an exception yet: `.claude/skills/verify/bin/sw-eval.mjs 'chrome.storage.session.get("phishingExceptions")'` prints `{}`, or `hosts` without it.
 
-- **Mark the time.** `T0=$(.claude/skills/verify/bin/sw-eval.mjs 'Date.now()')`.
+- **Mark the time.** `.claude/skills/verify/bin/sw-eval.mjs 'Date.now()' > "$RUN/phishing-t0"`. A shell variable does not last until the read below.
 - **Open a reported host.** `ab tab new "https://mmpns.pages.dev/"`, `ab wait --text "has been reported as a"`. The host is on the Polkadot list, and serves a harmless Cloudflare "Suspected Phishing" page if a check lets it through. `ab eval 'location.href'` is `$EXT/dashboard.html#/phishing-page-detected/https%3A%2F%2Fmmpns.pages.dev%2F?source=lists`. The page reads "Warning", "https://mmpns.pages.dev has been reported as a malicious site", "This URL has been reported as a known phishing site on a community maintained list.", `Get me out of here` and `I trust this site`. Screenshot.
-- **Trust it.** `ab find role button click --name "I trust this site"`. The tab loads `https://mmpns.pages.dev/` and stays there. `sw-eval.mjs 'chrome.storage.session.get("phishingExceptions")'` lists `mmpns.pages.dev` in `hosts`, after `app.talisman.xyz` and `talisman.xyz`. Save it in `$RUN`.
-- **Prove the events.** `sw-eval.mjs "globalThis.talismanAnalytics.log().then((log) => log.filter((e) => e.capturedAt > $T0 && /^phishing_site_/.test(e.name)).map((e) => ({ name: e.name, disposition: e.disposition })))"` lists `phishing_site_blocked`, then `phishing_site_trusted`. With usage analytics off, both read `dropped_consent`.
+- **Trust it.** `ab find role button click --name "I trust this site"`. The tab loads `https://mmpns.pages.dev/` and stays there. `.claude/skills/verify/bin/sw-eval.mjs 'chrome.storage.session.get("phishingExceptions")'` lists `mmpns.pages.dev` in `hosts`, after `app.talisman.xyz` and `talisman.xyz`. Save it in `$RUN`.
+- **Prove the events.** `.claude/skills/verify/bin/sw-eval.mjs "globalThis.talismanAnalytics.log().then((log) => log.filter((e) => e.capturedAt > $(cat "$RUN/phishing-t0") && /^phishing_site_/.test(e.name)).map((e) => ({ name: e.name, disposition: e.disposition })))"` lists `phishing_site_blocked`, then `phishing_site_trusted`. With usage analytics off, both read `dropped_consent`.
 - **A lookalike.** `ab tab new "https://etherscan.net/"`, `ab wait --text "has been reported as a"`. Then `ab find role button click --name "Get me out of here"`: `ab eval 'location.origin'` is `https://app.talisman.xyz`.
 - **A site that is not reported.** `ab tab new "https://example.com/"`. After a few seconds, `ab eval 'location.href'` is still `https://example.com/`.
 - **Undo.** Remove the host from the exceptions, then restart the background, which keeps the exceptions in memory too:
