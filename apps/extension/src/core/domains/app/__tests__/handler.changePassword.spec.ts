@@ -110,8 +110,16 @@ describe("App handler password change", () => {
 
     test("unlocks and decrypts accounts with the new password once it is saved", async () => {
       const newPw = "second-passw0rd"
+      const setLocalStorageItems = vi.mocked(chrome.storage.local.set)
+      const callsBefore = setLocalStorageItems.mock.calls.length
       expect(await changePassword(newPw)).toBe(true)
       currentPw = newPw
+
+      const passwordWrites = setLocalStorageItems.mock.calls
+        .slice(callsBefore)
+        .map(([items]) => Object.keys(items).sort())
+        .filter((keys) => keys.includes("keyring") || keys.includes("password"))
+      expect(passwordWrites).toEqual([["keyring", "password"]])
 
       await messageSender("pri(app.lock)", null)
       expect(await messageSender("pri(app.authenticate)", { pass: newPw })).toBe("unlocked")

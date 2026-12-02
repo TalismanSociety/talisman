@@ -60,6 +60,28 @@ const failStorageWrites = async <T>(
   }
 }
 
+const holdKeyringWrites = () => {
+  const setLocalStorageItems = vi.mocked(chrome.storage.local.set)
+  const storeItems = setLocalStorageItems.getMockImplementation()
+  assert(storeItems, "chrome.storage.local.set has no implementation")
+  const { promise: writeStarted, resolve: startWrite } = Promise.withResolvers<void>()
+  const { promise: writeReleased, resolve: release } = Promise.withResolvers<void>()
+  setLocalStorageItems.mockImplementation(async (items, callback) => {
+    if ("keyring" in items) {
+      startWrite()
+      await writeReleased
+    }
+    return storeItems(items, callback)
+  })
+  return {
+    writeStarted,
+    release: () => {
+      release()
+      setLocalStorageItems.mockImplementation(storeItems)
+    },
+  }
+}
+
 const signWithFirstAccount = async () => {
   const [account] = await keyringStore.getAccounts()
   return withSecretKey(account.address, () => "signed")
@@ -203,6 +225,47 @@ describe("onboarding", () => {
   })
 })
 
+describe("onboarding again", () => {
+  beforeEach(async () => {
+    await lock()
+    await chrome.storage.local.clear()
+    await keyringStore.reset()
+  })
+
+  const createPassword = (pass: string) =>
+    messageSender("pri(app.onboardCreatePassword)", { pass, passConfirm: pass })
+
+  test("refuses another password once the keyring saved the first one", async () => {
+    vi.spyOn(sessionStorage, "set").mockRejectedValueOnce(new Error("session write failed"))
+    await expect(createPassword("password A")).rejects.toThrow("session write failed")
+
+    await expect(createPassword("password B")).rejects.toThrow("The keyring has another password")
+    expect(
+      await (await storedKeyring()).verifyPassword(
+        await passwordStore.transformPassword("password A")
+      )
+    ).toBe(true)
+  })
+
+  test("saves one password when it is submitted twice at once", async () => {
+    vi.mocked(genSalt as (rounds?: number) => Promise<string>)
+      .mockResolvedValueOnce("salt-first")
+      .mockResolvedValueOnce("salt-second")
+
+    const results = await Promise.allSettled([
+      createPassword("password A"),
+      createPassword("password A"),
+    ])
+
+    expect(results.map(({ status }) => status)).toEqual(["fulfilled", "fulfilled"])
+    expect(
+      await (await storedKeyring()).verifyPassword(
+        await passwordStore.transformPassword("password A")
+      )
+    ).toBe(true)
+  })
+})
+
 describe("password change", () => {
   beforeEach(async () => {
     await seedWallet({ keyringPassword: "password A" })
@@ -223,33 +286,15 @@ describe("password change", () => {
   })
 
   test("an unlock started while the change saves waits for it, and keeps the new session", async () => {
-    const setLocalStorageItems = vi.mocked(chrome.storage.local.set)
-    const storeItems = setLocalStorageItems.getMockImplementation()
-    assert(storeItems, "chrome.storage.local.set has no implementation")
-    const { promise: keyringWriteStarted, resolve: startKeyringWrite } =
-      Promise.withResolvers<void>()
-    const { promise: keyringWriteReleased, resolve: releaseKeyringWrite } =
-      Promise.withResolvers<void>()
-    setLocalStorageItems.mockImplementation(async (items, callback) => {
-      if ("keyring" in items) {
-        startKeyringWrite()
-        await keyringWriteReleased
-      }
-      return storeItems(items, callback)
-    })
+    const keyringWrite = holdKeyringWrites()
+    const change = changePassword("password A", "password B")
+    await keyringWrite.writeStarted
+    await lock()
+    const oldPasswordUnlock = unlock("password A")
+    keyringWrite.release()
 
-    try {
-      const change = changePassword("password A", "password B")
-      await keyringWriteStarted
-      await lock()
-      const oldPasswordUnlock = unlock("password A")
-      releaseKeyringWrite()
-
-      expect(await change).toBe(true)
-      expect(await oldPasswordUnlock).toBe("unlocked")
-    } finally {
-      setLocalStorageItems.mockImplementation(storeItems)
-    }
+    expect(await change).toBe(true)
+    expect(await oldPasswordUnlock).toBe("unlocked")
 
     expect(await passwordStore.getPassword()).toBe(
       await passwordStore.transformPassword("password B")
@@ -370,6 +415,25 @@ describe("first unlock of a wallet older than v1.19", () => {
       },
     })
     await chrome.storage.local.set({ "account:0x01": legacyAccount })
+
+    expect(await unlock("password B")).toBe("incorrect")
+    expect(await unlock("password A")).toBe("unlocked")
+  })
+
+  test("without a root account, checks the first account whose keystore is encrypted", async () => {
+    await chrome.storage.local.remove("account:0x01")
+    await chrome.storage.local.set({
+      "account:0x00": {
+        address: "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
+        encoded: "",
+        encoding: { content: ["pkcs8", "sr25519"], type: ["none"], version: "3" },
+        meta: { name: "Hardware Account", origin: "HARDWARE", isHardware: true },
+      },
+      "account:0x01": {
+        ...legacyAccount,
+        meta: { name: "Imported Account", origin: "SEED" },
+      },
+    })
 
     expect(await unlock("password B")).toBe("incorrect")
     expect(await unlock("password A")).toBe("unlocked")
