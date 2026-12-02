@@ -8,7 +8,7 @@ import { useRampsModal } from "@ui/domains/Ramps/useRampsModal"
 import { useFeatureFlag } from "@ui/state/remoteConfig"
 import { type FC, useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
-
+import { holdsGammaBorrowed } from "../holdsGammaBorrowed"
 import { MonadAnimation } from "./animations/monad/MonadAnimation"
 import { SeekAnimation } from "./animations/seek/SeekAnimation"
 import { PopupTokenBalances } from "./PopupTokenBalances"
@@ -64,7 +64,10 @@ export const PopupAssetDetails: FC<{
 }> = ({ balances, symbol }) => {
   const { balancesByToken: rows } = useAssetDetails(balances)
   const hasBalance = useMemo(
-    () => rows.some(([, balances]) => balances.each.some((b) => b.total.planck > 0n)),
+    () =>
+      rows.some(([, balances]) =>
+        balances.each.some((b) => b.total.planck > 0n || holdsGammaBorrowed(b))
+      ),
     [rows]
   )
 

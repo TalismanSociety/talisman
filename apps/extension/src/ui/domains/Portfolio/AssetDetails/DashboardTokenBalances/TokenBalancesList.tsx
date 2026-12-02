@@ -16,7 +16,7 @@ import { useTranslation } from "react-i18next"
 import type { BalanceSummary } from "../../useTokenBalancesSummary"
 import { BittensorUnstakeButton } from "../BittensorUnstakeButton"
 import { CopyAddressButton } from "../CopyAddressButton"
-import { GammaLentSubtotal } from "../GammaDepositSummary"
+import { GammaSubtotals } from "../GammaDepositSummary"
 import { SendFundsTokenButton } from "../SendFundsTokenButton"
 import { TokenContextMenu } from "../TokenContextMenu"
 import { BittensorValidatorName } from "./BittensorValidatorName"
@@ -28,6 +28,7 @@ type TokenBalancesListProps = {
   detailRowsLength: number
   chainOrNetworkId: string
   gammaLent: BigNumber | null
+  gammaBorrowed: BigNumber | null
   summary: BalanceSummary
   status: BalancesStatus
   children: ReactNode
@@ -41,6 +42,7 @@ export const TokenBalancesList = ({
   detailRowsLength,
   chainOrNetworkId,
   gammaLent,
+  gammaBorrowed,
   summary,
   status,
   children,
@@ -102,7 +104,7 @@ export const TokenBalancesList = ({
                 )}
               </span>
             </div>
-            {gammaLent && <GammaLentSubtotal tokens={gammaLent} symbol={symbol} />}
+            <GammaSubtotals lent={gammaLent} borrowed={gammaBorrowed} symbol={symbol} />
           </div>
         </div>
         <div>

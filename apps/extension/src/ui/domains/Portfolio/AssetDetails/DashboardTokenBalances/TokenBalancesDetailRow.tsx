@@ -4,7 +4,7 @@ import type { BalancesStatus } from "@ui/hooks/useBalancesStatus"
 import { cn } from "@ui/util/cn"
 
 import { ConvictionLockHotkeyTag } from "../ConvictionLockHotkeyTag"
-import { GammaDepositSummary, GammaLentTag } from "../GammaDepositSummary"
+import { GammaDepositSummary, GammaLender, GammaLentTag } from "../GammaDepositSummary"
 import type { BalanceDetailRow } from "../useTokenBalances"
 import { AssetState } from "./AssetState"
 import { LockedExtra } from "./LockedExtra"
@@ -22,6 +22,8 @@ export const TokenBalancesDetailRow = ({
   symbol: string
   tokenId: TokenId
 }) => {
+  const gammaAmounts = row.gammaDeposit ?? row.gammaBorrowed
+
   return (
     <div
       key={row.key}
@@ -36,6 +38,8 @@ export const TokenBalancesDetailRow = ({
                 <ConvictionLockHotkeyTag hotkey={row.hotkey} />
                 <GammaLentTag />
               </span>
+            ) : row.gammaBorrowed ? (
+              <GammaLender lender={row.gammaBorrowed.lender} />
             ) : row.hotkey ? (
               <ConvictionLockHotkeyTag hotkey={row.hotkey} />
             ) : undefined
@@ -61,9 +65,9 @@ export const TokenBalancesDetailRow = ({
           )}
         />
       </div>
-      {row.gammaDeposit && (
+      {gammaAmounts && (
         <div className="flex h-full items-center justify-end p-8 text-right">
-          <GammaDepositSummary deposit={row.gammaDeposit} symbol={symbol} stacked />
+          <GammaDepositSummary deposit={gammaAmounts} symbol={symbol} stacked />
         </div>
       )}
       {!!row.locked && row.meta && tokenId && (

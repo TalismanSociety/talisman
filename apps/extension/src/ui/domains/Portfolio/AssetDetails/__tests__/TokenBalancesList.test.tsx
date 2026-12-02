@@ -13,7 +13,9 @@ const ADDRESS = "5Fo2v1deBHBzANPFNHf9rCYfGcgSLy8PbPJUg4vwqCN1wzG3"
 const OPEN_HOTKEY = "5ExmGpYdT5fK5TAuj3FtGRzKz8ff7BnMjBGudMe3mxUokHns"
 const PAUSED_HOTKEY = "5DbyUgUAG9pNHUUB4QePh7mJmuuUE1aLaFJrvuMpVxJCP5Ck"
 const LENT_HOTKEY = "5CPkt5tjuFfQDENcm2PCWz9vc5KesW9b4oRfg8zVNX9vC51F"
+const OTHER_COLDKEY = "5F4oDYTCPv7MbVspR74DHfPRG7jXC45hC32NakodepKmgvT6"
 const SECOND_ACCOUNT = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY"
+const CONTACT = "5GpE6BzryYDYxfnhjbQWWCj7Th1B9ak2ztoo5hBC9HEnwhUi"
 
 const network = { id: "bittensor", name: "Bittensor", platform: "polkadot" } as Network
 
@@ -51,10 +53,17 @@ const deposit = (
   },
 })
 
+const borrowed = (lender: string, balance: string) => ({
+  type: "extra",
+  label: `gamma-borrowed:${lender}`,
+  amount: balance,
+  meta: { type: "gamma-borrowed", lender, spendable: balance, dailySpendCap: null },
+})
+
 // 1 gamma is 1 USD: in AUD it takes TAO's AUD/USD cross rate
 const GAMMA_RATES = { aud: { price: 1.5 } } as TokenRates
 
-const toBalances = (values: ReturnType<typeof deposit>[]) =>
+const toBalances = (values: (ReturnType<typeof deposit> | ReturnType<typeof borrowed>)[]) =>
   new Balances([
     new Balance(
       {
@@ -77,6 +86,7 @@ const balances = toBalances([
 vi.mock("@ui/state/chaindata", () => ({
   useToken: () => token,
   useNetworkById: () => network,
+  useNetworkByGenesisHash: () => null,
   useTokensMap: () => ({ [token.id]: token }),
   useNetworksMapById: () => ({ [network.id]: network }),
 }))
@@ -91,6 +101,15 @@ vi.mock("@ui/state/fiatFromUsd", () => ({ useFiatFromUsd: (usd: number) => usd }
 vi.mock("@ui/state/bittensor", () => ({
   useBittensorValidator: () => ({ status: "loaded", data: null }),
 }))
+vi.mock("@ui/state/accounts", () => ({
+  useAccountByAddress: (address: string) =>
+    [
+      { address: ADDRESS, type: "keypair", name: "Main" },
+      { address: SECOND_ACCOUNT, type: "ledger-polkadot", name: "Ledger" },
+      { address: CONTACT, type: "contact", name: "Lium" },
+    ].find((account) => account.address === address),
+}))
+vi.mock("@ui/hooks/useOnChainId", () => ({ useOnChainId: () => [null] }))
 vi.mock("@ui/domains/Portfolio/usePortfolioNavigation", () => ({
   usePortfolioNavigation: () => ({ selectedAccount: { address: ADDRESS } }),
 }))
@@ -160,6 +179,7 @@ describe.each([
     expect(rowTextOf("5ExmGp…UokHns")).not.toContain("Lent")
     const header = screen.getByText("SN53 engy credits").parentElement?.parentElement
     expect(header && textOf(header)).toContain("Lent 3,506 γSN53")
+    expect(header && textOf(header)).not.toContain("Borrowed")
 
     const [tag] = screen.getAllByRole("button", { name: "Lent" })
     act(() => tag.focus())
@@ -169,6 +189,53 @@ describe.each([
       "You own this. The API key it sits on can spend it. Move it back any time; spent gamma isn't returned."
     )
     expect(tag.getAttribute("aria-describedby")).toBe(tooltip.id)
+  })
+
+  it("shows borrowed gamma of an account without its own, outside every total", async () => {
+    const { container } = render(
+      <View tokenId={token.id} balances={toBalances([borrowed(OTHER_COLDKEY, "198130878")])} />
+    )
+
+    const row = rowTextOf("5F4oDY…KmgvT6")
+    expect(row).toContain("Lender")
+    expect(row).toContain("Borrowed")
+    expect(row).toContain("Spendable 0.1981 γSN53")
+    const header = screen.getByText("SN53 engy credits").parentElement?.parentElement
+    expect(header && textOf(header)).toContain("Borrowed 0.1981 γSN53")
+    expect(header && textOf(header)).not.toContain("Lent")
+    await waitFor(() => expect(fiatTextsIn(container)).toEqual(["A$0.30"]))
+
+    const tag = screen.getByRole("button", { name: "Borrowed" })
+    act(() => tag.focus())
+    expect(document.activeElement).toBe(tag)
+    const tooltip = await screen.findByRole("tooltip")
+    expect(textOf(tooltip)).toBe(
+      "Lent to this account by 5F4oDY…KmgvT6. This account can spend it. It isn't counted in your total, and the lender can take it back at any time."
+    )
+    expect(tag.getAttribute("aria-describedby")).toBe(tooltip.id)
+  })
+
+  it("names a lender that is a contact, beside the account's own deposits", async () => {
+    const { container } = render(
+      <View
+        tokenId={token.id}
+        balances={toBalances([
+          deposit(OPEN_HOTKEY, "154770370", "154770370", null),
+          deposit(PAUSED_HOTKEY, "2000000000", "0", "0"),
+          borrowed(CONTACT, "198130878"),
+        ])}
+      />
+    )
+
+    expect(screen.getByText("Lium")).toBeTruthy()
+    await waitFor(() =>
+      expect(fiatTextsIn(container)).toEqual([...fiatTexts.slice(0, -1), "A$0.30", "A$0.23"])
+    )
+
+    act(() => screen.getByRole("button", { name: "Borrowed" }).focus())
+    expect(textOf(await screen.findByRole("tooltip"))).toBe(
+      "Lent to this account by Lium. This account can spend it. It isn't counted in your total, and the lender can take it back at any time."
+    )
   })
 })
 

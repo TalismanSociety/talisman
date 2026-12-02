@@ -3,7 +3,7 @@ import { type Balance, Balances } from "@talismn/balances"
 import type { TokenRateCurrency } from "@talismn/token-rates"
 import { getSettingValue$, selectedCurrency$ } from "@ui/state/settings"
 import { combineLatest, map } from "rxjs"
-
+import { holdsGammaBorrowed } from "../holdsGammaBorrowed"
 import { portfolioDisplayBalances$ } from "../useDisplayBalances"
 import { isDust } from "./isDust"
 
@@ -139,7 +139,9 @@ const [usePortfolioSymbolBalancesByFilter, _getPortfolioSymbolBalancesByFilter$]
           tokensSortBy === "name"
             ? [...grouped].sort(sortSymbolBalancesByName)
             : sortSymbolBalancesBy(grouped, tokensSortBy, currency)
-        ).filter(([, balances]) => !hideDust || !isDust(balances))
+        ).filter(
+          ([, balances]) => !hideDust || !isDust(balances) || balances.each.some(holdsGammaBorrowed)
+        )
 
         const available = sortSymbolBalancesBy(
           symbolBalances
@@ -160,7 +162,7 @@ const [usePortfolioSymbolBalancesByFilter, _getPortfolioSymbolBalancesByFilter$]
                 symbolBalances
                   .map(([symbol, balances]): [string, Balances] => [
                     symbol,
-                    balances.find((b) => b.total.planck === 0n),
+                    balances.find((b) => b.total.planck === 0n && !holdsGammaBorrowed(b)),
                   ])
                   .filter(([, balances]) => balances.count > 0),
                 "available",
@@ -171,7 +173,7 @@ const [usePortfolioSymbolBalancesByFilter, _getPortfolioSymbolBalancesByFilter$]
           symbolBalances
             .map(([symbol, balances]): [string, Balances] => [
               symbol,
-              balances.find((b) => b.unavailable.planck > 0n),
+              balances.find((b) => b.unavailable.planck > 0n || holdsGammaBorrowed(b)),
             ])
             .filter(([, balances]) => balances.count > 0),
           "locked",

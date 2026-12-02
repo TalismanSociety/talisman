@@ -12,10 +12,11 @@ type TokenBalancesParams = {
 }
 
 export const TokenBalances = ({ balances, tokenId }: TokenBalancesParams) => {
-  const { network, summary, token, detailRows, gammaLent, status } = useTokenBalances({
-    tokenId,
-    balances,
-  })
+  const { network, summary, token, detailRows, gammaLent, gammaBorrowed, status } =
+    useTokenBalances({
+      tokenId,
+      balances,
+    })
 
   // wait for data to load
   if (!network || !summary || !token || balances.count === 0) return null
@@ -30,6 +31,7 @@ export const TokenBalances = ({ balances, tokenId }: TokenBalancesParams) => {
       detailRowsLength={detailRows.length}
       chainOrNetworkId={network.id}
       gammaLent={gammaLent}
+      gammaBorrowed={gammaBorrowed}
       summary={summary}
       status={status}
       symbol={token.symbol}
