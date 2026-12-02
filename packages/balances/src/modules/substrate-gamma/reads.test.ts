@@ -249,6 +249,19 @@ describe("planGammaReads", () => {
     })
   })
 
+  it("does not plan a paused deposit again on a refresh, funded or borrowed", () => {
+    const reads = answered(
+      NO_GAMMA_READS,
+      planGammaReads(PAIRS, LENT, NO_GAMMA_READS, false),
+      {
+        [LENDER]: [deposit(LENDER, LENDER, 204530599n), deposit(BORROWER, LENDER, 198130878n, 0n)],
+      },
+      { [`51:${BORROWER}`]: deposit(BORROWER, LENDER, 198130878n, 0n) }
+    )
+
+    expect(calls(planGammaReads(PAIRS, LENT, reads, true))).toEqual({ funded: [], borrowed: [] })
+  })
+
   it("without the funder index, plans every account's funded call at first and on each refresh", () => {
     const unindexed = storageOf(null, { [`51:${BORROWER}`]: stored(LENDER, 198130878n, "0x02") })
     const first = planGammaReads(PAIRS, unindexed, NO_GAMMA_READS, false)

@@ -40,6 +40,9 @@ const isDue = <T>(
   drifts: (value: T) => boolean
 ) => !read || read.seen !== seen || (refresh && (read.value instanceof Error || drifts(read.value)))
 
+/** A cap above zero refills the spendable amount with time. A cap of zero keeps it at zero. */
+const refills = ({ dailySpendCap }: GammaDeposit) => !!dailySpendCap
+
 /**
  * The reads that `storage` shows are out of date. `refresh` also plans the reads that go out of
  * date while storage stays the same: a failed read, and a capped deposit, whose allowance refills
@@ -70,7 +73,7 @@ export const planGammaReads = (
       reads.funded.get(account),
       seen,
       refresh,
-      (deposits) => !slots || deposits.some(({ dailySpendCap }) => dailySpendCap !== null)
+      (deposits) => !slots || deposits.some(refills)
     )
     if (!due) continue
     if (!slots || slots.length) funded.push({ account, seen })
@@ -81,12 +84,7 @@ export const planGammaReads = (
     const slot = gammaSlotId(netuid, account)
     const deposit = storage.deposits.get(slot)
     const seen = deposit?.raw ?? ""
-    const due = isDue(
-      reads.borrowed.get(slot),
-      seen,
-      refresh,
-      (held) => !!held && held.dailySpendCap !== null
-    )
+    const due = isDue(reads.borrowed.get(slot), seen, refresh, (held) => !!held && refills(held))
     if (!due) continue
     if (deposit && deposit.balance > 0n && !isAddressEqual(deposit.coldkey, account))
       borrowed.push({ netuid, account, seen })
