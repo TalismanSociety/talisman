@@ -46,7 +46,7 @@ overrides:
   # bn.js 5.2.3+, which fixes GHSA-378v-28hj-76wf
   "bn.js@<4.12.3": ">=5.2.3 <6.0.0"
   "bn.js@>=5.0.0 <5.2.3": ">=5.2.3 <6.0.0"
-  # the MetaMask controller tree pins uuid 8.x and 9.x (GHSA-w5hq-g745-h8pq). <12 cap: uuid 11.x is
+  # @metamask/utils 11 (under browser-passworder and eth-sig-util) asks for uuid 9.x (GHSA-w5hq-g745-h8pq). <12 cap: uuid 11.x is
   # the last line with a CJS entrypoint, some consumers still require()
   "uuid@<11.1.1": ">=11.1.1 <12.0.0"
   # GHSA-ggr8-5vv4-36mx: 7.x has no patched release of its own; 8.0.0 is the fix line

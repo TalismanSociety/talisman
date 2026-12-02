@@ -1,10 +1,10 @@
 import { TALISMAN_WEB_APP_DOMAIN } from "@common/constants"
 import { log } from "@common/log"
-import { PhishingDetector } from "@metamask/phishing-controller"
 import { getBlobStore } from "../../../db/blobs"
 import { sessionStorage } from "../../../util/sessionStorageCompat"
 import { getHostName } from "../helpers"
 import { initialPhishingList } from "./initial-phishing-list"
+import { createPhishingDetector, type MetaMaskPhishingList } from "./phishingDetector"
 
 // Supports ETag-based conditional requests (304 = no re-download).
 const METAMASK_CONFIG_URL = "https://phishing-detection.api.cx.metamask.io/v1/stalelist"
@@ -20,16 +20,6 @@ const DEFAULT_ALLOW: ReadonlyArray<string> = [
 ]
 
 type HostList = { allow: string[]; deny: string[] }
-
-/** Shape returned by phishing-detection.api.cx.metamask.io/v1/stalelist */
-export type MetaMaskPhishingList = {
-  allowlist: string[]
-  blocklist: string[]
-  blocklistPaths: string[]
-  fuzzylist: string[]
-  tolerance: number
-  version: number
-}
 
 /** API envelope: the actual list is nested under `data`. */
 type MetaMaskApiResponse = { data: MetaMaskPhishingList }
@@ -62,64 +52,6 @@ function extractMetamaskList(raw: unknown): MetaMaskPhishingList | null {
   return isValidMetamaskList(envelope?.data) ? envelope.data : null
 }
 
-type PathNode = { [key: string]: PathNode }
-type PathTrie = Record<string, PathNode>
-
-const isTerminalPathNode = (node: PathNode | undefined): boolean =>
-  !!node && Object.keys(node).length === 0
-
-function parseBlocklistPath(path: string): { hostname: string; pathComponents: string[] } | null {
-  const url = path.startsWith("http") ? path : `https://${path}`
-
-  try {
-    const { hostname, pathname } = new URL(url)
-    const pathComponents = pathname
-      .split("/")
-      .filter(Boolean)
-      .map((component) => decodeURIComponent(component))
-
-    return hostname && pathComponents.length
-      ? { hostname: hostname.toLowerCase(), pathComponents }
-      : null
-  } catch {
-    return null
-  }
-}
-
-function getOrCreateChild(node: PathNode, key: string): PathNode {
-  const child = node[key]
-  if (child) return child
-
-  const next: PathNode = {}
-  node[key] = next
-  return next
-}
-
-function buildPathTrie(paths: string[]): PathTrie {
-  const trie: PathTrie = {}
-  for (const path of paths) {
-    const parsed = parseBlocklistPath(path)
-    if (!parsed) continue
-
-    let current = getOrCreateChild(trie, parsed.hostname)
-    for (let index = 0; index < parsed.pathComponents.length; index++) {
-      const pathComponent = parsed.pathComponents[index]
-      const child = current[pathComponent]
-      const isLast = index === parsed.pathComponents.length - 1
-
-      if (child && !isLast && isTerminalPathNode(child)) break
-
-      if (isLast) {
-        current[pathComponent] = {}
-        break
-      }
-
-      current = child ?? getOrCreateChild(current, pathComponent)
-    }
-  }
-  return trie
-}
-
 function normaliseUrlException(url: string): string | null {
   try {
     const parsed = new URL(url)
@@ -134,21 +66,6 @@ function normaliseUrlException(url: string): string | null {
 
 function isPathMatch(match: unknown): match is string {
   return typeof match === "string" && match.includes("/")
-}
-
-/** Build a PhishingDetector from the modern allowlist/blocklist shape. */
-function buildMetamaskDetector(list: MetaMaskPhishingList): PhishingDetector {
-  return new PhishingDetector([
-    {
-      name: "MetaMask",
-      version: list.version,
-      allowlist: list.allowlist,
-      blocklist: list.blocklist,
-      blocklistPaths: buildPathTrie(list.blocklistPaths),
-      fuzzylist: list.fuzzylist,
-      tolerance: list.tolerance,
-    },
-  ])
 }
 
 function isValidPolkadotList(data: unknown): data is HostList {
@@ -173,7 +90,7 @@ const checkHost = (deny: Set<string>, host: string): boolean => {
 
 // ─── Module state ───────────────────────────────────────────────────────────
 
-let metamaskDetector = buildMetamaskDetector(initialPhishingList)
+let metamaskDetector = createPhishingDetector(initialPhishingList)
 let polkadotDeny = new Set<string>()
 const talismanAllowHosts = new Set<string>(DEFAULT_ALLOW)
 const talismanAllowUrls = new Set<string>()
@@ -216,7 +133,7 @@ async function refreshMetamaskList(signal?: AbortSignal) {
       throw new Error("Invalid MetaMask phishing list structure")
     }
 
-    metamaskDetector = buildMetamaskDetector(list)
+    metamaskDetector = createPhishingDetector(list)
     etags.metamask = result.etag
     metamaskBlobStore.set({ etag: result.etag, data: list })
   } catch (error) {
@@ -279,7 +196,7 @@ async function restorePersistedState(): Promise<{ hasMetamaskCache: boolean }> {
     for (const url of exceptions?.urls ?? []) talismanAllowUrls.add(url)
 
     if (mmBlob && isValidMetamaskList(mmBlob.data)) {
-      metamaskDetector = buildMetamaskDetector(mmBlob.data)
+      metamaskDetector = createPhishingDetector(mmBlob.data)
       etags.metamask = mmBlob.etag
       hasMetamaskCache = true
     }
@@ -346,7 +263,7 @@ export async function isPhishingSite(url: string): Promise<boolean> {
   }
 
   // metamask deny / fuzzy list
-  const { match, result: mmResult } = metamaskDetector.check(url)
+  const { match, result: mmResult } = metamaskDetector(url)
   if (mmResult) {
     const urlException = normaliseUrlException(url)
     if (urlException && isPathMatch(match) && talismanAllowUrls.has(urlException)) return false
@@ -380,7 +297,7 @@ export async function addException(url: string): Promise<boolean> {
   if (!ok) return false
 
   const polkadotHostHit = checkHost(polkadotDeny, host)
-  const { match, result: mmResult } = metamaskDetector.check(url)
+  const { match, result: mmResult } = metamaskDetector(url)
 
   if (!polkadotHostHit && mmResult && isPathMatch(match)) {
     const urlException = normaliseUrlException(url)
@@ -405,7 +322,7 @@ export function dispose(): void {
     clearTimeout(refreshTimer)
     refreshTimer = null
   }
-  metamaskDetector = buildMetamaskDetector(initialPhishingList)
+  metamaskDetector = createPhishingDetector(initialPhishingList)
   polkadotDeny = new Set()
   etags.metamask = ""
   etags.polkadot = ""
