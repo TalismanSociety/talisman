@@ -2,13 +2,14 @@ import { isNotNil, reportJsActivity } from "@talismn/util"
 import {
   catchError,
   concat,
-  concatMap,
   defer,
   distinctUntilChanged,
   filter,
   interval,
   map,
   merge,
+  Observable,
+  type OperatorFunction,
   of,
   switchMap,
   tap,
@@ -32,6 +33,46 @@ import {
 import { type GammaStorage, watchGammaStorage } from "./storage"
 
 const SUBSCRIPTION_INTERVAL = 30_000
+
+/**
+ * Runs one read at a time. The triggers that arrive during a read collapse into one read after it,
+ * which refreshes if any of them asked to. Unsubscribing aborts the read in progress.
+ */
+const readOneAtATime =
+  <T>(read: (refresh: boolean, signal: AbortSignal) => Promise<T>): OperatorFunction<boolean, T> =>
+  (refreshes$) =>
+    new Observable<T>((subscriber) => {
+      const abort = new AbortController()
+      let reading = false
+      let next: { refresh: boolean } | null = null
+
+      const start = (refresh: boolean) => {
+        if (abort.signal.aborted) return
+        reading = true
+        read(refresh, abort.signal).then(
+          (result) => {
+            subscriber.next(result)
+            reading = false
+            const follow = next
+            next = null
+            if (follow) start(follow.refresh)
+          },
+          (err) => subscriber.error(err)
+        )
+      }
+
+      const subscription = refreshes$.subscribe({
+        next: (refresh) => {
+          if (!reading) start(refresh)
+          else next = { refresh: refresh || !!next?.refresh }
+        },
+        error: (err) => subscriber.error(err),
+      })
+      return () => {
+        abort.abort()
+        subscription.unsubscribe()
+      }
+    })
 
 /**
  * Storage is the trigger and the runtime API is the source of values. The chain pushes the
@@ -58,7 +99,7 @@ export const subscribeBalances: IBalanceModule<typeof MODULE_TYPE>["subscribeBal
       /** the owners of the last read, for a chain whose storage does not list the funded keys */
       let polledOwners: GammaStorage["owners"] = null
 
-      const read = async (refresh: boolean) => {
+      const read = async (refresh: boolean, signal: AbortSignal) => {
         const pushed = storage
         if (!pushed) return null
 
@@ -71,11 +112,13 @@ export const subscribeBalances: IBalanceModule<typeof MODULE_TYPE>["subscribeBal
               request,
               pairs.filter(({ account }) => accounts.has(account)),
               reads,
-              refresh
+              refresh,
+              signal
             )
             reads = fresh.reads
             polledOwners = fresh.owners
           } catch (err) {
+            if (signal.aborted) return null
             log.warn(`Failed to read ${MODULE_TYPE} on ${networkId}`, { err })
             reads = mergeGammaReads(
               reads,
@@ -89,7 +132,7 @@ export const subscribeBalances: IBalanceModule<typeof MODULE_TYPE>["subscribeBal
           reads,
           pushed.fundedKeys ? pushed.owners : polledOwners
         )
-        reportJsActivity(`poll ${MODULE_TYPE} ${networkId} (${results.success.length})`)
+        reportJsActivity(`read ${MODULE_TYPE} ${networkId} (${results.success.length})`)
         return results
       }
 
@@ -101,7 +144,7 @@ export const subscribeBalances: IBalanceModule<typeof MODULE_TYPE>["subscribeBal
           map(() => false)
         ),
         interval(SUBSCRIPTION_INTERVAL).pipe(map(() => true))
-      ).pipe(concatMap(read), filter(isNotNil))
+      ).pipe(readOneAtATime(read), filter(isNotNil))
     }),
     catchError((err, retried) =>
       concat(

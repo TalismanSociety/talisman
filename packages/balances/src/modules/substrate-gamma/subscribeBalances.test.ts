@@ -489,6 +489,90 @@ describe("substrate-gamma subscribeBalances timer", () => {
   })
 })
 
+describe("substrate-gamma subscribeBalances during a read", () => {
+  it("runs exactly one refresh after a read that outlasts several ticks and pushes", async () => {
+    const capped = withDeposit({ ...depositOn(f3), cap: 4n, spendable: 2n })
+    const chain = fakeGammaChain({ deposits: capped })
+    const { emits, subscription } = subscribe(chain)
+    await settle()
+    chain.takeRequests()
+
+    chain.stall((request) => request[0] === "get_gamma_deposit")
+    chain.set({ deposits: capped.map((d) => (d.hotkey === b1 ? { ...d, balance: 6n } : d)) })
+    await settle()
+    await tick()
+    chain.set({ deposits: capped.map((d) => (d.hotkey === b1 ? { ...d, balance: 5n } : d)) })
+    await tick()
+    await tick()
+    chain.release()
+    await settle()
+
+    expect(chain.takeRequests()).toEqual([
+      ...PIN,
+      ["state_queryStorageAt", ...stage1([b1])],
+      ["get_gamma_deposit", 51, b1],
+      ...PIN,
+      ["state_queryStorageAt", ...stage1([f3, b1])],
+      ["state_queryStorageAt", ...owners(f3)],
+      ["get_gamma_deposits_for_coldkey", f3],
+      ["get_gamma_deposit", 51, b1],
+    ])
+    expect(emits.map(view).at(-1)?.balances.at(-1)).toEqual([b1, [], 5n])
+    subscription.unsubscribe()
+  })
+
+  it("reads a change pushed during a read once that read ends", async () => {
+    const chain = fakeGammaChain({ deposits })
+    const { emits, subscription } = subscribe(chain)
+    await settle()
+    chain.takeRequests()
+
+    chain.stall((request) => request[0] === "get_gamma_deposit")
+    chain.set({ deposits: withDeposit({ ...depositOn(b1), balance: 6n }) })
+    await settle()
+    chain.set({
+      deposits: withDeposit({ ...depositOn(b1), balance: 6n }).map((d) =>
+        d.hotkey === f2 ? { ...d, balance: 8n } : d
+      ),
+    })
+    chain.release()
+    await settle()
+
+    expect(chain.takeRequests()).toEqual([
+      ...PIN,
+      ["state_queryStorageAt", ...stage1([b1])],
+      ["get_gamma_deposit", 51, b1],
+      ...PIN,
+      ["state_queryStorageAt", ...stage1([f2])],
+      ["state_queryStorageAt", ...owners(f2)],
+      ["get_gamma_deposits_for_coldkey", f2],
+    ])
+    expect(emits.map(view).at(-1)?.balances[2]).toEqual([f2, [[f2, 8n, "balance"]], null])
+    subscription.unsubscribe()
+  })
+
+  it("emits nothing and sends no request after an unsubscribe during the first batch", async () => {
+    const chain = fakeGammaChain({ deposits })
+    chain.stall((request) => request[0] === "get_gamma_deposits_for_coldkey")
+    const { emits, subscription } = subscribe(chain)
+    await settle()
+    expect(chain.takeRequests().slice(-4)).toEqual(
+      [f0, f1, f2, f3].map((funder) => ["get_gamma_deposits_for_coldkey", funder])
+    )
+
+    subscription.unsubscribe()
+    chain.release()
+    await settle()
+    await tick()
+
+    expect(chain.takeRequests()).toEqual([
+      ["state_unsubscribeStorage"],
+      ["state_unsubscribeStorage"],
+    ])
+    expect(emits).toEqual([])
+  })
+})
+
 describe("substrate-gamma subscribeBalances without the funder index", () => {
   it("runs the deposits call for every account at first and on each tick, keeps the lent labels and warns once", async () => {
     const chain = fakeGammaChain({ deposits })
