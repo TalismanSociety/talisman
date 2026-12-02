@@ -21,7 +21,7 @@ A change that adds analytics proves its events here. A dev build never sends eve
 Preconditions:
 
 - The doctor passes and the wallet is unlocked.
-- Usage analytics is on. Read it with `sw-eval.mjs 'chrome.storage.local.get("settings").then((s) => s.settings.useAnalyticsTracking)'` and save the value to restore it at the end. To turn it on, open `$EXT/dashboard.html#/settings/analytics` and click the first toggle. With it off, events read `dropped_consent`.
+- Usage analytics is on. Read it with `sw-eval.mjs 'chrome.storage.local.get("settings").then((s) => s.settings.useAnalyticsTracking)'` and save the value to restore it at the end. To turn it on, open `$EXT/dashboard.html#/settings/analytics` and click its toggle, the only `LabelText` in `ab snapshot -i -c`. With it off, events read `dropped_consent`.
 - The phrase you back up is already backed up (no `Backup` badge on its row). Then its checkbox is enabled without revealing the phrase.
 
 Steps:

@@ -9,6 +9,7 @@ A user sees the fiat total and token balances of all accounts, or of one account
 - `portfolio-token-detail` opens one token with its per-network and per-account breakdown. Its Send icons are in [Send funds](./send-funds.md).
 - `portfolio-nfts` shows the NFTs tab.
 - `portfolio-defi`: the DeFi tab only reads "DeFi has moved to Earn", with a `Go to Earn` button. Positions live in Earn.
+- `portfolio-background-restart`: an open dashboard or popup stays live when Chrome restarts the background: its balances keep updating, and a lock still reaches it.
 
 ## How to get to it (user POV)
 
@@ -29,6 +30,8 @@ Preconditions:
 - **Open a token.** Click a token row by its snapshot ref (for example `TAO`), without a hover first. The URL becomes `#/portfolio/tokens/TAO?account=<address>` and the page shows per-network rows for that token.
 - **Cross-check.** The same wallet in the popup: `ab tab new "$EXT/popup.html#/portfolio"`, `ab wait --text "Total Portfolio"`. If "Expand has moved here" shows, dismiss it first: `ab find role button click --name "Got it"`. The page shows "Total Portfolio" and one row per account; `#/portfolio/tokens` shows the token rows. The total matches the dashboard within the rounding of the currency.
 - **Prove the numbers from a second view.** The popup `#/portfolio` total, the dashboard "All Accounts" total and the per-account sidebar values come from one in-memory computation (`ui/state/balanceTotals.ts`). The popup `#/portfolio/tokens` "Total Portfolio" sums the balances on its own, so it is an independent check. It sums only the networks of its network filter: leave the filter on all networks. Open the views together and compare the four in one read: a page opened minutes earlier holds an older total, and this page can trail the others by a few dollars until its next update. Do not read `chrome.storage.local` `balanceTotals`: it is a stale leftover that current code never writes (zeros and addresses that are not in the wallet).
+
+- **Background restart.** With the dashboard `#/portfolio` tab open, run `.claude/skills/verify/bin/sw-restart.mjs > "$RUN/<nn>-sw-restart.json"`: `after` differs from `before`, and the wallet stays unlocked. Prove that the dashboard still listens: open `$EXT/popup.html#/portfolio`, click `More` (after `Got it` if the coachmark shows), then `Lock Wallet`. The dashboard tab closes with the popup tab: list the targets with `curl -s "localhost:$(.claude/skills/verify/bin/cdp-port.mjs)/json/list"`. Then unlock: with `PASSWORD` set, run the doctor until it passes (see the unlock gotcha in [`../SKILL.md`](../SKILL.md#gotchas)); without it, open `$EXT/popup.html` in a new tab and use its password field.
 
 ## Gotchas
 
