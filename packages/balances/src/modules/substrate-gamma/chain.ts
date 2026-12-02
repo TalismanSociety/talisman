@@ -41,15 +41,15 @@ export class GammaWireShapeError extends Error {
 const RUNTIME_API = "GammaRuntimeApi"
 const DEPOSITS_FOR_COLDKEY = "get_gamma_deposits_for_coldkey"
 const DEPOSIT = "get_gamma_deposit"
-const PALLET = "SubtensorModule"
+export const PALLET = "SubtensorModule"
 const SUBNET_GAMMA_ENABLED = "SubnetGammaEnabled"
-const GAMMA_DEPOSITS = "GammaDeposits"
-const OWNER = "Owner"
-const COLDKEY_GAMMA_HOTKEYS = "ColdkeyGammaHotkeys"
+export const GAMMA_DEPOSITS = "GammaDeposits"
+export const OWNER = "Owner"
+export const COLDKEY_GAMMA_HOTKEYS = "ColdkeyGammaHotkeys"
 const SUBNET_INFO_API = "SubnetInfoRuntimeApi"
 const ALL_DYNAMIC_INFO = "get_all_dynamic_info"
 
-const StoredDepositSchema = z.object({
+export const StoredDepositSchema = z.object({
   coldkey: z.string(),
   balance: z.bigint(),
   daily_spend_cap: z.object({ cap: z.bigint() }).optional(),
