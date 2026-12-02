@@ -1,17 +1,18 @@
-import { fromHex, toHex } from "@polkadot-api/utils"
-import type { IChainConnectorDot } from "@talismn/chain-connectors"
-import {
-  compactMetadata,
-  encodeMetadata,
-  getStorageKeyPrefix,
-  parseMetadataRpc,
-} from "@talismn/scale"
-import { Bytes, Option } from "scale-ts"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import log from "../../log"
 import type { TokensWithAddresses } from "../../types/IBalanceModule"
-import { fixtureHex, recordedOwners } from "./__fixtures__"
+import { fixtureHex } from "./__fixtures__"
+import {
+  type ChainDeposit,
+  fakeGammaChain,
+  fifteenGammaAccounts,
+  gammaMetadataWith,
+  metadataAtVersion,
+  recordedDeposits,
+  recordedOwnerLinks,
+} from "./__fixtures__/fakeGammaChain"
+import { getGammaDeposits } from "./deposits"
 import { fetchBalances } from "./fetchBalances"
 import { getMiniMetadata } from "./getMiniMetadata"
 
@@ -19,19 +20,12 @@ vi.mock("../../log", () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }))
 
-const AT = "0x2222222222222222222222222222222222222222222222222222222222222222"
 const SINGLE = "5Fo2v1deBHBzANPFNHf9rCYfGcgSLy8PbPJUg4vwqCN1wzG3"
-const SINGLE_ARG = "0xa4fd293bba8ddda9354d902fd4ed9ff0371f2f39ffd175260db696f5619d5e1c"
+const SINGLE_HOTKEY = "5ExmGpDd1cziNENNaogDUA6RCNUvtp3aGjag53KRGEUokHns"
 const PAUSED = "5CLWmDjLwkDtLQ86y9aiwfzrUCrtnnSWS9oEXianj2jMDCAo"
-const PAUSED_ARG = "0x0c0e94b8a9a1e85d782407c8ef9abd9d1837b82591597f4bd1acbb3d65e95d76"
+const PAUSED_UNLINKED_KEY = "5Cw8VV3Hu78XGCCPm3kAjFPNadwnadgRQiAH5QeYNNnCbTGG"
+const PAUSED_OWN_KEY = "5CqaQ34dznCVTdrpcxoiTKcSTbZ87x3oSjJh5G1rTERmcCWK"
 const ALICE = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY"
-const ALICE_ARG = "0xd43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d"
-
-const RESPONSES: Record<string, string> = {
-  [SINGLE_ARG]: fixtureHex(`497.${SINGLE}.bin.gz`),
-  [PAUSED_ARG]: fixtureHex(`497.${PAUSED}.bin.gz`),
-  [ALICE_ARG]: fixtureHex(`497.${SINGLE}.bin.gz`),
-}
 
 const miniMetadata = getMiniMetadata({
   networkId: "bittensor",
@@ -45,86 +39,13 @@ const staleMiniMetadata = getMiniMetadata({
   metadataRpc: fixtureHex("metadata-488.scale.gz"),
 })
 
-const metadataAtVersion = (name: string) => toHex(Option(Bytes()).enc(fromHex(fixtureHex(name))))
-
-const readOwners = recordedOwners([SINGLE, PAUSED])
-
-const builder497 = parseMetadataRpc(fixtureHex("metadata-497.scale.gz")).builder
-const depositStorage = builder497.buildStorage("SubtensorModule", "GammaDeposits")
-const depositCall = builder497.buildRuntimeCall("GammaRuntimeApi", "get_gamma_deposit")
-const GAMMA_DEPOSITS_PREFIX = getStorageKeyPrefix("SubtensorModule", "GammaDeposits")
-
-type HeldDeposit = { netuid: number; hotkey: string; coldkey: string; balance: bigint }
-
-/** answers the batched `GammaDeposits` read and `get_gamma_deposit` from these deposits */
-const heldDeposits = (deposits: HeldDeposit[]) => (keys: string[], at: string) => [
-  {
-    block: at,
-    changes: keys.map((key) => {
-      const [netuid, hotkey] = depositStorage.keys.dec(key) as [number, string]
-      const deposit = deposits.find((d) => d.netuid === netuid && d.hotkey === hotkey)
-      return [
-        key,
-        deposit
-          ? toHex(
-              depositStorage.value.enc({
-                coldkey: deposit.coldkey,
-                balance: deposit.balance,
-                daily_spend_cap: undefined,
-              })
-            )
-          : null,
-      ]
-    }),
-  },
-]
-
-const depositResponse = (deposits: HeldDeposit[], arg: string) => {
-  const [netuid, hotkey] = depositCall.args.dec(arg) as [number, string]
-  const deposit = deposits.find((d) => d.netuid === netuid && d.hotkey === hotkey)
-  return toHex(
-    depositCall.value.enc(
-      deposit && {
-        netuid,
-        hotkey,
-        deposit: { coldkey: deposit.coldkey, balance: deposit.balance, daily_spend_cap: undefined },
-        spendable: deposit.balance,
-      }
-    )
-  )
-}
-
-const stubConnector = ({
-  specVersion = 497,
-  metadata = (): string => {
-    throw new Error("metadata unavailable")
-  },
-  owners = readOwners,
-  held = heldDeposits([]),
-  heldList = [] as HeldDeposit[],
-  responses = RESPONSES,
-} = {}) => {
-  const sent: { method: string; params: unknown[] }[] = []
-  const connector = {
-    send: async (_networkId: string, method: string, params: unknown[]) => {
-      sent.push({ method, params })
-      if (method === "chain_getBlockHash") return AT
-      if (method === "state_getRuntimeVersion") return { specVersion }
-      if (method === "state_call" && params[0] === "Metadata_metadata_at_version") return metadata()
-      if (method === "state_call" && params[0] === "GammaRuntimeApi_get_gamma_deposit")
-        return depositResponse(heldList, params[1] as string)
-      if (method === "state_call") return responses[params[1] as string]
-      if (method === "state_queryStorageAt") {
-        const keys = params[0] as string[]
-        return keys[0]?.startsWith(GAMMA_DEPOSITS_PREFIX)
-          ? held(keys, params[1] as string)
-          : owners(keys, params[1] as string)
-      }
-      throw new Error(`unexpected ${method}`)
-    },
-  } as unknown as IChainConnectorDot
-  return { connector, sent }
-}
+/** the chain as recorded at block 9597631 for SINGLE and PAUSED */
+const recordedChain = (options: Parameters<typeof fakeGammaChain>[0] = {}) =>
+  fakeGammaChain({
+    deposits: [...recordedDeposits(SINGLE), ...recordedDeposits(PAUSED)],
+    owners: recordedOwnerLinks([SINGLE, PAUSED]),
+    ...options,
+  })
 
 const gammaToken = (networkId: string, netuid: number) =>
   ({
@@ -139,25 +60,19 @@ const gammaToken = (networkId: string, netuid: number) =>
   }) as TokensWithAddresses[number][0]
 
 const run = (
-  connector: IChainConnectorDot,
+  chain: ReturnType<typeof fakeGammaChain>,
   addresses: string[],
-  { networkId = "bittensor", metadata = miniMetadata } = {}
+  { networkId = "bittensor", metadata = miniMetadata, netuids = [25, 28] } = {}
 ) =>
   fetchBalances({
     networkId,
-    tokensWithAddresses: [
-      [gammaToken(networkId, 25), addresses],
-      [gammaToken(networkId, 28), addresses],
-    ],
-    connector,
+    tokensWithAddresses: netuids.map((netuid) => [gammaToken(networkId, netuid), addresses]),
+    connector: chain.connector,
     miniMetadata: { ...metadata, chainId: networkId },
   })
 
 const requestedTokenIds = (networkId: string) =>
   [25, 28].map((netuid) => `${networkId}:substrate-gamma:${netuid}`)
-
-const sentCalls = (sent: { method: string; params: unknown[] }[]) =>
-  sent.map(({ method, params }) => [method, ...params])
 
 const errorMessages = (result: Awaited<ReturnType<typeof run>>) =>
   result.errors.map(({ tokenId, address, error }) => [tokenId, address, error.message])
@@ -176,48 +91,25 @@ const deposit = (hotkey: string, amount: string, hotkeyOwner?: string | null) =>
   },
 })
 
-const SINGLE_HOTKEY = "5ExmGpDd1cziNENNaogDUA6RCNUvtp3aGjag53KRGEUokHns"
-const ownerStorage = parseMetadataRpc(fixtureHex("metadata-497.scale.gz")).builder.buildStorage(
-  "SubtensorModule",
-  "Owner"
-)
-const ownersRead = (...hotkeys: string[]) => [
+const PIN = [["chain_getBlockHash"], ["state_getRuntimeVersion"]]
+const stage1 = (netuids: number[], addresses: string[]) => [
   "state_queryStorageAt",
-  hotkeys.map((hotkey) => ownerStorage.keys.enc(hotkey)),
-  AT,
+  ...netuids.flatMap((netuid) => addresses.map((address) => `funded keys ${netuid} ${address}`)),
+  ...netuids.flatMap((netuid) => addresses.map((address) => `deposit ${netuid} ${address}`)),
 ]
-const heldRead = (...slots: [number, string][]) => [
-  "state_queryStorageAt",
-  slots.map(([netuid, hotkey]) => depositStorage.keys.enc(netuid, hotkey)),
-  AT,
+const SINGLE_READ = [
+  stage1([25, 28], [SINGLE]),
+  ["state_queryStorageAt", `deposit 25 ${SINGLE_HOTKEY}`, `owner ${SINGLE_HOTKEY}`],
+  ["get_gamma_deposits_for_coldkey", SINGLE],
 ]
-const heldReadOf = (...addresses: string[]) =>
-  heldRead(...[25, 28].flatMap((netuid) => addresses.map((a): [number, string] => [netuid, a])))
 
-/** gamma mini-metadata as published before it kept `Owner` */
-const miniMetadataWithoutOwner = () => {
-  const { metadata, unifiedMetadata } = parseMetadataRpc(fixtureHex("metadata-497.scale.gz"))
-  compactMetadata(
-    metadata,
-    [{ pallet: "SubtensorModule", items: ["GammaEnabled", "SubnetGammaEnabled", "GammaDeposits"] }],
-    [
-      {
-        runtimeApi: "GammaRuntimeApi",
-        methods:
-          unifiedMetadata.apis
-            .find(({ name }) => name === "GammaRuntimeApi")
-            ?.methods.map(({ name }) => name) ?? [],
-      },
-    ]
-  )
-  return { ...miniMetadata, data: encodeMetadata(metadata) }
-}
+beforeEach(() => vi.mocked(log.warn).mockClear())
 
 describe("substrate-gamma fetchBalances", () => {
   it("emits one balance per address and subnet, and a token for a subnet nobody requested", async () => {
-    const { connector, sent } = stubConnector()
+    const chain = recordedChain()
 
-    expect(await run(connector, [SINGLE, PAUSED])).toEqual({
+    expect(await run(chain, [SINGLE, PAUSED])).toEqual({
       success: [
         {
           source: "substrate-gamma",
@@ -234,8 +126,8 @@ describe("substrate-gamma fetchBalances", () => {
           tokenId: "bittensor:substrate-gamma:28",
           networkId: "bittensor",
           values: [
-            deposit("5Cw8VV3Hu78XGCCPm3kAjFPNadwnadgRQiAH5QeYNNnCbTGG", "9966901290", null),
-            deposit("5CqaQ34dznCVTdrpcxoiTKcSTbZ87x3oSjJh5G1rTERmcCWK", "250035491412", PAUSED),
+            deposit(PAUSED_UNLINKED_KEY, "9966901290", null),
+            deposit(PAUSED_OWN_KEY, "250035491412", PAUSED),
           ],
         },
       ],
@@ -255,71 +147,110 @@ describe("substrate-gamma fetchBalances", () => {
         },
       ],
     })
-    expect(sentCalls(sent)).toEqual([
-      ["chain_getBlockHash"],
-      ["state_getRuntimeVersion", AT],
-      ["state_call", "GammaRuntimeApi_get_gamma_deposits_for_coldkey", SINGLE_ARG, AT],
-      ["state_call", "GammaRuntimeApi_get_gamma_deposits_for_coldkey", PAUSED_ARG, AT],
-      ownersRead(
-        SINGLE_HOTKEY,
-        "5Cw8VV3Hu78XGCCPm3kAjFPNadwnadgRQiAH5QeYNNnCbTGG",
-        "5CqaQ34dznCVTdrpcxoiTKcSTbZ87x3oSjJh5G1rTERmcCWK",
-        "5Co2v4ET4pZ4ikB7s5CDDSxjhaGuTf2rUqRhrjt8H8WTTQ1A"
-      ),
-      heldReadOf(SINGLE, PAUSED),
+    expect(chain.takeRequests()).toEqual([
+      ...PIN,
+      stage1([25, 28], [SINGLE, PAUSED]),
+      [
+        "state_queryStorageAt",
+        `deposit 25 ${SINGLE_HOTKEY}`,
+        `deposit 28 ${PAUSED_UNLINKED_KEY}`,
+        `deposit 28 ${PAUSED_OWN_KEY}`,
+        `owner ${SINGLE_HOTKEY}`,
+        `owner ${PAUSED_UNLINKED_KEY}`,
+        `owner ${PAUSED_OWN_KEY}`,
+      ],
+      ["get_gamma_deposits_for_coldkey", SINGLE],
+      ["get_gamma_deposits_for_coldkey", PAUSED],
     ])
   })
 
-  it("emits an error for each requested token of a coldkey whose read failed and keeps the others", async () => {
-    const { connector } = stubConnector()
-    const result = await run(connector, [SINGLE, ALICE])
+  it("runs no runtime call for an account that funds nothing on the requested subnets, so reports no token for its other subnets", async () => {
+    const chain = recordedChain()
+
+    expect(await run(chain, [ALICE, SINGLE], { netuids: [28] })).toEqual({
+      success: [],
+      errors: [],
+      dynamicTokens: [],
+    })
+    expect(chain.takeRequests()).toEqual([...PIN, stage1([28], [ALICE, SINGLE])])
+  })
+
+  it("emits an error for each requested token of a coldkey whose call failed and keeps the others", async () => {
+    const chain = recordedChain()
+    chain.failOn((request) => request[1] === PAUSED)
+
+    const result = await run(chain, [SINGLE, PAUSED])
 
     expect(result.success.map(({ address, tokenId }) => [address, tokenId])).toEqual([
       [SINGLE, "bittensor:substrate-gamma:25"],
     ])
     expect(errorMessages(result)).toEqual(
-      ["bittensor:substrate-gamma:25", "bittensor:substrate-gamma:28"].map((tokenId) => [
+      requestedTokenIds("bittensor").map((tokenId) => [
         tokenId,
-        ALICE,
-        `unsupported GammaRuntimeApi.get_gamma_deposits_for_coldkey shape: deposit coldkey ${SINGLE} is not the queried coldkey ${ALICE}`,
+        PAUSED,
+        "Error fetching runtime call on bittensor for GammaRuntimeApi.get_gamma_deposits_for_coldkey",
       ])
     )
   })
 
-  it("decodes with metadata it fetches once per spec when the pinned block runs a newer spec", async () => {
-    const { connector, sent } = stubConnector({
-      metadata: () => metadataAtVersion("metadata-497.scale.gz"),
+  it("emits an error for every pair when the first storage read fails", async () => {
+    const chain = recordedChain()
+    chain.failOn((request) => request[0] === "state_queryStorageAt")
+
+    const result = await run(chain, [SINGLE, PAUSED], { networkId: "storage-down" })
+
+    expect(result.success).toEqual([])
+    expect(errorMessages(result)).toEqual(
+      requestedTokenIds("storage-down").flatMap((tokenId) =>
+        [SINGLE, PAUSED].map((address) => [
+          tokenId,
+          address,
+          "Failed to fetch substrate-gamma balances on storage-down",
+        ])
+      )
+    )
+  })
+
+  it("emits an error for every pair without a request when it gets no mini-metadata", async () => {
+    const chain = recordedChain()
+
+    const result = await fetchBalances({
+      networkId: "bittensor",
+      tokensWithAddresses: [[gammaToken("bittensor", 25), [SINGLE]]],
+      connector: chain.connector,
+      miniMetadata: undefined as unknown as typeof miniMetadata,
     })
+
+    expect(errorMessages(result)).toEqual([
+      ["bittensor:substrate-gamma:25", SINGLE, "Minimetadata is required for fetching balances"],
+    ])
+    expect(chain.takeRequests()).toEqual([])
+  })
+
+  it("decodes with metadata it fetches once per spec when the pinned block runs a newer spec", async () => {
+    const chain = recordedChain({ metadata: () => metadataAtVersion("metadata-497.scale.gz") })
     const options = { networkId: "upgraded", metadata: staleMiniMetadata }
 
-    const first = await run(connector, [SINGLE], options)
-    const second = await run(connector, [SINGLE], options)
+    const first = await run(chain, [SINGLE], options)
+    const second = await run(chain, [SINGLE], options)
 
     for (const result of [first, second])
       expect(result.success.map(({ tokenId, values }) => [tokenId, values])).toEqual([
         ["upgraded:substrate-gamma:25", [deposit(SINGLE_HOTKEY, "154770370", SINGLE)]],
       ])
-    expect(sentCalls(sent)).toEqual([
-      ["chain_getBlockHash"],
-      ["state_getRuntimeVersion", AT],
-      ["state_call", "Metadata_metadata_at_version", "0x0f000000", AT],
-      ["state_call", "GammaRuntimeApi_get_gamma_deposits_for_coldkey", SINGLE_ARG, AT],
-      ownersRead(SINGLE_HOTKEY),
-      heldReadOf(SINGLE),
-      ["chain_getBlockHash"],
-      ["state_getRuntimeVersion", AT],
-      ["state_call", "GammaRuntimeApi_get_gamma_deposits_for_coldkey", SINGLE_ARG, AT],
-      ownersRead(SINGLE_HOTKEY),
-      heldReadOf(SINGLE),
+    expect(chain.takeRequests()).toEqual([
+      ...PIN,
+      ["Metadata_metadata_at_version"],
+      ...SINGLE_READ,
+      ...PIN,
+      ...SINGLE_READ,
     ])
   })
 
   it("decodes with fetched metadata when the stale spec had no gamma support and the chain now has it", async () => {
-    const { connector, sent } = stubConnector({
-      metadata: () => metadataAtVersion("metadata-497.scale.gz"),
-    })
+    const chain = recordedChain({ metadata: () => metadataAtVersion("metadata-497.scale.gz") })
 
-    const result = await run(connector, [SINGLE], {
+    const result = await run(chain, [SINGLE], {
       networkId: "gamma-enabled",
       metadata: { ...miniMetadata, specVersion: 400, data: null },
     })
@@ -328,23 +259,21 @@ describe("substrate-gamma fetchBalances", () => {
       ["gamma-enabled:substrate-gamma:25", [deposit(SINGLE_HOTKEY, "154770370", SINGLE)]],
     ])
     expect(result.errors).toEqual([])
-    expect(sentCalls(sent)).toEqual([
-      ["chain_getBlockHash"],
-      ["state_getRuntimeVersion", AT],
-      ["state_call", "Metadata_metadata_at_version", "0x0f000000", AT],
-      ["state_call", "GammaRuntimeApi_get_gamma_deposits_for_coldkey", SINGLE_ARG, AT],
-      ownersRead(SINGLE_HOTKEY),
-      heldReadOf(SINGLE),
-    ])
+    expect(chain.takeRequests()).toEqual([...PIN, ["Metadata_metadata_at_version"], ...SINGLE_READ])
   })
 
   it("reads deposits without owners from mini-metadata published before it kept Owner, and warns once", async () => {
-    vi.mocked(log.warn).mockClear()
-    const { connector, sent } = stubConnector()
-    const options = { networkId: "no-owner", metadata: miniMetadataWithoutOwner() }
+    const chain = recordedChain()
+    const options = {
+      networkId: "no-owner",
+      metadata: {
+        ...miniMetadata,
+        data: gammaMetadataWith(["GammaDeposits", "ColdkeyGammaHotkeys"]),
+      },
+    }
 
-    const first = await run(connector, [SINGLE], options)
-    const second = await run(connector, [SINGLE], options)
+    const first = await run(chain, [SINGLE], options)
+    const second = await run(chain, [SINGLE], options)
 
     for (const result of [first, second]) {
       expect(result.success.map(({ tokenId, values }) => [tokenId, values])).toEqual([
@@ -352,31 +281,23 @@ describe("substrate-gamma fetchBalances", () => {
       ])
       expect(result.errors).toEqual([])
     }
-    expect(sentCalls(sent)).toEqual([
-      ["chain_getBlockHash"],
-      ["state_getRuntimeVersion", AT],
-      ["state_call", "GammaRuntimeApi_get_gamma_deposits_for_coldkey", SINGLE_ARG, AT],
-      heldReadOf(SINGLE),
-      ["chain_getBlockHash"],
-      ["state_getRuntimeVersion", AT],
-      ["state_call", "GammaRuntimeApi_get_gamma_deposits_for_coldkey", SINGLE_ARG, AT],
-      heldReadOf(SINGLE),
-    ])
+    const read = [
+      ...PIN,
+      stage1([25, 28], [SINGLE]),
+      ["state_queryStorageAt", `deposit 25 ${SINGLE_HOTKEY}`],
+      ["get_gamma_deposits_for_coldkey", SINGLE],
+    ]
+    expect(chain.takeRequests()).toEqual([...read, ...read])
     expect(vi.mocked(log.warn).mock.calls).toEqual([
       ["No SubtensorModule.Owner in the gamma metadata of no-owner: no deposit shows as lent"],
     ])
   })
 
   it("emits the deposits without owners when the owner read fails", async () => {
-    vi.mocked(log.warn).mockClear()
-    const rpcDown = new Error("rpc down")
-    const { connector } = stubConnector({
-      owners: () => {
-        throw rpcDown
-      },
-    })
+    const chain = recordedChain()
+    chain.failOn((request) => request.includes(`owner ${SINGLE_HOTKEY}`))
 
-    const result = await run(connector, [SINGLE, PAUSED], { networkId: "owners-down" })
+    const result = await run(chain, [SINGLE, PAUSED], { networkId: "owners-down" })
 
     expect(
       result.success.map(({ address, tokenId, values }) => [address, tokenId, values])
@@ -385,25 +306,22 @@ describe("substrate-gamma fetchBalances", () => {
       [
         PAUSED,
         "owners-down:substrate-gamma:28",
-        [
-          deposit("5Cw8VV3Hu78XGCCPm3kAjFPNadwnadgRQiAH5QeYNNnCbTGG", "9966901290"),
-          deposit("5CqaQ34dznCVTdrpcxoiTKcSTbZ87x3oSjJh5G1rTERmcCWK", "250035491412"),
-        ],
+        [deposit(PAUSED_UNLINKED_KEY, "9966901290"), deposit(PAUSED_OWN_KEY, "250035491412")],
       ],
     ])
     expect(result.errors).toEqual([])
     expect(vi.mocked(log.warn).mock.calls).toEqual([
       [
         "Failed to read gamma API key owners on owners-down: no deposit shows as lent",
-        { err: rpcDown },
+        { err: new Error("rpc down") },
       ],
     ])
   })
 
   it("emits errors without fetching metadata when the current spec has no gamma support", async () => {
-    const { connector, sent } = stubConnector()
+    const chain = recordedChain()
 
-    const result = await run(connector, [SINGLE], {
+    const result = await run(chain, [SINGLE], {
       networkId: "no-gamma",
       metadata: { ...miniMetadata, data: null },
     })
@@ -416,14 +334,14 @@ describe("substrate-gamma fetchBalances", () => {
         "Spec 497 of no-gamma has no substrate-gamma support",
       ])
     )
-    expect(sentCalls(sent)).toEqual([["chain_getBlockHash"], ["state_getRuntimeVersion", AT]])
+    expect(chain.takeRequests()).toEqual(PIN)
   })
 
   it("emits errors and no balances on every call while the newer spec's metadata cannot be fetched", async () => {
-    const { connector, sent } = stubConnector({ specVersion: 498 })
+    const chain = recordedChain({ specVersion: 498 })
 
     for (const _ of [1, 2]) {
-      const result = await run(connector, [SINGLE], { networkId: "unfetchable" })
+      const result = await run(chain, [SINGLE], { networkId: "unfetchable" })
       expect(result.success).toEqual([])
       expect(errorMessages(result)).toEqual(
         requestedTokenIds("unfetchable").map((tokenId) => [
@@ -433,24 +351,22 @@ describe("substrate-gamma fetchBalances", () => {
         ])
       )
     }
-    expect(sentCalls(sent)).toEqual([
-      ["chain_getBlockHash"],
-      ["state_getRuntimeVersion", AT],
-      ["state_call", "Metadata_metadata_at_version", "0x0f000000", AT],
-      ["chain_getBlockHash"],
-      ["state_getRuntimeVersion", AT],
-      ["state_call", "Metadata_metadata_at_version", "0x0f000000", AT],
+    expect(chain.takeRequests()).toEqual([
+      ...PIN,
+      ["Metadata_metadata_at_version"],
+      ...PIN,
+      ["Metadata_metadata_at_version"],
     ])
   })
 
   it("emits errors and no balances when the newer spec has no gamma runtime api", async () => {
-    const { connector, sent } = stubConnector({
+    const chain = recordedChain({
       specVersion: 2003000,
       metadata: () => metadataAtVersion("polkadot-metadata-v15.scale.gz"),
     })
 
     for (const _ of [1, 2]) {
-      const result = await run(connector, [SINGLE], { networkId: "gamma-removed" })
+      const result = await run(chain, [SINGLE], { networkId: "gamma-removed" })
       expect(result.success).toEqual([])
       expect(errorMessages(result)).toEqual(
         requestedTokenIds("gamma-removed").map((tokenId) => [
@@ -460,21 +376,15 @@ describe("substrate-gamma fetchBalances", () => {
         ])
       )
     }
-    expect(sentCalls(sent)).toEqual([
-      ["chain_getBlockHash"],
-      ["state_getRuntimeVersion", AT],
-      ["state_call", "Metadata_metadata_at_version", "0x0f000000", AT],
-      ["chain_getBlockHash"],
-      ["state_getRuntimeVersion", AT],
-    ])
+    expect(chain.takeRequests()).toEqual([...PIN, ["Metadata_metadata_at_version"], ...PIN])
   })
 
   it("keeps the metadata it fetched for one network out of another network at the same spec", async () => {
-    const fetched = stubConnector({ metadata: () => metadataAtVersion("metadata-497.scale.gz") })
-    const unfetchable = stubConnector()
+    const fetched = recordedChain({ metadata: () => metadataAtVersion("metadata-497.scale.gz") })
+    const unfetchable = recordedChain()
 
-    await run(fetched.connector, [SINGLE], { networkId: "network-a", metadata: staleMiniMetadata })
-    const result = await run(unfetchable.connector, [SINGLE], {
+    await run(fetched, [SINGLE], { networkId: "network-a", metadata: staleMiniMetadata })
+    const result = await run(unfetchable, [SINGLE], {
       networkId: "network-b",
       metadata: staleMiniMetadata,
     })
@@ -487,23 +397,19 @@ describe("substrate-gamma fetchBalances", () => {
         "Failed to fetch substrate-gamma balances on network-b",
       ])
     )
-    expect(sentCalls(unfetchable.sent)).toEqual([
-      ["chain_getBlockHash"],
-      ["state_getRuntimeVersion", AT],
-      ["state_call", "Metadata_metadata_at_version", "0x0f000000", AT],
-    ])
+    expect(unfetchable.takeRequests()).toEqual([...PIN, ["Metadata_metadata_at_version"]])
   })
 
   it("fetches metadata again when a second upgrade lands in the same session", async () => {
     const options = { networkId: "upgraded-twice", metadata: staleMiniMetadata }
-    const first = stubConnector({ metadata: () => metadataAtVersion("metadata-497.scale.gz") })
-    const second = stubConnector({
+    const first = recordedChain({ metadata: () => metadataAtVersion("metadata-497.scale.gz") })
+    const second = recordedChain({
       specVersion: 2003000,
       metadata: () => metadataAtVersion("polkadot-metadata-v15.scale.gz"),
     })
 
-    await run(first.connector, [SINGLE], options)
-    const result = await run(second.connector, [SINGLE], options)
+    await run(first, [SINGLE], options)
+    const result = await run(second, [SINGLE], options)
 
     expect(result.success).toEqual([])
     expect(errorMessages(result)).toEqual(
@@ -513,10 +419,95 @@ describe("substrate-gamma fetchBalances", () => {
         "Spec 2003000 of upgraded-twice has no substrate-gamma support",
       ])
     )
-    expect(sentCalls(second.sent)).toEqual([
-      ["chain_getBlockHash"],
-      ["state_getRuntimeVersion", AT],
-      ["state_call", "Metadata_metadata_at_version", "0x0f000000", AT],
+    expect(second.takeRequests()).toEqual([...PIN, ["Metadata_metadata_at_version"]])
+  })
+})
+
+describe("substrate-gamma fetchBalances without the funder index", () => {
+  const metadata = { ...miniMetadata, data: gammaMetadataWith(["GammaDeposits", "Owner"]) }
+
+  it("runs the deposits call for every account, reads the owners of the keys it returns, and warns once", async () => {
+    const chain = recordedChain()
+    const options = { networkId: "no-index", metadata }
+
+    const first = await run(chain, [ALICE, PAUSED], options)
+    const second = await run(chain, [ALICE, PAUSED], options)
+
+    for (const result of [first, second]) {
+      expect(
+        result.success.map(({ address, tokenId, values }) => [address, tokenId, values])
+      ).toEqual([
+        [
+          PAUSED,
+          "no-index:substrate-gamma:28",
+          [
+            deposit(PAUSED_UNLINKED_KEY, "9966901290", null),
+            deposit(PAUSED_OWN_KEY, "250035491412", PAUSED),
+          ],
+        ],
+      ])
+      expect(result.errors).toEqual([])
+    }
+    const read = [
+      ...PIN,
+      ["state_queryStorageAt", ...stage1([25, 28], [ALICE, PAUSED]).slice(5)],
+      ["get_gamma_deposits_for_coldkey", ALICE],
+      ["get_gamma_deposits_for_coldkey", PAUSED],
+      [
+        "state_queryStorageAt",
+        `owner ${PAUSED_UNLINKED_KEY}`,
+        `owner ${PAUSED_OWN_KEY}`,
+        "owner 5Co2v4ET4pZ4ikB7s5CDDSxjhaGuTf2rUqRhrjt8H8WTTQ1A",
+      ],
+    ]
+    expect(chain.takeRequests()).toEqual([...read, ...read])
+    expect(vi.mocked(log.warn).mock.calls).toEqual([
+      [
+        "No SubtensorModule.ColdkeyGammaHotkeys in the gamma metadata of no-index: every account's deposits are polled",
+      ],
+    ])
+  })
+})
+
+describe("substrate-gamma fetchBalances on recorded API key owners", () => {
+  const LENT_KEY_FUNDER = "5CcGQCrAR5ktztYHRcj5izk5jmxSVdxbTdTxAva428iC83Qp"
+  const ownerships = async (coldkey: string, netuids: number[]) => {
+    const chain = fakeGammaChain({
+      deposits: recordedDeposits(coldkey),
+      owners: recordedOwnerLinks([coldkey]),
+    })
+    const { success } = await run(chain, [coldkey], { netuids })
+    return success.map((balance) => [
+      balance.tokenId,
+      getGammaDeposits(balance).map(({ hotkey, ownership }) => [hotkey, ownership]),
+    ])
+  }
+
+  it("classifies a deposit on an API key linked to another coldkey as lent", async () => {
+    expect(await ownerships(LENT_KEY_FUNDER, [117])).toEqual([
+      [
+        "bittensor:substrate-gamma:117",
+        [["5CPkt5tjuFfQDENcm2PCWz9vc5KesW9b4oRfg8zVNX9vC51F", "lent"]],
+      ],
+    ])
+  })
+
+  it("keeps deposits on keys linked to the funder as balance and lends the unlinked ones", async () => {
+    expect(await ownerships(PAUSED, [28, 53])).toEqual([
+      [
+        "bittensor:substrate-gamma:28",
+        [
+          [PAUSED_UNLINKED_KEY, "lent"],
+          [PAUSED_OWN_KEY, "balance"],
+        ],
+      ],
+      [
+        "bittensor:substrate-gamma:53",
+        [
+          ["5Co2v4ET4pZ4ikB7s5CDDSxjhaGuTf2rUqRhrjt8H8WTTQ1A", "lent"],
+          [PAUSED_OWN_KEY, "balance"],
+        ],
+      ],
     ])
   })
 })
@@ -524,41 +515,12 @@ describe("substrate-gamma fetchBalances", () => {
 // the operator's finney accounts on subnet 51: every key is linked to no coldkey
 const SN51_LENDER = "5CcU6DRpocLUWYJHuNLjB4gGyHJrkWuruQD5XFbRYffCfSAP"
 const SN51_BORROWER = "5G24oH9LoJkBDuR4Hm7EUWiy2rPrsUSCTzY7fRcmxQNu6R1C"
-const SN51_DEPOSITS: HeldDeposit[] = [
+const SN51_BORROWER_B = "5Cou1EAFXrBYm74AQwE5N6zYWK1ZHrkPdDVYdeKWfKJrrNyD"
+const SN51_DEPOSITS: ChainDeposit[] = [
   { netuid: 51, hotkey: SN51_LENDER, coldkey: SN51_LENDER, balance: 204530599n },
   { netuid: 51, hotkey: SN51_BORROWER, coldkey: SN51_LENDER, balance: 198130878n },
+  { netuid: 51, hotkey: SN51_BORROWER_B, coldkey: SN51_LENDER, balance: 198302656n },
 ]
-
-const depositsCall = builder497.buildRuntimeCall(
-  "GammaRuntimeApi",
-  "get_gamma_deposits_for_coldkey"
-)
-const fundedResponses = Object.fromEntries(
-  [SN51_LENDER, SN51_BORROWER].map((coldkey) => [
-    toHex(depositsCall.args.enc([coldkey])),
-    toHex(
-      depositsCall.value.enc(
-        SN51_DEPOSITS.filter((d) => d.coldkey === coldkey).map(({ netuid, hotkey, balance }) => ({
-          netuid,
-          hotkey,
-          deposit: { coldkey, balance, daily_spend_cap: undefined },
-          spendable: balance,
-        }))
-      )
-    ),
-  ])
-)
-const unlinkedOwners = (keys: string[], at: string) => [
-  { block: at, changes: keys.map((key): [string, null] => [key, null]) },
-]
-
-const runSn51 = (connector: IChainConnectorDot) =>
-  fetchBalances({
-    networkId: "bittensor",
-    tokensWithAddresses: [[gammaToken("bittensor", 51), [SN51_LENDER, SN51_BORROWER]]],
-    connector,
-    miniMetadata,
-  })
 
 const borrowedValue = (amount: string) => ({
   type: "extra",
@@ -568,15 +530,13 @@ const borrowedValue = (amount: string) => ({
 })
 
 describe("substrate-gamma fetchBalances borrowed gamma", () => {
-  it("emits a borrowed-only balance for the key the lender funded, reading every slot in one request", async () => {
-    const { connector, sent } = stubConnector({
-      responses: fundedResponses,
-      owners: unlinkedOwners,
-      held: heldDeposits(SN51_DEPOSITS),
-      heldList: SN51_DEPOSITS,
-    })
+  const runSn51 = (chain: ReturnType<typeof fakeGammaChain>) =>
+    run(chain, [SN51_LENDER, SN51_BORROWER], { netuids: [51] })
 
-    expect((await runSn51(connector)).success).toEqual([
+  it("emits a borrowed-only balance for the key the lender funded, with one runtime call for it", async () => {
+    const chain = fakeGammaChain({ deposits: SN51_DEPOSITS })
+
+    expect((await runSn51(chain)).success).toEqual([
       {
         source: "substrate-gamma",
         status: "live",
@@ -586,6 +546,7 @@ describe("substrate-gamma fetchBalances borrowed gamma", () => {
         values: [
           deposit(SN51_LENDER, "204530599", null),
           deposit(SN51_BORROWER, "198130878", null),
+          deposit(SN51_BORROWER_B, "198302656", null),
         ],
       },
       {
@@ -597,48 +558,57 @@ describe("substrate-gamma fetchBalances borrowed gamma", () => {
         values: [borrowedValue("198130878")],
       },
     ])
-    expect(sentCalls(sent).slice(4)).toEqual([
-      ownersRead(SN51_LENDER, SN51_BORROWER),
-      heldRead([51, SN51_LENDER], [51, SN51_BORROWER]),
+    expect(chain.takeRequests()).toEqual([
+      ...PIN,
+      stage1([51], [SN51_LENDER, SN51_BORROWER]),
       [
-        "state_call",
-        "GammaRuntimeApi_get_gamma_deposit",
-        toHex(depositCall.args.enc([51, SN51_BORROWER])),
-        AT,
+        "state_queryStorageAt",
+        `deposit 51 ${SN51_BORROWER_B}`,
+        `owner ${SN51_LENDER}`,
+        `owner ${SN51_BORROWER}`,
+        `owner ${SN51_BORROWER_B}`,
       ],
+      ["get_gamma_deposits_for_coldkey", SN51_LENDER],
+      ["get_gamma_deposit", 51, SN51_BORROWER],
     ])
   })
 
-  it("keeps the funded balances and reports the borrowed-only one as failed when the held read fails", async () => {
-    vi.mocked(log.warn).mockClear()
-    const rpcDown = new Error("rpc down")
-    const { connector } = stubConnector({
-      responses: fundedResponses,
-      owners: unlinkedOwners,
-      held: () => {
-        throw rpcDown
-      },
-    })
+  it("keeps the funded balances and reports the borrowed-only one as failed when its call fails", async () => {
+    const chain = fakeGammaChain({ deposits: SN51_DEPOSITS })
+    chain.failOn((request) => request[0] === "get_gamma_deposit")
 
-    const result = await runSn51(connector)
+    const result = await runSn51(chain)
 
     expect(result.success.map(({ address, values }) => [address, values])).toEqual([
       [
         SN51_LENDER,
-        [deposit(SN51_LENDER, "204530599", null), deposit(SN51_BORROWER, "198130878", null)],
+        [
+          deposit(SN51_LENDER, "204530599", null),
+          deposit(SN51_BORROWER, "198130878", null),
+          deposit(SN51_BORROWER_B, "198302656", null),
+        ],
       ],
     ])
-    expect(
-      result.errors.map(({ tokenId, address, error }) => [tokenId, address, error.message])
-    ).toEqual([
+    expect(errorMessages(result)).toEqual([
       [
         "bittensor:substrate-gamma:51",
         SN51_BORROWER,
         "Failed to read borrowed substrate-gamma on bittensor",
       ],
     ])
-    expect(vi.mocked(log.warn).mock.calls).toEqual([
-      ["Failed to read borrowed gamma on bittensor", { err: rpcDown }],
+  })
+
+  it("runs 5 funded calls and 2 borrowed calls for 15 accounts of which 5 fund and 2 borrow", async () => {
+    const { accounts, funders, borrowers, deposits } = fifteenGammaAccounts()
+    const chain = fakeGammaChain({ deposits })
+
+    const { success, errors } = await run(chain, accounts, { netuids: [51] })
+
+    expect(success.map(({ address }) => address)).toEqual([...funders, ...borrowers])
+    expect(errors).toEqual([])
+    expect(chain.takeRequests().slice(4)).toEqual([
+      ...funders.map((funder) => ["get_gamma_deposits_for_coldkey", funder]),
+      ...borrowers.map((borrower) => ["get_gamma_deposit", 51, borrower]),
     ])
   })
 })

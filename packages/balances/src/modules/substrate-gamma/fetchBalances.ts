@@ -1,27 +1,56 @@
 import type { IChainConnectorDot } from "@talismn/chain-connectors"
-import { subGammaTokenId } from "@talismn/chaindata-provider"
-import { uniq, uniqBy } from "lodash-es"
+import { uniq } from "lodash-es"
 
 import log from "../../log"
-import type { IBalance } from "../../types"
-import type { FetchBalanceErrors, IBalanceModule } from "../../types/IBalanceModule"
+import type { MiniMetadata } from "../../types"
+import type { FetchBalanceResults, IBalanceModule } from "../../types/IBalanceModule"
 import { fetchBestBlockHash, getBalanceDefs } from "../shared"
 import type { BalanceDef } from "../shared/types"
-import {
-  fetchGammaHotkeyOwners,
-  fetchHeldGammaDeposits,
-  fetchMetadataRpcAt,
-  fetchOwnedGammaDeposits,
-} from "./chain"
+import { fetchBorrowedGammaDeposits, fetchMetadataRpcAt, fetchOwnedGammaDeposits } from "./chain"
 import { MODULE_TYPE } from "./config"
-import { toGammaBalance } from "./deposits"
-import { toGammaToken } from "./fetchTokens"
 import { getMiniMetadata } from "./getMiniMetadata"
+import {
+  type GammaPlan,
+  type GammaReads,
+  mergeGammaReads,
+  NO_GAMMA_READS,
+  planGammaReads,
+  toGammaResults,
+} from "./reads"
+import {
+  type GammaPair,
+  type GammaStorage,
+  gammaSlotId,
+  readGammaKeyOwners,
+  readGammaStorage,
+} from "./storage"
 
 type GammaBalanceDef = BalanceDef<typeof MODULE_TYPE>
 
-const toErrors = (defs: GammaBalanceDef[], error: Error): FetchBalanceErrors =>
-  defs.map((def) => ({ tokenId: def.token.id, address: def.address, error }))
+/** The request is wrong or the chain has no gamma. Reported as it is, not as a failed fetch. */
+class GammaRequestError extends Error {
+  override name = "GammaRequestError"
+}
+
+export const toGammaPairs = (balanceDefs: GammaBalanceDef[]): GammaPair[] =>
+  balanceDefs.map(({ token, address }) => ({ netuid: token.netuid, account: address }))
+
+export const toGammaFailure = (
+  networkId: string,
+  balanceDefs: GammaBalanceDef[],
+  err: unknown
+): FetchBalanceResults => {
+  if (!(err instanceof GammaRequestError))
+    log.warn(`Failed to fetch balances for ${MODULE_TYPE}`, { err })
+  const error =
+    err instanceof GammaRequestError
+      ? err
+      : new Error(`Failed to fetch ${MODULE_TYPE} balances on ${networkId}`, { cause: err })
+  return {
+    success: [],
+    errors: balanceDefs.map(({ token, address }) => ({ tokenId: token.id, address, error })),
+  }
+}
 
 const upgradedMetadataRpcs = new Map<string, { specVersion: number; data: `0x${string}` | null }>()
 
@@ -41,6 +70,93 @@ const getUpgradedMetadataRpc = async (
   return data
 }
 
+type GammaRequest = {
+  connector: IChainConnectorDot
+  networkId: string
+  miniMetadata: MiniMetadata | undefined
+}
+
+/** The best block, and gamma metadata of the spec that block runs. */
+export const pinGammaBlock = async ({ connector, networkId, miniMetadata }: GammaRequest) => {
+  if (!miniMetadata) throw new GammaRequestError("Minimetadata is required for fetching balances")
+  if (miniMetadata.source !== MODULE_TYPE)
+    throw new GammaRequestError(`Invalid request: miniMetadata source is not ${MODULE_TYPE}`)
+  if (miniMetadata.chainId !== networkId)
+    throw new GammaRequestError(`Invalid request: Expected chainId is ${networkId}`)
+
+  const at = await fetchBestBlockHash(connector, networkId)
+  const { specVersion } = await connector.send<{ specVersion: number }>(
+    networkId,
+    "state_getRuntimeVersion",
+    [at]
+  )
+  const metadataRpc =
+    specVersion === miniMetadata.specVersion
+      ? miniMetadata.data
+      : await getUpgradedMetadataRpc(connector, networkId, specVersion, at)
+  if (!metadataRpc)
+    throw new GammaRequestError(`Spec ${specVersion} of ${networkId} has no ${MODULE_TYPE} support`)
+
+  return { connector, networkId, metadataRpc, at }
+}
+
+const runGammaPlan = async (
+  block: Awaited<ReturnType<typeof pinGammaBlock>>,
+  { funded, borrowed }: GammaPlan
+): Promise<GammaReads> => {
+  const [fundedDeposits, borrowedDeposits] = await Promise.all([
+    fetchOwnedGammaDeposits({ ...block, coldkeys: funded.map(({ account }) => account) }),
+    fetchBorrowedGammaDeposits({
+      ...block,
+      slots: borrowed.map(({ netuid, account }) => ({ netuid, hotkey: account })),
+    }),
+  ])
+  return {
+    funded: new Map(
+      funded.map(({ account, seen }) => [
+        account,
+        {
+          seen,
+          value:
+            fundedDeposits.get(account) ?? new Error(`No ${MODULE_TYPE} answer for ${account}`),
+        },
+      ])
+    ),
+    borrowed: new Map(
+      borrowed.map(({ netuid, account, seen }, i) => [
+        gammaSlotId(netuid, account),
+        { seen, value: borrowedDeposits[i] },
+      ])
+    ),
+  }
+}
+
+/**
+ * Brings the reads of `pairs` up to date at one best block: reads their storage, then runs only
+ * the runtime calls that storage shows are out of date. The returned reads are marked with the
+ * storage of that block, never with a storage push that the block may not hold yet.
+ */
+export const readGammaBalances = async (
+  request: GammaRequest,
+  pairs: GammaPair[],
+  reads: GammaReads,
+  refresh: boolean
+): Promise<{ reads: GammaReads; owners: GammaStorage["owners"] }> => {
+  const block = await pinGammaBlock(request)
+  const storage = await readGammaStorage(block, pairs)
+  const plan = planGammaReads(pairs, storage, reads, refresh)
+  const next = mergeGammaReads(
+    mergeGammaReads(reads, plan.settled),
+    await runGammaPlan(block, plan)
+  )
+  if (storage.fundedKeys) return { reads: next, owners: storage.owners }
+
+  const fundedKeys = [...next.funded.values()].flatMap(({ value }) =>
+    value instanceof Error ? [] : value.map(({ hotkey }) => hotkey)
+  )
+  return { reads: next, owners: await readGammaKeyOwners(block, uniq(fundedKeys)) }
+}
+
 export const fetchBalances: IBalanceModule<typeof MODULE_TYPE>["fetchBalances"] = async ({
   networkId,
   tokensWithAddresses,
@@ -50,99 +166,15 @@ export const fetchBalances: IBalanceModule<typeof MODULE_TYPE>["fetchBalances"] 
   if (!tokensWithAddresses.length) return { success: [], errors: [] }
 
   const balanceDefs = getBalanceDefs<typeof MODULE_TYPE>(tokensWithAddresses)
-  const failAll = (error: Error) => ({ success: [], errors: toErrors(balanceDefs, error) })
-
-  if (!miniMetadata) return failAll(new Error("Minimetadata is required for fetching balances"))
-  if (miniMetadata.source !== MODULE_TYPE)
-    return failAll(new Error(`Invalid request: miniMetadata source is not ${MODULE_TYPE}`))
-  if (miniMetadata.chainId !== networkId)
-    return failAll(new Error(`Invalid request: Expected chainId is ${networkId}`))
-
   try {
-    const at = await fetchBestBlockHash(connector, networkId)
-    const { specVersion } = await connector.send<{ specVersion: number }>(
-      networkId,
-      "state_getRuntimeVersion",
-      [at]
+    const { reads, owners } = await readGammaBalances(
+      { connector, networkId, miniMetadata },
+      toGammaPairs(balanceDefs),
+      NO_GAMMA_READS,
+      false
     )
-    const metadataRpc =
-      specVersion === miniMetadata.specVersion
-        ? miniMetadata.data
-        : await getUpgradedMetadataRpc(connector, networkId, specVersion, at)
-    if (!metadataRpc)
-      return failAll(new Error(`Spec ${specVersion} of ${networkId} has no ${MODULE_TYPE} support`))
-
-    const depositsByColdkey = await fetchOwnedGammaDeposits({
-      connector,
-      networkId,
-      metadataRpc,
-      coldkeys: uniq(balanceDefs.map((def) => def.address)),
-      at,
-    })
-
-    const fundedDeposits = [...depositsByColdkey.values()]
-      .flatMap((deposits) => (deposits instanceof Error ? [] : deposits))
-      .filter(({ balance }) => balance > 0n)
-    const hotkeyOwners = await fetchGammaHotkeyOwners({
-      connector,
-      networkId,
-      metadataRpc,
-      hotkeys: uniq(fundedDeposits.map(({ hotkey }) => hotkey)),
-      at,
-    })
-    const held = await fetchHeldGammaDeposits({
-      connector,
-      networkId,
-      metadataRpc,
-      slots: uniqBy(
-        balanceDefs.map((def) => ({ netuid: def.token.netuid, hotkey: def.address })),
-        ({ netuid, hotkey }) => `${netuid}:${hotkey}`
-      ),
-      at,
-    })
-
-    const success: IBalance[] = []
-    const errors: FetchBalanceErrors = []
-    for (const def of balanceDefs) {
-      const deposits = depositsByColdkey.get(def.address)
-      if (deposits instanceof Error) {
-        errors.push({ tokenId: def.token.id, address: def.address, error: deposits })
-        continue
-      }
-      const balance = toGammaBalance(
-        def.address,
-        def.token.id,
-        (deposits ?? []).filter(({ netuid }) => netuid === def.token.netuid),
-        hotkeyOwners,
-        held?.find(({ netuid, hotkey }) => netuid === def.token.netuid && hotkey === def.address) ??
-          null
-      )
-      if (balance) success.push(balance)
-      // An error keeps a stored borrowed-only balance as stale; no result would delete it.
-      else if (!held)
-        errors.push({
-          tokenId: def.token.id,
-          address: def.address,
-          error: new Error(`Failed to read borrowed ${MODULE_TYPE} on ${networkId}`),
-        })
-    }
-
-    const requestedTokenIds = new Set(balanceDefs.map((def) => def.token.id))
-    const unknownNetuids = new Set(
-      fundedDeposits
-        .filter(({ netuid }) => !requestedTokenIds.has(subGammaTokenId(networkId, netuid)))
-        .map(({ netuid }) => netuid)
-    )
-
-    return {
-      success,
-      errors,
-      dynamicTokens: [...unknownNetuids].map((netuid) => toGammaToken(networkId, { netuid })),
-    }
+    return toGammaResults(networkId, balanceDefs, reads, owners)
   } catch (err) {
-    log.warn(`Failed to fetch balances for ${MODULE_TYPE}`, { err })
-    return failAll(
-      new Error(`Failed to fetch ${MODULE_TYPE} balances on ${networkId}`, { cause: err })
-    )
+    return toGammaFailure(networkId, balanceDefs, err)
   }
 }

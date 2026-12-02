@@ -1,4 +1,5 @@
-import { toHex } from "@polkadot-api/utils"
+import { AccountId } from "@polkadot-api/substrate-bindings"
+import { fromHex, toHex } from "@polkadot-api/utils"
 import type { IChainConnectorDot } from "@talismn/chain-connectors"
 import {
   compactMetadata,
@@ -6,6 +7,7 @@ import {
   getStorageKeyPrefix,
   parseMetadataRpc,
 } from "@talismn/scale"
+import { Bytes, Option } from "scale-ts"
 
 import { fixtureHex, fixtureJson, type StorageChangeSet } from "./index"
 
@@ -35,6 +37,29 @@ const DEPOSIT_PREFIX = getStorageKeyPrefix(PALLET, "GammaDeposits")
 const FUNDED_KEYS_PREFIX = getStorageKeyPrefix(PALLET, "ColdkeyGammaHotkeys")
 const OWNER_PREFIX = getStorageKeyPrefix(PALLET, "Owner")
 
+/** The deposits in a recorded `get_gamma_deposits_for_coldkey` response of spec 497 */
+export const recordedDeposits = (coldkey: string): ChainDeposit[] =>
+  (
+    fundedCall.value.dec(fixtureHex(`497.${coldkey}.bin.gz`)) as {
+      netuid: number
+      hotkey: string
+      deposit: {
+        coldkey: string
+        balance: bigint
+        daily_spend_cap?: { cap: bigint; bucket: [bigint, bigint] }
+      }
+      spendable: bigint
+    }[]
+  ).map(({ netuid, hotkey, deposit, spendable }) => ({
+    netuid,
+    hotkey,
+    coldkey: deposit.coldkey,
+    balance: deposit.balance,
+    spendable,
+    cap: deposit.daily_spend_cap?.cap,
+    bucket: deposit.daily_spend_cap?.bucket,
+  }))
+
 /** The key owners recorded with the deposits of these coldkeys, by key */
 export const recordedOwnerLinks = (coldkeys: string[]): Record<string, string> =>
   Object.fromEntries(
@@ -52,6 +77,9 @@ export const recordedOwnerLinks = (coldkeys: string[]): Record<string, string> =
       )
     )
   )
+
+export const metadataAtVersion = (name: string) =>
+  toHex(Option(Bytes()).enc(fromHex(fixtureHex(name))))
 
 /** Spec 497 gamma mini-metadata that keeps only these `SubtensorModule` storage items */
 export const gammaMetadataWith = (items: string[]) => {
@@ -85,7 +113,8 @@ type Subscription = {
  * A chain that holds gamma deposits and key owners, behind a connector that records every request
  * in words. It answers storage reads, storage subscriptions and both gamma runtime calls from the
  * same deposits. It pushes a subscription's every value first, then only the values a `set`
- * changes. A read or a call that is not pinned to `AT` throws.
+ * changes. A read or a call that is not pinned to `AT` throws. While `holdBestBlock` is on, reads
+ * and calls answer from the chain as it was, the way a best block behind a pushed change does.
  */
 export const fakeGammaChain = ({
   deposits = [],
@@ -100,18 +129,21 @@ export const fakeGammaChain = ({
   specVersion?: number
   metadata?: () => string
 } = {}) => {
-  const state = { deposits, owners, specVersion }
+  type State = { deposits: ChainDeposit[]; owners: Record<string, string>; specVersion: number }
+  const state: State = { deposits, owners, specVersion }
+  let heldBestBlock: State | null = null
+  const bestBlock = () => heldBestBlock ?? state
   const requests: unknown[][] = []
   const subscriptions = new Set<Subscription>()
   let isFailing = (_request: unknown[]): boolean => false
 
-  const readKey = (key: string): { words: string; value: () => string | null } => {
+  const readKey = (key: string): { words: string; value: (from: State) => string | null } => {
     if (key.startsWith(DEPOSIT_PREFIX)) {
       const [netuid, hotkey] = depositStorage.keys.dec(key) as [number, string]
       return {
         words: `deposit ${netuid} ${hotkey}`,
-        value: () => {
-          const deposit = state.deposits.find((d) => d.netuid === netuid && d.hotkey === hotkey)
+        value: (from) => {
+          const deposit = from.deposits.find((d) => d.netuid === netuid && d.hotkey === hotkey)
           return deposit
             ? toHex(
                 depositStorage.value.enc({
@@ -128,8 +160,8 @@ export const fakeGammaChain = ({
       const [netuid, coldkey] = fundedKeysStorage.keys.dec(key) as [number, string]
       return {
         words: `funded keys ${netuid} ${coldkey}`,
-        value: () => {
-          const keys = state.deposits
+        value: (from) => {
+          const keys = from.deposits
             .filter((d) => d.netuid === netuid && d.coldkey === coldkey)
             .map((d) => d.hotkey)
           return keys.length ? toHex(fundedKeysStorage.value.enc(keys)) : null
@@ -140,8 +172,8 @@ export const fakeGammaChain = ({
       const [hotkey] = ownerStorage.keys.dec(key) as [string]
       return {
         words: `owner ${hotkey}`,
-        value: () => {
-          const owner = state.owners[hotkey]
+        value: (from) => {
+          const owner = from.owners[hotkey]
           return owner ? toHex(ownerStorage.value.enc(owner)) : null
         },
       }
@@ -171,7 +203,7 @@ export const fakeGammaChain = ({
 
   const push = (subscription: Subscription) => {
     const changes = subscription.keys.flatMap((key): [string, string | null][] => {
-      const value = readKey(key).value()
+      const value = readKey(key).value(state)
       if (subscription.pushed.has(key) && subscription.pushed.get(key) === value) return []
       subscription.pushed.set(key, value)
       return [[key, value]]
@@ -188,13 +220,13 @@ export const fakeGammaChain = ({
       if (method === "state_getRuntimeVersion") {
         record([method])
         pinned(params[0])
-        return { specVersion: state.specVersion }
+        return { specVersion: bestBlock().specVersion }
       }
       if (method === "state_queryStorageAt") {
         const keys = (params[0] as string[]).map((key) => ({ key, ...readKey(key) }))
         record([method, ...keys.map(({ words }) => words)])
         pinned(params[1])
-        return [{ block: AT, changes: keys.map(({ key, value }) => [key, value()]) }]
+        return [{ block: AT, changes: keys.map(({ key, value }) => [key, value(bestBlock())]) }]
       }
       if (method === "state_call") {
         pinned(params[2])
@@ -207,14 +239,18 @@ export const fakeGammaChain = ({
           record(["get_gamma_deposits_for_coldkey", coldkey])
           return toHex(
             fundedCall.value.enc(
-              state.deposits.filter((d) => d.coldkey === coldkey).map(fundedInfo)
+              bestBlock()
+                .deposits.filter((d) => d.coldkey === coldkey)
+                .map(fundedInfo)
             )
           )
         }
         if (params[0] === "GammaRuntimeApi_get_gamma_deposit") {
           const [netuid, hotkey] = borrowedCall.args.dec(params[1] as string) as [number, string]
           record(["get_gamma_deposit", netuid, hotkey])
-          const deposit = state.deposits.find((d) => d.netuid === netuid && d.hotkey === hotkey)
+          const deposit = bestBlock().deposits.find(
+            (d) => d.netuid === netuid && d.hotkey === hotkey
+          )
           return toHex(borrowedCall.value.enc(deposit && fundedInfo(deposit)))
         }
       }
@@ -244,7 +280,7 @@ export const fakeGammaChain = ({
     /** Takes the requests recorded since the last call. */
     takeRequests: () => requests.splice(0),
     /** Changes the chain, then pushes the changed values to the subscriptions. */
-    set: (change: Partial<typeof state>) => {
+    set: (change: Partial<State>) => {
       Object.assign(state, change)
       for (const subscription of subscriptions) push(subscription)
     },
@@ -252,9 +288,40 @@ export const fakeGammaChain = ({
     failOn: (matches: (request: unknown[]) => boolean) => {
       isFailing = matches
     },
+    holdBestBlock: (hold: boolean) => {
+      heldBestBlock = hold ? { ...state } : null
+    },
+    /** Pushes every value of every subscription again, as a reconnected endpoint does. */
+    reconnect: () => {
+      for (const subscription of subscriptions) {
+        subscription.pushed.clear()
+        push(subscription)
+      }
+    },
     /** Fails every subscription the way a connector reports a lost endpoint. */
     failSubscriptions: (error: Error) => {
       for (const subscription of subscriptions) subscription.callback(error, null)
     },
   }
+}
+
+const fakeAccount = (seed: number) => AccountId().dec(new Uint8Array(32).fill(seed))
+
+/**
+ * 15 accounts on subnet 51. 5 fund their own address. The first of those also funds a borrower of
+ * the 15, and the second funds an API key outside them. A lender outside them funds a second
+ * borrower.
+ */
+export const fifteenGammaAccounts = () => {
+  const accounts = Array.from({ length: 15 }, (_, i) => fakeAccount(i + 1))
+  const funders = accounts.slice(0, 5)
+  const borrowers = accounts.slice(5, 7)
+  const apiKey = fakeAccount(17)
+  const deposits: ChainDeposit[] = [
+    ...funders.map((funder) => ({ netuid: 51, hotkey: funder, coldkey: funder, balance: 5n })),
+    { netuid: 51, hotkey: borrowers[0], coldkey: funders[0], balance: 7n },
+    { netuid: 51, hotkey: borrowers[1], coldkey: fakeAccount(16), balance: 7n },
+    { netuid: 51, hotkey: apiKey, coldkey: funders[1], balance: 9n },
+  ]
+  return { accounts, funders, borrowers, apiKey, newKey: fakeAccount(18), deposits }
 }
