@@ -13,33 +13,71 @@ import { connectFinney, FINNEY_RPC } from "./gammaAccounts"
 import { log } from "./log"
 
 const NETWORK_ID = "bittensor"
-const COLDKEYS = [
-  "5Fo2v1deBHBzANPFNHf9rCYfGcgSLy8PbPJUg4vwqCN1wzG3",
-  "5CLWmDjLwkDtLQ86y9aiwfzrUCrtnnSWS9oEXianj2jMDCAo",
-  "5DbyUgRHKtebU6QwbyNpYHiUqLDAZ9xHo12A84U9ER228JDM",
-  /** funds an SN117 API key that is linked to another coldkey */
-  "5CcGQCrAR5ktztYHRcj5izk5jmxSVdxbTdTxAva428iC83Qp",
-  /** funds SN51 deposits on its own key and on the next two, which borrow them */
-  "5CcU6DRpocLUWYJHuNLjB4gGyHJrkWuruQD5XFbRYffCfSAP",
+/** funds SN51 deposits on its own key and on the two borrowers' keys */
+const LENDER = "5CcU6DRpocLUWYJHuNLjB4gGyHJrkWuruQD5XFbRYffCfSAP"
+const BORROWERS = [
   "5G24oH9LoJkBDuR4Hm7EUWiy2rPrsUSCTzY7fRcmxQNu6R1C",
   "5Cou1EAFXrBYm74AQwE5N6zYWK1ZHrkPdDVYdeKWfKJrrNyD",
 ]
-const WINDOW_MS = Number(process.env.GAMMA_WINDOW_MS ?? 65_000)
+/** 15 accounts, none with a daily cap above zero: 4 fund gamma, 2 borrow it, 9 hold none */
+const COLDKEYS = [
+  "5Fo2v1deBHBzANPFNHf9rCYfGcgSLy8PbPJUg4vwqCN1wzG3",
+  /** funds a paused deposit */
+  "5CLWmDjLwkDtLQ86y9aiwfzrUCrtnnSWS9oEXianj2jMDCAo",
+  /** funds an SN117 API key that is linked to another coldkey */
+  "5CcGQCrAR5ktztYHRcj5izk5jmxSVdxbTdTxAva428iC83Qp",
+  LENDER,
+  ...BORROWERS,
+  "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+  "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
+  "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y",
+  "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+  "5HGjWAeFDfFCWPsjFQdVV2Msvz2XtMktvgocEZcCj68kUMaw",
+  "5CiPPseXPECbkjWCa6MnjNokrgYjMqmKndv2rSnekmSK2DjL",
+  "5C62Ck4UrFPiBtoCmeSrgF7x9yv9mn38446dhCpsi2mLHiFT",
+  "5C7LYpP2ZH3tpKbvVvwiVe54AapxErdPBbvkYhe6y9ZBkqWt",
+  "5CBHb3LfgN2Shc25gnSHwpvNCPZMe6QAaFR77C5nkVvkAK1o",
+]
+/** funds deposits with a daily cap above zero, which the timer refreshes. Added by GAMMA_CAPPED=1. */
+const CAPPED_COLDKEY = "5DbyUgRHKtebU6QwbyNpYHiUqLDAZ9xHo12A84U9ER228JDM"
+/** the timer first ticks 30 s after the subscription starts */
+const FIRST_SNAPSHOT_MS = 29_000
+const QUIET_MS = 60_000
 
 const countRequests = (connector: ChainConnectorDotStub) => {
   const counts: Record<string, number> = {}
-  const send = connector.send.bind(connector)
-  connector.send = ((networkId: string, method: string, params: unknown[], ...rest: unknown[]) => {
+  const count = (method: string, params: unknown[]) => {
     const key = method === "state_call" ? `state_call ${params[0]}` : method
     counts[key] = (counts[key] ?? 0) + 1
+  }
+  const send = connector.send.bind(connector)
+  connector.send = ((networkId: string, method: string, params: unknown[], ...rest: unknown[]) => {
+    count(method, params)
     return send(networkId, method, params, ...(rest as []))
   }) as typeof connector.send
+  const subscribe = connector.subscribe.bind(connector)
+  connector.subscribe = ((networkId, method, responseMethod, params, callback, timeout) => {
+    count(method, [])
+    return subscribe(
+      networkId,
+      method,
+      responseMethod,
+      params,
+      (error, result) => {
+        count(`${responseMethod} push`, [])
+        callback(error, result)
+      },
+      timeout
+    )
+  }) as typeof connector.subscribe
   return () => {
     const taken = { ...counts }
     for (const key of Object.keys(counts)) delete counts[key]
     return taken
   }
 }
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const printBalances = ({ success, errors, dynamicTokens }: FetchBalanceResults) => {
   log.log(
@@ -103,34 +141,47 @@ const main = async () => {
     )
     for (const token of tokens) log.log(`  ${token.id} ${token.symbol} "${token.name}"`)
 
-    const tokensWithAddresses = tokens.map((token) => [token, COLDKEYS] as [typeof token, string[]])
+    const coldkeys = process.env.GAMMA_CAPPED ? [...COLDKEYS, CAPPED_COLDKEY] : COLDKEYS
+    const tokensWithAddresses = tokens.map((token) => [token, coldkeys] as [typeof token, string[]])
     const balances = await SubGammaBalanceModule.fetchBalances({
       networkId: NETWORK_ID,
       tokensWithAddresses,
       connector,
       miniMetadata,
     })
-    log.log(`fetchBalances for ${COLDKEYS.length} coldkeys, requests`, takeRequests())
+    log.log(`fetchBalances for ${coldkeys.length} coldkeys, requests`, takeRequests())
     printBalances(balances)
 
-    const windowStart = performance.now()
-    const emits: number[] = []
+    const start = performance.now()
+    const emits: FetchBalanceResults[] = []
     const subscription = SubGammaBalanceModule.subscribeBalances({
       networkId: NETWORK_ID,
       tokensWithAddresses,
       connector,
       miniMetadata,
     }).subscribe((results) => {
-      emits.push(Math.round(performance.now() - windowStart))
-      log.log(`emit at ${emits.at(-1)} ms`)
-      printBalances(results)
+      emits.push(results)
+      log.log(`emit at ${Math.round(performance.now() - start)} ms`)
     })
-    await new Promise((resolve) => setTimeout(resolve, WINDOW_MS))
-    subscription.unsubscribe()
+    await sleep(FIRST_SNAPSHOT_MS)
     log.log(
-      `subscribeBalances ${WINDOW_MS} ms window: ${emits.length} emits, requests`,
+      `subscribeBalances for ${coldkeys.length} coldkeys, first ${FIRST_SNAPSHOT_MS} ms: ${emits.length} emits, requests`,
       takeRequests()
     )
+    await sleep(QUIET_MS)
+    subscription.unsubscribe()
+    log.log(
+      `subscribeBalances, following ${QUIET_MS} ms: ${emits.length} emits in all, requests`,
+      takeRequests()
+    )
+    const last = emits.at(-1)
+    if (last) {
+      const operators = [LENDER, ...BORROWERS]
+      printBalances({
+        success: last.success.filter(({ address }) => operators.includes(address)),
+        errors: last.errors.filter(({ address }) => operators.includes(address)),
+      })
+    }
 
     try {
       SubGammaBalanceModule.getTransferCallData({
