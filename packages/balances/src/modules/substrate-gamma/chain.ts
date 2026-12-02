@@ -45,6 +45,7 @@ const PALLET = "SubtensorModule"
 const SUBNET_GAMMA_ENABLED = "SubnetGammaEnabled"
 const GAMMA_DEPOSITS = "GammaDeposits"
 const OWNER = "Owner"
+const COLDKEY_GAMMA_HOTKEYS = "ColdkeyGammaHotkeys"
 const SUBNET_INFO_API = "SubnetInfoRuntimeApi"
 const ALL_DYNAMIC_INFO = "get_all_dynamic_info"
 
@@ -271,7 +272,12 @@ export const compactGammaMetadata = ({
       ?.methods.map(({ name }) => name) ?? []
   compactMetadata(
     metadata,
-    [{ pallet: PALLET, items: ["GammaEnabled", SUBNET_GAMMA_ENABLED, GAMMA_DEPOSITS, OWNER] }],
+    [
+      {
+        pallet: PALLET,
+        items: ["GammaEnabled", SUBNET_GAMMA_ENABLED, GAMMA_DEPOSITS, COLDKEY_GAMMA_HOTKEYS, OWNER],
+      },
+    ],
     [
       { runtimeApi: RUNTIME_API, methods: gammaMethods },
       { runtimeApi: SUBNET_INFO_API, methods: [ALL_DYNAMIC_INFO] },

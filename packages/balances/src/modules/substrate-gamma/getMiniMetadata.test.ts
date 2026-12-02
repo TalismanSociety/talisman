@@ -43,7 +43,10 @@ describe("substrate-gamma getMiniMetadata", () => {
         ],
       ],
       storage: [
-        ["SubtensorModule", ["Owner", "GammaEnabled", "SubnetGammaEnabled", "GammaDeposits"]],
+        [
+          "SubtensorModule",
+          ["Owner", "GammaEnabled", "SubnetGammaEnabled", "GammaDeposits", "ColdkeyGammaHotkeys"],
+        ],
       ],
     })
     expect(miniMetadata.data.length).toBeLessThan(10_000)
