@@ -138,6 +138,7 @@ export function createPhishingDetector(list: MetaMaskPhishingList): PhishingDete
     withoutTld: withoutTld(labels),
   }))
   const blockedPaths = buildPathTrie(list.blocklistPaths)
+  const { tolerance } = list
 
   return (url) => {
     const cid = url.match(IPFS_CID)?.[0]
@@ -157,10 +158,10 @@ export function createPhishingDetector(list: MetaMaskPhishingList): PhishingDete
     const blocked = blocklist.find((domain) => isSameOrSubdomain(host, domain))
     if (blocked) return { result: true, match: toDomain(blocked) }
 
-    if (list.tolerance > 0) {
+    if (tolerance > 0) {
       const hostWithoutTld = withoutTld(host).replace(/^www\./u, "")
       const lookalike = fuzzyTargets.find(
-        (target) => distance(hostWithoutTld, target.withoutTld) <= list.tolerance
+        (target) => distance(hostWithoutTld, target.withoutTld) <= tolerance
       )
       if (lookalike) return { result: true, match: lookalike.domain }
     }

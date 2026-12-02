@@ -222,7 +222,7 @@ it("Keeps the current list when a refresh serves a malformed path entry", async 
           }),
           { status: 200, headers: { etag: "mm-etag-malformed" } }
         )
-      : new Response("", { status: 304 })
+      : new Response(null, { status: 304 })
   )
   await refreshPhishingLists()
 
