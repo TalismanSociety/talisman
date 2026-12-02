@@ -39,6 +39,7 @@ function isValidMetamaskList(data: unknown): data is MetaMaskPhishingList {
     Array.isArray(obj.blocklist) &&
     obj.blocklist.length > 0 &&
     Array.isArray(obj.blocklistPaths) &&
+    obj.blocklistPaths.every((path) => typeof path === "string") &&
     Array.isArray(obj.fuzzylist) &&
     Array.isArray(obj.allowlist) &&
     typeof obj.tolerance === "number" &&
