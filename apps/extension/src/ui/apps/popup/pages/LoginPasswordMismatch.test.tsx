@@ -61,6 +61,17 @@ describe("lock screen when the password doesn't open the accounts", () => {
   })
   afterEach(cleanup)
 
+  it("keeps the lock screen open on a wrong password", async () => {
+    const close = vi.spyOn(window, "close").mockImplementation(() => {})
+    authenticate.mockResolvedValueOnce("incorrect")
+    await renderLogin()
+    await submitPassword("Enter password", "wrong password")
+
+    expect(await screen.findByText("Talisman access denied")).toBeTruthy()
+    expect(close).not.toHaveBeenCalled()
+    close.mockRestore()
+  })
+
   it("asks for another password instead of opening the wallet", async () => {
     await reachMismatchScreen()
 

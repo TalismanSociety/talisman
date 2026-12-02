@@ -178,6 +178,33 @@ describe("App handler quick unlock", () => {
     expect(await messageSender("pri(app.quickUnlock.getCredentialInfo)", null)).toBeNull()
   })
 
+  test("keeps the enrollment when the keyring can't save the password, so a retry unlocks", async () => {
+    const prfOutput = randomPrfOutput()
+    await messageSender("pri(app.quickUnlock.enroll)", enrollRequest(prfOutput))
+    await messageSender("pri(app.lock)", null)
+    const hashedPw = await extensionStores.password.transformPassword(password)
+    await extensionStores.password.set(await unlockRecordFor(hashedPw))
+    await keyringStore.reset()
+
+    const setLocalStorageItems = vi.mocked(chrome.storage.local.set)
+    const storeItems = setLocalStorageItems.getMockImplementation()
+    assert(storeItems, "chrome.storage.local.set has no implementation")
+    setLocalStorageItems.mockImplementation((items, callback) =>
+      "keyring" in items
+        ? Promise.reject(new Error("storage write failed"))
+        : storeItems(items, callback)
+    )
+    try {
+      expect(await messageSender("pri(app.quickUnlock.authenticate)", { prfOutput })).toBe("failed")
+    } finally {
+      setLocalStorageItems.mockImplementation(storeItems)
+    }
+
+    expect(extensionStores.password.isLoggedIn.value).toBe("FALSE")
+    expect(await messageSender("pri(app.quickUnlock.getCredentialInfo)", null)).not.toBeNull()
+    expect(await messageSender("pri(app.quickUnlock.authenticate)", { prfOutput })).toBe("success")
+  })
+
   test("clears the enrollment when the password changes", async () => {
     await messageSender("pri(app.quickUnlock.enroll)", enrollRequest(randomPrfOutput()))
 

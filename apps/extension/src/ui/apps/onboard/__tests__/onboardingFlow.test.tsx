@@ -21,6 +21,8 @@ vi.mock("../routes/Privacy", () => ({ PrivacyPage: () => <div>privacy</div> }))
 vi.mock("../routes/Success", () => ({ SuccessPage: () => <div>success</div> }))
 vi.mock("../components/OnboardStageWrapper", () => ({ OnboardStageWrapper: () => <Outlet /> }))
 
+import { api } from "@ui/api"
+
 import Provider, { useOnboard } from "../context"
 import OnboardingRoutes from "../routes"
 
@@ -95,6 +97,21 @@ describe("the password step after a password was submitted", () => {
     await settlePasswordCheck()
 
     expect(onboard.passwordExists).toBe(false)
+  })
+
+  it("offers to continue when a failed submit still saved the password in the keyring", async () => {
+    await chrome.storage.local.set({ keyring: { passwordCheck: null } })
+    vi.mocked(api.onboardCreatePassword).mockImplementationOnce(async () => {
+      await chrome.storage.local.set({ keyring: { passwordCheck: "check" } })
+      throw new Error("session write failed")
+    })
+    render(<Onboarding path="/password" />)
+    await settlePasswordCheck()
+    expect(onboard.passwordExists).toBe(false)
+
+    await act(() => expect(onboard.createPassword("password A", "password A")).rejects.toThrow())
+
+    expect(onboard.passwordExists).toBe(true)
   })
 
   it("offers to continue once the keyring saved the password", async () => {

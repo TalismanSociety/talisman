@@ -148,6 +148,19 @@ describe("unlocking when the unlock record and the keyring disagree", () => {
   })
 })
 
+describe("first unlock when the earlier unlock record and the keyring share the password", () => {
+  beforeEach(() =>
+    seedWallet({ unlockRecordPassword: "password A", keyringPassword: "password A" })
+  )
+
+  test("refuses a typo as an incorrect password, and keeps the record", async () => {
+    expect(await unlock("password a")).toBe("incorrect")
+    expect(await passwordStore.get("secret")).toBeDefined()
+
+    expect(await unlock("password A")).toBe("unlocked")
+  })
+})
+
 describe("first unlock when the earlier unlock record can't be deleted", () => {
   beforeEach(() =>
     seedWallet({ unlockRecordPassword: "password A", keyringPassword: "password A" })
@@ -165,6 +178,7 @@ describe("first unlock when the earlier unlock record can't be deleted", () => {
     await lock()
     expect(await unlock("password A")).toBe("unlocked")
     expect(await passwordStore.get("secret")).toBeUndefined()
+    expect(await passwordStore.get("check")).toBeUndefined()
   })
 })
 
@@ -179,7 +193,10 @@ describe("onboarding", () => {
     messageSender("pri(app.onboardCreatePassword)", { pass, passConfirm: pass })
 
   test("saves the password in the keyring, even before any account exists", async () => {
+    await passwordStore.set({ secret: "earlier", check: "earlier" })
     expect(await createPassword("password A")).toBe(true)
+    expect(await passwordStore.get("secret")).toBeUndefined()
+    expect(await passwordStore.get("check")).toBeUndefined()
 
     const keyring = await storedKeyring()
     expect(keyring.hasPassword()).toBe(true)
@@ -247,6 +264,18 @@ describe("onboarding again", () => {
     ).toBe(true)
   })
 
+  test("keeps the password settings when the keyring has another password", async () => {
+    const keyring = Keyring.create()
+    await keyring.initializePassword("password A")
+    await keyringStore.restore(keyring.toJson(), "password A", "password A")
+    await passwordStore.replace({ isTrimmed: true, isHashed: false })
+
+    await expect(createPassword("password B")).rejects.toThrow("The keyring has another password")
+
+    expect(await passwordStore.get()).toMatchObject({ isTrimmed: true, isHashed: false })
+    expect(await passwordStore.get("salt")).toBeUndefined()
+  })
+
   test("saves one password when it is submitted twice at once", async () => {
     vi.mocked(genSalt as (rounds?: number) => Promise<string>)
       .mockResolvedValueOnce("salt-first")
@@ -274,6 +303,19 @@ describe("password change", () => {
 
   const changePassword = (currentPw: string, newPw: string) =>
     messageSender("pri(app.changePassword.subscribe)", { currentPw, newPw, newPwConfirm: newPw })
+
+  test("deletes an earlier unlock record that an unlock couldn't delete", async () => {
+    await seedWallet({ unlockRecordPassword: "password A", keyringPassword: "password A" })
+    await failStorageWrites(
+      (items) => "password" in items,
+      () => unlock("password A")
+    )
+    expect(await passwordStore.get("secret")).toBeDefined()
+
+    expect(await changePassword("password A", "password B")).toBe(true)
+    expect(await passwordStore.get("secret")).toBeUndefined()
+    expect(await passwordStore.get("check")).toBeUndefined()
+  })
 
   test("locks the wallet when the new session fails to start, and the new password opens it", async () => {
     vi.spyOn(sessionStorage, "set").mockRejectedValueOnce(new Error("session write failed"))
@@ -309,6 +351,7 @@ describe("first unlock of a wallet whose keyring holds no keys", () => {
   test("moves the unlock record's password into the keyring", async () => {
     expect(await unlock("password A")).toBe("unlocked")
     expect(await passwordStore.get("secret")).toBeUndefined()
+    expect(await passwordStore.get("check")).toBeUndefined()
 
     const keyring = await storedKeyring()
     expect(await keyring.verifyPassword(await passwordStore.transformPassword("password A"))).toBe(
@@ -365,6 +408,7 @@ describe("first unlock when the record can't be deleted after the move", () => {
     await lock()
     expect(await unlock("password A")).toBe("unlocked")
     expect(await passwordStore.get("secret")).toBeUndefined()
+    expect(await passwordStore.get("check")).toBeUndefined()
   })
 })
 
@@ -432,6 +476,20 @@ describe("first unlock of a wallet older than v1.19", () => {
       "account:0x01": {
         ...legacyAccount,
         meta: { name: "Imported Account", origin: "SEED" },
+      },
+      "account:0x02": {
+        address: "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y",
+        ...encryptPjsKeystore(
+          Uint8Array.from([
+            ...PKCS8_HEADER,
+            ...crypto.getRandomValues(new Uint8Array(64)),
+            ...PKCS8_DIVIDER,
+            ...crypto.getRandomValues(new Uint8Array(32)),
+          ]),
+          ["pkcs8", "sr25519"],
+          "password B"
+        ),
+        meta: { name: "Another Imported Account", origin: "SEED" },
       },
     })
 
