@@ -68,6 +68,10 @@ export default class AppHandler extends ExtensionHandler {
       : await this.stores.password.hashNewPassword(pass)
     assert(hashedPw, "Password creation failed")
 
+    assert(
+      (await keyringStore.checkPassword(hashedPw)) !== "mismatched",
+      "The keyring has another password"
+    )
     await this.stores.password.saveSettings({ isTrimmed: false, isHashed: true, salt })
     await keyringStore.initialisePassword(hashedPw)
     await this.stores.password.setPassword(hashedPw, "onboarding")

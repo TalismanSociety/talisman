@@ -29,13 +29,26 @@ const useAppOnboardProvider = () => {
     setData((prev) => ({ ...prev, ...fields }))
   }, [])
 
-  const createPassword = useCallback(async (password: string, passwordConfirm: string) => {
-    if (!password || !passwordConfirm) throw new Error("Password is not set")
-
-    const result = await api.onboardCreatePassword(password, passwordConfirm)
-    if (!result) throw new Error("Failed to set password")
-    return result
+  const readPasswordExists = useCallback(async () => {
+    const { keyring } = await chrome.storage.local.get("keyring")
+    setPasswordExists(!!(keyring as KeyringStorage | undefined)?.passwordCheck)
   }, [])
+
+  const createPassword = useCallback(
+    async (password: string, passwordConfirm: string) => {
+      if (!password || !passwordConfirm) throw new Error("Password is not set")
+
+      try {
+        const result = await api.onboardCreatePassword(password, passwordConfirm)
+        if (!result) throw new Error("Failed to set password")
+        return result
+      } catch (error) {
+        await readPasswordExists()
+        throw error
+      }
+    },
+    [readPasswordExists]
+  )
 
   const reset = useCallback(() => {
     setData(DEFAULT_DATA)
@@ -67,9 +80,7 @@ const useAppOnboardProvider = () => {
   // handle case where user has navigated back, and a password already exists in the store
   // biome-ignore lint/correctness/useExhaustiveDependencies: legacy
   useEffect(() => {
-    chrome.storage.local.get("keyring").then(({ keyring }) => {
-      setPasswordExists(!!(keyring as KeyringStorage | undefined)?.passwordCheck)
-    })
+    readPasswordExists()
   }, [stage])
 
   useEffect(() => {
