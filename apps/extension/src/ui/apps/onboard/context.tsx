@@ -1,5 +1,5 @@
-import { passwordStore } from "@core/domains/app/store.password"
 import { settingsStore } from "@core/domains/app/store.settings"
+import type { KeyringStorage } from "@talismn/keyring"
 import { api } from "@ui/api"
 import { flows, useFlow } from "@ui/hooks/analytics/flows"
 import { useAppState, useIsOnboarded } from "@ui/state/app"
@@ -67,8 +67,8 @@ const useAppOnboardProvider = () => {
   // handle case where user has navigated back, and a password already exists in the store
   // biome-ignore lint/correctness/useExhaustiveDependencies: legacy
   useEffect(() => {
-    passwordStore.get("salt").then((salt) => {
-      setPasswordExists(!!salt)
+    chrome.storage.local.get("keyring").then(({ keyring }) => {
+      setPasswordExists(!!(keyring as KeyringStorage | undefined)?.passwordCheck)
     })
   }, [stage])
 

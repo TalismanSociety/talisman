@@ -12,9 +12,6 @@ vi.mock("@ui/state/app", () => ({
   useAppState: () => [app.onboarded, app.update],
   useIsOnboarded: () => false,
 }))
-vi.mock("@core/domains/app/store.password", () => ({
-  passwordStore: { get: () => Promise.resolve(undefined) },
-}))
 vi.mock("@core/domains/app/store.settings", () => ({ settingsStore: { set: vi.fn() } }))
 vi.mock("@ui/api", () => ({ api: { onboardCreatePassword: vi.fn() } }))
 
@@ -82,5 +79,31 @@ describe("onboarding analytics", () => {
     render(<Onboarding />)
 
     expect(trackFlowEvent).not.toHaveBeenCalled()
+  })
+})
+
+describe("the password step after a password was submitted", () => {
+  beforeEach(() => chrome.storage.local.clear())
+  afterEach(cleanup)
+
+  it("asks for the password again when only the salt was saved", async () => {
+    await chrome.storage.local.set({
+      password: { salt: "salt-13" },
+      keyring: { passwordCheck: null },
+    })
+    render(<Onboarding path="/password" />)
+    await settlePasswordCheck()
+
+    expect(onboard.passwordExists).toBe(false)
+  })
+
+  it("offers to continue once the keyring saved the password", async () => {
+    await chrome.storage.local.set({
+      password: { salt: "salt-13" },
+      keyring: { passwordCheck: "check" },
+    })
+    render(<Onboarding path="/password" />)
+
+    await waitFor(() => expect(onboard.passwordExists).toBe(true))
   })
 })
