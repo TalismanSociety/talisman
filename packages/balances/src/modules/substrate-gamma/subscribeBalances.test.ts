@@ -303,6 +303,59 @@ describe("substrate-gamma subscribeBalances", () => {
     subscription.unsubscribe()
   })
 
+  it("unsubscribes from the closed key and runs one funded call when a funder closes a deposit", async () => {
+    const chain = fakeGammaChain({ deposits })
+    const { emits, subscription } = subscribe(chain)
+    await settle()
+    chain.takeRequests()
+
+    chain.set({ deposits: deposits.filter(({ hotkey }) => hotkey !== apiKey) })
+    await settle()
+
+    expect(chain.takeRequests()).toEqual([
+      ["state_subscribeStorage", ...owners(f0, b0, f1, f2, f3, f4)],
+      ["state_unsubscribeStorage"],
+      ...PIN,
+      ["state_queryStorageAt", ...stage1([f1])],
+      ["state_queryStorageAt", ...owners(f1)],
+      ["get_gamma_deposits_for_coldkey", f1],
+    ])
+    expect(emits.map(view).at(-1)?.balances[1]).toEqual([f1, [[f1, 5n, "balance"]], null])
+    expect(emits).toHaveLength(2)
+    subscription.unsubscribe()
+  })
+
+  it("keeps the watched lent labels and warns when a read's second storage request fails, and reads again on the next tick", async () => {
+    const chain = fakeGammaChain({ deposits })
+    chain.failOn(
+      (request) => request[0] === "state_queryStorageAt" && request.includes(`owner ${f0}`)
+    )
+    const { emits, subscription } = subscribe(chain)
+    await settle()
+    chain.takeRequests()
+    chain.failOn(() => false)
+
+    expect(emits.map(view)).toEqual([{ balances: BALANCES, errors: [] }])
+    expect(vi.mocked(log.warn).mock.calls).toEqual([
+      [
+        "Failed to read gamma API key owners on bittensor: no deposit shows as lent",
+        { err: new Error("rpc down") },
+      ],
+    ])
+
+    await tick()
+    expect(chain.takeRequests()).toEqual([
+      ...PIN,
+      ["state_queryStorageAt", ...stage1([f1])],
+      ["state_queryStorageAt", `deposit 51 ${apiKey}`, ...owners(f1, apiKey)],
+      ["get_gamma_deposits_for_coldkey", f1],
+    ])
+    await tick()
+    expect(chain.takeRequests()).toEqual([])
+    expect(emits).toHaveLength(1)
+    subscription.unsubscribe()
+  })
+
   it("emits a deposit as balance when its key gets linked to the funder, without a request", async () => {
     const chain = fakeGammaChain({ deposits })
     const { emits, subscription } = subscribe(chain)
