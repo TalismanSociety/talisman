@@ -2,6 +2,7 @@ import "./common/polyfills"
 
 import {
   type FetchBalanceResults,
+  getGammaBorrowed,
   getGammaDeposits,
   SubGammaBalanceModule,
 } from "@talismn/balances"
@@ -18,6 +19,10 @@ const COLDKEYS = [
   "5DbyUgRHKtebU6QwbyNpYHiUqLDAZ9xHo12A84U9ER228JDM",
   /** funds an SN117 API key that is linked to another coldkey */
   "5CcGQCrAR5ktztYHRcj5izk5jmxSVdxbTdTxAva428iC83Qp",
+  /** funds SN51 deposits on its own key and on the next two, which borrow them */
+  "5CcU6DRpocLUWYJHuNLjB4gGyHJrkWuruQD5XFbRYffCfSAP",
+  "5G24oH9LoJkBDuR4Hm7EUWiy2rPrsUSCTzY7fRcmxQNu6R1C",
+  "5Cou1EAFXrBYm74AQwE5N6zYWK1ZHrkPdDVYdeKWfKJrrNyD",
 ]
 const WINDOW_MS = Number(process.env.GAMMA_WINDOW_MS ?? 65_000)
 
@@ -41,17 +46,19 @@ const printBalances = ({ success, errors, dynamicTokens }: FetchBalanceResults) 
     `balances ${success.length}, errors ${errors.length}, dynamic tokens ${dynamicTokens?.length ?? 0}`
   )
   for (const balance of success) {
-    const deposits = getGammaDeposits(balance, COLDKEYS)
+    const deposits = getGammaDeposits(balance)
     const sum = (list: typeof deposits) => list.reduce((total, { balance }) => total + balance, 0n)
     const lent = sum(deposits.filter(({ ownership }) => ownership === "lent"))
     log.log(`  ${balance.address} ${balance.tokenId} total ${sum(deposits)} lent ${lent}`)
-    for (const [i, deposit] of deposits.entries()) {
-      const { hotkey, balance: amount, spendable, dailySpendCap, status, ownership } = deposit
-      const meta = balance.values?.[i]?.meta as { hotkeyOwner?: string } | undefined
+    for (const { hotkey, balance: amount, spendable, dailySpendCap, status, ownership } of deposits)
       log.log(
-        `    ${hotkey} balance ${amount} spendable ${spendable} cap ${dailySpendCap} ${status} ${ownership} owner ${meta?.hotkeyOwner ?? "none"}`
+        `    ${hotkey} balance ${amount} spendable ${spendable} cap ${dailySpendCap} ${status} ${ownership}`
       )
-    }
+    const borrowed = getGammaBorrowed(balance)
+    if (borrowed)
+      log.log(
+        `    borrowed from ${borrowed.lender} balance ${borrowed.balance} spendable ${borrowed.spendable} cap ${borrowed.dailySpendCap} ${borrowed.status}`
+      )
   }
   for (const { tokenId, address, error } of errors)
     log.log(`  error ${address} ${tokenId}: ${error.message}`)

@@ -23,6 +23,8 @@ import { parseMetadataRpcCached } from "../shared/parseMetadataRpcCached"
 export type GammaDeposit = {
   netuid: number
   hotkey: string
+  /** the funder */
+  coldkey: string
   balance: bigint
   spendable: bigint
   dailySpendCap: bigint | null
@@ -38,6 +40,7 @@ export class GammaWireShapeError extends Error {
 
 const RUNTIME_API = "GammaRuntimeApi"
 const DEPOSITS_FOR_COLDKEY = "get_gamma_deposits_for_coldkey"
+const DEPOSIT = "get_gamma_deposit"
 const PALLET = "SubtensorModule"
 const SUBNET_GAMMA_ENABLED = "SubnetGammaEnabled"
 const GAMMA_DEPOSITS = "GammaDeposits"
@@ -45,47 +48,57 @@ const OWNER = "Owner"
 const SUBNET_INFO_API = "SubnetInfoRuntimeApi"
 const ALL_DYNAMIC_INFO = "get_all_dynamic_info"
 
-const DepositsForColdkeySchema = z.array(
-  z.object({
-    netuid: z.number(),
-    hotkey: z.string(),
-    deposit: z.object({
-      coldkey: z.string(),
-      balance: z.bigint(),
-      daily_spend_cap: z.object({ cap: z.bigint() }).optional(),
-    }),
-    spendable: z.bigint(),
-  })
-)
+const StoredDepositSchema = z.object({
+  coldkey: z.string(),
+  balance: z.bigint(),
+  daily_spend_cap: z.object({ cap: z.bigint() }).optional(),
+})
 
-const parseDepositsForColdkey = (coldkey: string, decoded: unknown): GammaDeposit[] => {
-  const parsed = DepositsForColdkeySchema.safeParse(decoded)
+const DepositInfoSchema = z.object({
+  netuid: z.number(),
+  hotkey: z.string(),
+  deposit: StoredDepositSchema,
+  spendable: z.bigint(),
+})
+
+const DepositsForColdkeySchema = z.array(DepositInfoSchema)
+
+const parseWireShape = <T extends z.ZodType>(method: string, schema: T, decoded: unknown) => {
+  const parsed = schema.safeParse(decoded)
   if (!parsed.success)
-    throw new GammaWireShapeError(DEPOSITS_FOR_COLDKEY, z.prettifyError(parsed.error), {
-      cause: parsed.error,
-    })
-
-  return parsed.data.map(({ netuid, hotkey, deposit, spendable }) => {
-    if (!isAddressEqual(deposit.coldkey, coldkey))
-      throw new GammaWireShapeError(
-        DEPOSITS_FOR_COLDKEY,
-        `deposit coldkey ${deposit.coldkey} is not the queried coldkey ${coldkey}`
-      )
-    if (spendable > deposit.balance)
-      throw new GammaWireShapeError(
-        DEPOSITS_FOR_COLDKEY,
-        `spendable ${spendable} exceeds balance ${deposit.balance}`
-      )
-
-    return {
-      netuid,
-      hotkey,
-      balance: deposit.balance,
-      spendable,
-      dailySpendCap: deposit.daily_spend_cap?.cap ?? null,
-    }
-  })
+    throw new GammaWireShapeError(method, z.prettifyError(parsed.error), { cause: parsed.error })
+  return parsed.data as z.infer<T>
 }
+
+const toGammaDeposit = (
+  method: string,
+  { netuid, hotkey, deposit, spendable }: z.infer<typeof DepositInfoSchema>
+): GammaDeposit => {
+  if (spendable > deposit.balance)
+    throw new GammaWireShapeError(
+      method,
+      `spendable ${spendable} exceeds balance ${deposit.balance}`
+    )
+
+  return {
+    netuid,
+    hotkey,
+    coldkey: deposit.coldkey,
+    balance: deposit.balance,
+    spendable,
+    dailySpendCap: deposit.daily_spend_cap?.cap ?? null,
+  }
+}
+
+const parseDepositsForColdkey = (coldkey: string, decoded: unknown): GammaDeposit[] =>
+  parseWireShape(DEPOSITS_FOR_COLDKEY, DepositsForColdkeySchema, decoded).map((info) => {
+    if (!isAddressEqual(info.deposit.coldkey, coldkey))
+      throw new GammaWireShapeError(
+        DEPOSITS_FOR_COLDKEY,
+        `deposit coldkey ${info.deposit.coldkey} is not the queried coldkey ${coldkey}`
+      )
+    return toGammaDeposit(DEPOSITS_FOR_COLDKEY, info)
+  })
 
 export const fetchOwnedGammaDeposits = async ({
   connector,
@@ -124,8 +137,8 @@ export const fetchOwnedGammaDeposits = async ({
 const networksWithoutOwner = new Set<string>()
 
 /**
- * The coldkey each API key is linked to, for the linked keys only. Empty when the metadata has
- * no `Owner` item or the read fails: the owners only decide the lent label, never the balance.
+ * The coldkey each API key is linked to, for the linked keys only. Null when the metadata has no
+ * `Owner` item or the read fails: the owners only decide the lent label, never the balance.
  */
 export const fetchGammaHotkeyOwners = async ({
   connector,
@@ -139,7 +152,7 @@ export const fetchGammaHotkeyOwners = async ({
   metadataRpc: `0x${string}`
   hotkeys: string[]
   at: `0x${string}`
-}): Promise<ReadonlyMap<string, string>> => {
+}): Promise<ReadonlyMap<string, string> | null> => {
   const { unifiedMetadata, builder } = parseMetadataRpcCached(metadataRpc)
   if (!hasStorageItem(unifiedMetadata, PALLET, OWNER)) {
     if (!networksWithoutOwner.has(networkId))
@@ -147,7 +160,7 @@ export const fetchGammaHotkeyOwners = async ({
         `No ${PALLET}.${OWNER} in the gamma metadata of ${networkId}: no deposit shows as lent`
       )
     networksWithoutOwner.add(networkId)
-    return new Map()
+    return null
   }
 
   try {
@@ -161,15 +174,76 @@ export const fetchGammaHotkeyOwners = async ({
     return new Map(
       hotkeys.flatMap((hotkey, i) => {
         const value = values.get(keys[i])
-        const owner: unknown = value ? ownerStorage.value.dec(value) : null
-        return typeof owner === "string" && isSs58Address(owner) ? [[hotkey, owner] as const] : []
+        if (!value) return []
+        const owner: unknown = ownerStorage.value.dec(value)
+        if (typeof owner !== "string" || !isSs58Address(owner))
+          throw new Error(`${PALLET}.${OWNER} of ${hotkey} is not an address`)
+        return [[hotkey, owner] as const]
       })
     )
   } catch (err) {
     log.warn(`Failed to read gamma API key owners on ${networkId}: no deposit shows as lent`, {
       err,
     })
-    return new Map()
+    return null
+  }
+}
+
+export type GammaDepositSlot = { netuid: number; hotkey: string }
+
+/**
+ * The deposits another coldkey funded on these (subnet, key) slots, above zero. Empty when the
+ * read fails: the held deposits are never part of a balance's total, so they must never fail it.
+ */
+export const fetchHeldGammaDeposits = async ({
+  connector,
+  networkId,
+  metadataRpc,
+  slots,
+  at,
+}: {
+  connector: IChainConnectorDot
+  networkId: string
+  metadataRpc: `0x${string}`
+  slots: GammaDepositSlot[]
+  at: `0x${string}`
+}): Promise<GammaDeposit[]> => {
+  try {
+    const { builder } = parseMetadataRpcCached(metadataRpc)
+    const depositStorage = builder.buildStorage(PALLET, GAMMA_DEPOSITS)
+    const keys = slots.map(({ netuid, hotkey }) => depositStorage.keys.enc(netuid, hotkey))
+    const values = await queryStorageAt(
+      (method, params) => connector.send(networkId, method, params),
+      keys,
+      { at }
+    )
+    const held = slots.filter((slot, i) => {
+      const value = values.get(keys[i])
+      if (!value) return false
+      const deposit = StoredDepositSchema.parse(depositStorage.value.dec(value))
+      return deposit.balance > 0n && !isAddressEqual(deposit.coldkey, slot.hotkey)
+    })
+
+    return await Promise.all(
+      held.map(async ({ netuid, hotkey }) => {
+        const decoded = await fetchRuntimeCallResult<unknown>(
+          connector,
+          networkId,
+          metadataRpc,
+          RUNTIME_API,
+          DEPOSIT,
+          [netuid, hotkey],
+          at
+        )
+        const info = parseWireShape(DEPOSIT, DepositInfoSchema, decoded)
+        return { ...toGammaDeposit(DEPOSIT, info), netuid, hotkey }
+      })
+    )
+  } catch (err) {
+    log.warn(`Failed to read borrowed gamma on ${networkId}: no deposit shows as borrowed`, {
+      err,
+    })
+    return []
   }
 }
 

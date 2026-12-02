@@ -10,11 +10,13 @@ import { describe, expect, it } from "vitest"
 import { recordedOwners } from "./__fixtures__"
 import {
   fetchGammaHotkeyOwners,
+  fetchHeldGammaDeposits,
   fetchOwnedGammaDeposits,
   type GammaDeposit,
   GammaWireShapeError,
 } from "./chain"
 import { getGammaDeposits, toGammaBalance } from "./deposits"
+import { getMiniMetadata } from "./getMiniMetadata"
 
 const FIXTURES_DIR = path.join(import.meta.dirname, "__fixtures__")
 const fixtureHex = (name: string) =>
@@ -31,6 +33,7 @@ const SINGLE_DEPOSITS: GammaDeposit[] = [
   {
     netuid: 25,
     hotkey: SINGLE_HOTKEY,
+    coldkey: SINGLE,
     balance: 154770370n,
     spendable: 154770370n,
     dailySpendCap: null,
@@ -43,6 +46,7 @@ const PAUSED_DEPOSITS: GammaDeposit[] = [
   {
     netuid: 28,
     hotkey: "5Cw8VV3Hu78XGCCPm3kAjFPNadwnadgRQiAH5QeYNNnCbTGG",
+    coldkey: PAUSED,
     balance: 9966901290n,
     spendable: 9966901290n,
     dailySpendCap: null,
@@ -50,6 +54,7 @@ const PAUSED_DEPOSITS: GammaDeposit[] = [
   {
     netuid: 28,
     hotkey: "5CqaQ34dznCVTdrpcxoiTKcSTbZ87x3oSjJh5G1rTERmcCWK",
+    coldkey: PAUSED,
     balance: 250035491412n,
     spendable: 250035491412n,
     dailySpendCap: null,
@@ -57,6 +62,7 @@ const PAUSED_DEPOSITS: GammaDeposit[] = [
   {
     netuid: 53,
     hotkey: "5Co2v4ET4pZ4ikB7s5CDDSxjhaGuTf2rUqRhrjt8H8WTTQ1A",
+    coldkey: PAUSED,
     balance: 61829126n,
     spendable: 61829126n,
     dailySpendCap: null,
@@ -64,6 +70,7 @@ const PAUSED_DEPOSITS: GammaDeposit[] = [
   {
     netuid: 53,
     hotkey: "5CqaQ34dznCVTdrpcxoiTKcSTbZ87x3oSjJh5G1rTERmcCWK",
+    coldkey: PAUSED,
     balance: 440713619892n,
     spendable: 0n,
     dailySpendCap: 0n,
@@ -76,10 +83,11 @@ const LENT_HOTKEY_OWNER = "5F4oDYTCPv7MbVspR74DHfPRG7jXC45hC32NakodepKmgvT6"
 
 const CAPPED = "5DbyUgRHKtebU6QwbyNpYHiUqLDAZ9xHo12A84U9ER228JDM"
 const CAPPED_DEPOSITS: GammaDeposit[] = [
-  { netuid: 51, hotkey: CAPPED, balance: 0n, spendable: 0n, dailySpendCap: null },
+  { netuid: 51, hotkey: CAPPED, coldkey: CAPPED, balance: 0n, spendable: 0n, dailySpendCap: null },
   {
     netuid: 53,
     hotkey: "5DoMfqSMFavvTswDuvqZ5aBHgLhNCRBkQEryb1i7dpyL2yc1",
+    coldkey: CAPPED,
     balance: 14241315679n,
     spendable: 2475694444n,
     dailySpendCap: 5000000000n,
@@ -87,6 +95,7 @@ const CAPPED_DEPOSITS: GammaDeposit[] = [
   {
     netuid: 75,
     hotkey: "5Ebb8UgZaW1EcEPb5pi6gR2QhqDrqgwcaCmkHrFcNDqBRLXq",
+    coldkey: CAPPED,
     balance: 1650177188n,
     spendable: 1650177188n,
     dailySpendCap: 5000000000n,
@@ -94,6 +103,7 @@ const CAPPED_DEPOSITS: GammaDeposit[] = [
   {
     netuid: 117,
     hotkey: "5CXTDHHSo4GpjFkmuQPEpwn3wvVQYWx5T3JuseKJYnKspZCz",
+    coldkey: CAPPED,
     balance: 9229746190n,
     spendable: 2114388885n,
     dailySpendCap: 10000000000n,
@@ -169,12 +179,12 @@ const statusesByNetuid = (coldkey: string, deposits: GammaDeposit[]) =>
         coldkey,
         subGammaTokenId("bittensor", netuid),
         deposits.filter((deposit) => deposit.netuid === netuid),
-        new Map()
+        null,
+        null
       )
       return [
         netuid,
-        balance &&
-          getGammaDeposits(balance, [coldkey]).map(({ hotkey, status }) => ({ hotkey, status })),
+        balance && getGammaDeposits(balance).map(({ hotkey, status }) => ({ hotkey, status })),
       ]
     })
   )
@@ -243,6 +253,7 @@ describe("fetchOwnedGammaDeposits", () => {
       {
         netuid: 103,
         hotkey: "5GpE6BzryYDYxfnhjbQWWCj7Th1B9ak2ztoo5hBC9HEnwhUi",
+        coldkey,
         balance: 0n,
         spendable: 0n,
         dailySpendCap: null,
@@ -255,6 +266,7 @@ describe("fetchOwnedGammaDeposits", () => {
       {
         netuid: 25,
         hotkey: SINGLE_HOTKEY,
+        coldkey: SINGLE,
         balance: 154770370n,
         spendable: 100000000n,
         dailySpendCap: 100000000n,
@@ -369,26 +381,26 @@ describe("fetchGammaHotkeyOwners", () => {
     ).toEqual([["state_queryStorageAt", 3, AT]])
   })
 
-  it("resolves no owners without a request when the metadata has no Owner item", async () => {
+  it("reads nothing without a request when the metadata has no Owner item", async () => {
     const { owners, sent } = fetchOwners(
       [SINGLE_HOTKEY],
       [SINGLE],
       fixtureHex("polkadot-metadata-v15.scale.gz")
     )
 
-    expect(await owners).toEqual(new Map())
+    expect(await owners).toBeNull()
     expect(sent).toEqual([])
   })
 
-  it("drops an owner that does not decode to an address", async () => {
+  it("reads nothing when an owner does not decode to an address", async () => {
     const { owners } = fetchOwners([SINGLE_HOTKEY], [SINGLE], metadataWithU64Owner())
 
-    expect(await owners).toEqual(new Map())
+    expect(await owners).toBeNull()
   })
 })
 
 describe("recorded spec 497 API key owners", () => {
-  const ownershipsOf = async (coldkey: string, walletAddresses: string[]) => {
+  const ownershipsOf = async (coldkey: string) => {
     const deposits = await readDeposits(METADATA_497, coldkey, recorded(coldkey))
     const owners = await fetchOwners(
       deposits.map(({ hotkey }) => hotkey),
@@ -399,12 +411,13 @@ describe("recorded spec 497 API key owners", () => {
         coldkey,
         subGammaTokenId("bittensor", netuid),
         deposits.filter((deposit) => deposit.netuid === netuid),
-        owners
+        owners,
+        null
       )
       if (!balance) throw new Error(`expected a balance on ${netuid}`)
       return {
         netuid,
-        deposits: getGammaDeposits(balance, walletAddresses).map(({ hotkey, ownership }) => ({
+        deposits: getGammaDeposits(balance).map(({ hotkey, ownership }) => ({
           hotkey,
           ownership,
         })),
@@ -413,7 +426,7 @@ describe("recorded spec 497 API key owners", () => {
   }
 
   it("classifies a deposit on an API key linked to another coldkey as lent", async () => {
-    expect(await ownershipsOf(LENDER, [LENDER])).toEqual([
+    expect(await ownershipsOf(LENDER)).toEqual([
       {
         netuid: 117,
         deposits: [{ hotkey: LENT_HOTKEY, ownership: "lent" }],
@@ -421,28 +434,222 @@ describe("recorded spec 497 API key owners", () => {
     ])
   })
 
-  it("keeps deposits on own-linked and unlinked API keys as balance", async () => {
-    expect(await ownershipsOf(PAUSED, [PAUSED])).toEqual([
+  it("keeps deposits on keys linked to the funder as balance and lends the unlinked ones", async () => {
+    expect(await ownershipsOf(PAUSED)).toEqual([
       {
         netuid: 28,
         deposits: [
-          { hotkey: "5Cw8VV3Hu78XGCCPm3kAjFPNadwnadgRQiAH5QeYNNnCbTGG", ownership: "balance" },
+          { hotkey: "5Cw8VV3Hu78XGCCPm3kAjFPNadwnadgRQiAH5QeYNNnCbTGG", ownership: "lent" },
           { hotkey: "5CqaQ34dznCVTdrpcxoiTKcSTbZ87x3oSjJh5G1rTERmcCWK", ownership: "balance" },
         ],
       },
       {
         netuid: 53,
         deposits: [
-          { hotkey: "5Co2v4ET4pZ4ikB7s5CDDSxjhaGuTf2rUqRhrjt8H8WTTQ1A", ownership: "balance" },
+          { hotkey: "5Co2v4ET4pZ4ikB7s5CDDSxjhaGuTf2rUqRhrjt8H8WTTQ1A", ownership: "lent" },
           { hotkey: "5CqaQ34dznCVTdrpcxoiTKcSTbZ87x3oSjJh5G1rTERmcCWK", ownership: "balance" },
         ],
       },
     ])
   })
+})
 
-  it("keeps the lent deposit as balance when the wallet holds the coldkey linked to its API key", async () => {
-    expect(await ownershipsOf(LENDER, [LENDER, LENT_HOTKEY_OWNER])).toEqual([
-      { netuid: 117, deposits: [{ hotkey: LENT_HOTKEY, ownership: "balance" }] },
+// the operator's finney accounts on subnet 51
+const SN51_LENDER = "5CcU6DRpocLUWYJHuNLjB4gGyHJrkWuruQD5XFbRYffCfSAP"
+const SN51_BORROWER_A = "5G24oH9LoJkBDuR4Hm7EUWiy2rPrsUSCTzY7fRcmxQNu6R1C"
+const SN51_BORROWER_B = "5Cou1EAFXrBYm74AQwE5N6zYWK1ZHrkPdDVYdeKWfKJrrNyD"
+
+const miniMetadata497 = () => {
+  const { data } = getMiniMetadata({
+    networkId: "bittensor",
+    specVersion: 497,
+    metadataRpc: METADATA_497,
+  })
+  if (!data) throw new Error("expected gamma mini-metadata for spec 497")
+  return data
+}
+
+/** a chain holding these deposits: answers the batched storage read and `get_gamma_deposit` */
+const heldChain = (
+  metadataRpc: `0x${string}`,
+  deposits: {
+    netuid: number
+    hotkey: string
+    coldkey: string
+    balance: bigint
+    spendable: bigint
+  }[]
+) => {
+  const { builder } = parseMetadataRpc(metadataRpc)
+  const storage = builder.buildStorage("SubtensorModule", "GammaDeposits")
+  const call = builder.buildRuntimeCall("GammaRuntimeApi", "get_gamma_deposit")
+  const find = (netuid: number, hotkey: string) =>
+    deposits.find((d) => d.netuid === netuid && d.hotkey === hotkey)
+  const sent: { method: string; params: unknown[] }[] = []
+  const connector = {
+    send: async (_networkId: string, method: string, params: unknown[]) => {
+      sent.push({ method, params })
+      if (method === "state_queryStorageAt")
+        return [
+          {
+            block: params[1],
+            changes: (params[0] as string[]).map((key) => {
+              const [netuid, hotkey] = storage.keys.dec(key) as [number, string]
+              const deposit = find(netuid, hotkey)
+              return [
+                key,
+                deposit
+                  ? toHex(
+                      storage.value.enc({
+                        coldkey: deposit.coldkey,
+                        balance: deposit.balance,
+                        daily_spend_cap: undefined,
+                      })
+                    )
+                  : null,
+              ]
+            }),
+          },
+        ]
+      if (method === "state_call" && params[0] === "GammaRuntimeApi_get_gamma_deposit") {
+        const [netuid, hotkey] = call.args.dec(params[1] as string) as [number, string]
+        const deposit = find(netuid, hotkey)
+        return toHex(
+          call.value.enc(
+            deposit && {
+              netuid,
+              hotkey,
+              deposit: {
+                coldkey: deposit.coldkey,
+                balance: deposit.balance,
+                daily_spend_cap: undefined,
+              },
+              spendable: deposit.spendable,
+            }
+          )
+        )
+      }
+      throw new Error(`unexpected ${method}`)
+    },
+  } as unknown as IChainConnectorDot
+  return { connector, sent, storage }
+}
+
+const SN51_DEPOSITS = [
+  {
+    netuid: 51,
+    hotkey: SN51_LENDER,
+    coldkey: SN51_LENDER,
+    balance: 204530599n,
+    spendable: 204530599n,
+  },
+  {
+    netuid: 51,
+    hotkey: SN51_BORROWER_A,
+    coldkey: SN51_LENDER,
+    balance: 198130878n,
+    spendable: 198130878n,
+  },
+  {
+    netuid: 51,
+    hotkey: SN51_BORROWER_B,
+    coldkey: SN51_LENDER,
+    balance: 198302656n,
+    spendable: 150000000n,
+  },
+]
+
+describe("fetchHeldGammaDeposits", () => {
+  const fetchHeld = (
+    connector: IChainConnectorDot,
+    slots: { netuid: number; hotkey: string }[],
+    metadataRpc = miniMetadata497()
+  ) => fetchHeldGammaDeposits({ connector, networkId: "bittensor", metadataRpc, slots, at: AT })
+
+  it("reads every slot in one storage request and the cap-aware spendable of each borrowed deposit only, with the built mini-metadata", async () => {
+    const { connector, sent, storage } = heldChain(METADATA_497, SN51_DEPOSITS)
+    const slots = [SN51_LENDER, SN51_BORROWER_A, SN51_BORROWER_B].flatMap((hotkey) =>
+      [25, 51].map((netuid) => ({ netuid, hotkey }))
+    )
+
+    expect(await fetchHeld(connector, slots)).toEqual([
+      {
+        netuid: 51,
+        hotkey: SN51_BORROWER_A,
+        coldkey: SN51_LENDER,
+        balance: 198130878n,
+        spendable: 198130878n,
+        dailySpendCap: null,
+      },
+      {
+        netuid: 51,
+        hotkey: SN51_BORROWER_B,
+        coldkey: SN51_LENDER,
+        balance: 198302656n,
+        spendable: 150000000n,
+        dailySpendCap: null,
+      },
     ])
+    expect(
+      sent.map(({ method, params }) =>
+        method === "state_queryStorageAt"
+          ? [method, (params[0] as string[]).length, params[1]]
+          : [method, params[0], params[2]]
+      )
+    ).toEqual([
+      ["state_queryStorageAt", 6, AT],
+      ["state_call", "GammaRuntimeApi_get_gamma_deposit", AT],
+      ["state_call", "GammaRuntimeApi_get_gamma_deposit", AT],
+    ])
+    expect(sent[0].params[0]).toEqual(
+      slots.map(({ netuid, hotkey }) => storage.keys.enc(netuid, hotkey))
+    )
+  })
+
+  it("makes no runtime call when the slots hold only the account's own deposit or nothing", async () => {
+    const { connector, sent } = heldChain(METADATA_497, SN51_DEPOSITS)
+
+    expect(
+      await fetchHeld(connector, [
+        { netuid: 51, hotkey: SN51_LENDER },
+        { netuid: 25, hotkey: SN51_BORROWER_A },
+      ])
+    ).toEqual([])
+    expect(sent.map(({ method }) => method)).toEqual(["state_queryStorageAt"])
+  })
+
+  it("makes no runtime call for a borrowed deposit that is empty", async () => {
+    const { connector, sent } = heldChain(METADATA_497, [
+      { ...SN51_DEPOSITS[1], balance: 0n, spendable: 0n },
+    ])
+
+    expect(await fetchHeld(connector, [{ netuid: 51, hotkey: SN51_BORROWER_A }])).toEqual([])
+    expect(sent.map(({ method }) => method)).toEqual(["state_queryStorageAt"])
+  })
+
+  it("reads nothing held when the storage read fails", async () => {
+    const connector = {
+      send: async () => {
+        throw new Error("rpc down")
+      },
+    } as unknown as IChainConnectorDot
+
+    expect(await fetchHeld(connector, [{ netuid: 51, hotkey: SN51_BORROWER_A }])).toEqual([])
+  })
+
+  it("reads nothing held when a runtime call fails", async () => {
+    const { connector } = heldChain(METADATA_497, SN51_DEPOSITS)
+    const send = connector.send.bind(connector)
+    connector.send = (async (networkId: string, method: string, params: unknown[]) => {
+      if (method === "state_call") throw new Error("runtime call failed")
+      return send(networkId, method, params)
+    }) as typeof connector.send
+
+    expect(
+      await fetchHeld(connector, [
+        { netuid: 51, hotkey: SN51_BORROWER_A },
+        { netuid: 51, hotkey: SN51_BORROWER_B },
+      ])
+    ).toEqual([])
   })
 })

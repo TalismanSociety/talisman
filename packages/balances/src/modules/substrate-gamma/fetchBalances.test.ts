@@ -1,6 +1,11 @@
 import { fromHex, toHex } from "@polkadot-api/utils"
 import type { IChainConnectorDot } from "@talismn/chain-connectors"
-import { compactMetadata, encodeMetadata, parseMetadataRpc } from "@talismn/scale"
+import {
+  compactMetadata,
+  encodeMetadata,
+  getStorageKeyPrefix,
+  parseMetadataRpc,
+} from "@talismn/scale"
 import { Bytes, Option } from "scale-ts"
 import { describe, expect, it, vi } from "vitest"
 
@@ -44,12 +49,60 @@ const metadataAtVersion = (name: string) => toHex(Option(Bytes()).enc(fromHex(fi
 
 const readOwners = recordedOwners([SINGLE, PAUSED])
 
+const builder497 = parseMetadataRpc(fixtureHex("metadata-497.scale.gz")).builder
+const depositStorage = builder497.buildStorage("SubtensorModule", "GammaDeposits")
+const depositCall = builder497.buildRuntimeCall("GammaRuntimeApi", "get_gamma_deposit")
+const GAMMA_DEPOSITS_PREFIX = getStorageKeyPrefix("SubtensorModule", "GammaDeposits")
+
+type HeldDeposit = { netuid: number; hotkey: string; coldkey: string; balance: bigint }
+
+/** answers the batched `GammaDeposits` read and `get_gamma_deposit` from these deposits */
+const heldDeposits = (deposits: HeldDeposit[]) => (keys: string[], at: string) => [
+  {
+    block: at,
+    changes: keys.map((key) => {
+      const [netuid, hotkey] = depositStorage.keys.dec(key) as [number, string]
+      const deposit = deposits.find((d) => d.netuid === netuid && d.hotkey === hotkey)
+      return [
+        key,
+        deposit
+          ? toHex(
+              depositStorage.value.enc({
+                coldkey: deposit.coldkey,
+                balance: deposit.balance,
+                daily_spend_cap: undefined,
+              })
+            )
+          : null,
+      ]
+    }),
+  },
+]
+
+const depositResponse = (deposits: HeldDeposit[], arg: string) => {
+  const [netuid, hotkey] = depositCall.args.dec(arg) as [number, string]
+  const deposit = deposits.find((d) => d.netuid === netuid && d.hotkey === hotkey)
+  return toHex(
+    depositCall.value.enc(
+      deposit && {
+        netuid,
+        hotkey,
+        deposit: { coldkey: deposit.coldkey, balance: deposit.balance, daily_spend_cap: undefined },
+        spendable: deposit.balance,
+      }
+    )
+  )
+}
+
 const stubConnector = ({
   specVersion = 497,
   metadata = (): string => {
     throw new Error("metadata unavailable")
   },
   owners = readOwners,
+  held = heldDeposits([]),
+  heldList = [] as HeldDeposit[],
+  responses = RESPONSES,
 } = {}) => {
   const sent: { method: string; params: unknown[] }[] = []
   const connector = {
@@ -58,9 +111,15 @@ const stubConnector = ({
       if (method === "chain_getBlockHash") return AT
       if (method === "state_getRuntimeVersion") return { specVersion }
       if (method === "state_call" && params[0] === "Metadata_metadata_at_version") return metadata()
-      if (method === "state_call") return RESPONSES[params[1] as string]
-      if (method === "state_queryStorageAt")
-        return owners(params[0] as string[], params[1] as string)
+      if (method === "state_call" && params[0] === "GammaRuntimeApi_get_gamma_deposit")
+        return depositResponse(heldList, params[1] as string)
+      if (method === "state_call") return responses[params[1] as string]
+      if (method === "state_queryStorageAt") {
+        const keys = params[0] as string[]
+        return keys[0]?.startsWith(GAMMA_DEPOSITS_PREFIX)
+          ? held(keys, params[1] as string)
+          : owners(keys, params[1] as string)
+      }
       throw new Error(`unexpected ${method}`)
     },
   } as unknown as IChainConnectorDot
@@ -103,7 +162,8 @@ const sentCalls = (sent: { method: string; params: unknown[] }[]) =>
 const errorMessages = (result: Awaited<ReturnType<typeof run>>) =>
   result.errors.map(({ tokenId, address, error }) => [tokenId, address, error.message])
 
-const deposit = (hotkey: string, amount: string, hotkeyOwner?: string) => ({
+/** `hotkeyOwner` undefined: the owner read did not happen */
+const deposit = (hotkey: string, amount: string, hotkeyOwner?: string | null) => ({
   type: "reserved",
   label: `gamma-deposit:${hotkey}`,
   amount,
@@ -112,7 +172,7 @@ const deposit = (hotkey: string, amount: string, hotkeyOwner?: string) => ({
     hotkey,
     spendable: amount,
     dailySpendCap: null,
-    ...(hotkeyOwner ? { hotkeyOwner } : {}),
+    ...(hotkeyOwner !== undefined ? { hotkeyOwner } : {}),
   },
 })
 
@@ -126,6 +186,13 @@ const ownersRead = (...hotkeys: string[]) => [
   hotkeys.map((hotkey) => ownerStorage.keys.enc(hotkey)),
   AT,
 ]
+const heldRead = (...slots: [number, string][]) => [
+  "state_queryStorageAt",
+  slots.map(([netuid, hotkey]) => depositStorage.keys.enc(netuid, hotkey)),
+  AT,
+]
+const heldReadOf = (...addresses: string[]) =>
+  heldRead(...[25, 28].flatMap((netuid) => addresses.map((a): [number, string] => [netuid, a])))
 
 /** gamma mini-metadata as published before it kept `Owner` */
 const miniMetadataWithoutOwner = () => {
@@ -167,7 +234,7 @@ describe("substrate-gamma fetchBalances", () => {
           tokenId: "bittensor:substrate-gamma:28",
           networkId: "bittensor",
           values: [
-            deposit("5Cw8VV3Hu78XGCCPm3kAjFPNadwnadgRQiAH5QeYNNnCbTGG", "9966901290"),
+            deposit("5Cw8VV3Hu78XGCCPm3kAjFPNadwnadgRQiAH5QeYNNnCbTGG", "9966901290", null),
             deposit("5CqaQ34dznCVTdrpcxoiTKcSTbZ87x3oSjJh5G1rTERmcCWK", "250035491412", PAUSED),
           ],
         },
@@ -199,6 +266,7 @@ describe("substrate-gamma fetchBalances", () => {
         "5CqaQ34dznCVTdrpcxoiTKcSTbZ87x3oSjJh5G1rTERmcCWK",
         "5Co2v4ET4pZ4ikB7s5CDDSxjhaGuTf2rUqRhrjt8H8WTTQ1A"
       ),
+      heldReadOf(SINGLE, PAUSED),
     ])
   })
 
@@ -237,10 +305,12 @@ describe("substrate-gamma fetchBalances", () => {
       ["state_call", "Metadata_metadata_at_version", "0x0f000000", AT],
       ["state_call", "GammaRuntimeApi_get_gamma_deposits_for_coldkey", SINGLE_ARG, AT],
       ownersRead(SINGLE_HOTKEY),
+      heldReadOf(SINGLE),
       ["chain_getBlockHash"],
       ["state_getRuntimeVersion", AT],
       ["state_call", "GammaRuntimeApi_get_gamma_deposits_for_coldkey", SINGLE_ARG, AT],
       ownersRead(SINGLE_HOTKEY),
+      heldReadOf(SINGLE),
     ])
   })
 
@@ -264,6 +334,7 @@ describe("substrate-gamma fetchBalances", () => {
       ["state_call", "Metadata_metadata_at_version", "0x0f000000", AT],
       ["state_call", "GammaRuntimeApi_get_gamma_deposits_for_coldkey", SINGLE_ARG, AT],
       ownersRead(SINGLE_HOTKEY),
+      heldReadOf(SINGLE),
     ])
   })
 
@@ -285,9 +356,11 @@ describe("substrate-gamma fetchBalances", () => {
       ["chain_getBlockHash"],
       ["state_getRuntimeVersion", AT],
       ["state_call", "GammaRuntimeApi_get_gamma_deposits_for_coldkey", SINGLE_ARG, AT],
+      heldReadOf(SINGLE),
       ["chain_getBlockHash"],
       ["state_getRuntimeVersion", AT],
       ["state_call", "GammaRuntimeApi_get_gamma_deposits_for_coldkey", SINGLE_ARG, AT],
+      heldReadOf(SINGLE),
     ])
     expect(vi.mocked(log.warn).mock.calls).toEqual([
       ["No SubtensorModule.Owner in the gamma metadata of no-owner: no deposit shows as lent"],
@@ -444,6 +517,123 @@ describe("substrate-gamma fetchBalances", () => {
       ["chain_getBlockHash"],
       ["state_getRuntimeVersion", AT],
       ["state_call", "Metadata_metadata_at_version", "0x0f000000", AT],
+    ])
+  })
+})
+
+// the operator's finney accounts on subnet 51: every key is linked to no coldkey
+const SN51_LENDER = "5CcU6DRpocLUWYJHuNLjB4gGyHJrkWuruQD5XFbRYffCfSAP"
+const SN51_BORROWER = "5G24oH9LoJkBDuR4Hm7EUWiy2rPrsUSCTzY7fRcmxQNu6R1C"
+const SN51_DEPOSITS: HeldDeposit[] = [
+  { netuid: 51, hotkey: SN51_LENDER, coldkey: SN51_LENDER, balance: 204530599n },
+  { netuid: 51, hotkey: SN51_BORROWER, coldkey: SN51_LENDER, balance: 198130878n },
+]
+
+const depositsCall = builder497.buildRuntimeCall(
+  "GammaRuntimeApi",
+  "get_gamma_deposits_for_coldkey"
+)
+const fundedResponses = Object.fromEntries(
+  [SN51_LENDER, SN51_BORROWER].map((coldkey) => [
+    toHex(depositsCall.args.enc([coldkey])),
+    toHex(
+      depositsCall.value.enc(
+        SN51_DEPOSITS.filter((d) => d.coldkey === coldkey).map(({ netuid, hotkey, balance }) => ({
+          netuid,
+          hotkey,
+          deposit: { coldkey, balance, daily_spend_cap: undefined },
+          spendable: balance,
+        }))
+      )
+    ),
+  ])
+)
+const unlinkedOwners = (keys: string[], at: string) => [
+  { block: at, changes: keys.map((key): [string, null] => [key, null]) },
+]
+
+const runSn51 = (connector: IChainConnectorDot) =>
+  fetchBalances({
+    networkId: "bittensor",
+    tokensWithAddresses: [[gammaToken("bittensor", 51), [SN51_LENDER, SN51_BORROWER]]],
+    connector,
+    miniMetadata,
+  })
+
+const borrowedValue = (amount: string) => ({
+  type: "extra",
+  label: `gamma-borrowed:${SN51_LENDER}`,
+  amount,
+  meta: { type: "gamma-borrowed", lender: SN51_LENDER, spendable: amount, dailySpendCap: null },
+})
+
+describe("substrate-gamma fetchBalances borrowed gamma", () => {
+  it("emits a borrowed-only balance for the key the lender funded, reading every slot in one request", async () => {
+    const { connector, sent } = stubConnector({
+      responses: fundedResponses,
+      owners: unlinkedOwners,
+      held: heldDeposits(SN51_DEPOSITS),
+      heldList: SN51_DEPOSITS,
+    })
+
+    expect((await runSn51(connector)).success).toEqual([
+      {
+        source: "substrate-gamma",
+        status: "live",
+        address: SN51_LENDER,
+        tokenId: "bittensor:substrate-gamma:51",
+        networkId: "bittensor",
+        values: [
+          deposit(SN51_LENDER, "204530599", null),
+          deposit(SN51_BORROWER, "198130878", null),
+        ],
+      },
+      {
+        source: "substrate-gamma",
+        status: "live",
+        address: SN51_BORROWER,
+        tokenId: "bittensor:substrate-gamma:51",
+        networkId: "bittensor",
+        values: [borrowedValue("198130878")],
+      },
+    ])
+    expect(sentCalls(sent).slice(4)).toEqual([
+      ownersRead(SN51_LENDER, SN51_BORROWER),
+      heldRead([51, SN51_LENDER], [51, SN51_BORROWER]),
+      [
+        "state_call",
+        "GammaRuntimeApi_get_gamma_deposit",
+        toHex(depositCall.args.enc([51, SN51_BORROWER])),
+        AT,
+      ],
+    ])
+  })
+
+  it("keeps the funded balances and drops the borrowed one when the held read fails", async () => {
+    vi.mocked(log.warn).mockClear()
+    const rpcDown = new Error("rpc down")
+    const { connector } = stubConnector({
+      responses: fundedResponses,
+      owners: unlinkedOwners,
+      held: () => {
+        throw rpcDown
+      },
+    })
+
+    const result = await runSn51(connector)
+
+    expect(result.success.map(({ address, values }) => [address, values])).toEqual([
+      [
+        SN51_LENDER,
+        [deposit(SN51_LENDER, "204530599", null), deposit(SN51_BORROWER, "198130878", null)],
+      ],
+    ])
+    expect(result.errors).toEqual([])
+    expect(vi.mocked(log.warn).mock.calls).toEqual([
+      [
+        "Failed to read borrowed gamma on bittensor: no deposit shows as borrowed",
+        { err: rpcDown },
+      ],
     ])
   })
 })

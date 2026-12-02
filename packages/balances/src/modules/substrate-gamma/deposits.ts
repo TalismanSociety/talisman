@@ -5,23 +5,30 @@ import type { AmountWithLabel, IBalance } from "../../types"
 import type { GammaDeposit } from "./chain"
 
 const MODULE_TYPE = SubGammaTokenSchema.shape.type.value
-const LABEL_PREFIX = "gamma-deposit:"
+const DEPOSIT_LABEL_PREFIX = "gamma-deposit:"
+const BORROWED_LABEL_PREFIX = "gamma-borrowed:"
 
 type GammaDepositMeta = {
   type: "gamma-deposit"
   hotkey: string
   spendable: string
   dailySpendCap: string | null
-  /** coldkey the hotkey is linked to on chain; absent when it is linked to none or unknown */
-  hotkeyOwner?: string
+  /** coldkey the key is linked to; null: linked to none; absent: the owner read did not happen */
+  hotkeyOwner?: string | null
+}
+
+type GammaBorrowedMeta = {
+  type: "gamma-borrowed"
+  lender: string
+  spendable: string
+  dailySpendCap: string | null
 }
 
 export type GammaDepositStatus = "open" | "capped" | "paused"
 
 /**
- * "lent": the API key is linked to a coldkey that can spend the deposit and is neither the funder
- * nor in `walletAddresses`, and the key itself is not in `walletAddresses`. Pass the accounts the
- * user controls: a watch-only account is outside the wallet.
+ * "lent": the deposit's key is neither the account nor linked on chain to it, so another coldkey
+ * controls what spends it. Unknown owners count as "balance".
  */
 export type GammaDepositOwnership = "balance" | "lent"
 
@@ -34,46 +41,71 @@ export type GammaDepositView = {
   ownership: GammaDepositOwnership
 }
 
-type GammaDepositAmounts = Pick<GammaDepositView, "balance" | "spendable" | "dailySpendCap">
+/** Gamma another coldkey funded on a deposit whose key is the account. Never in a total. */
+export type GammaBorrowedView = {
+  lender: string
+  balance: bigint
+  spendable: bigint
+  dailySpendCap: bigint | null
+  status: GammaDepositStatus
+}
 
-const getStatus = ({ balance, spendable, dailySpendCap }: GammaDepositAmounts) => {
+type GammaAmounts = Pick<GammaDepositView, "balance" | "spendable" | "dailySpendCap">
+
+const getStatus = ({ balance, spendable, dailySpendCap }: GammaAmounts) => {
   if (dailySpendCap === 0n) return "paused"
   if (spendable < balance) return "capped"
   return "open"
 }
 
 const getOwnership = (
-  funder: string,
-  { hotkey, hotkeyOwner }: Pick<GammaDepositMeta, "hotkey" | "hotkeyOwner">,
-  walletAddresses: readonly string[]
+  account: string,
+  { hotkey, hotkeyOwner }: Pick<GammaDepositMeta, "hotkey" | "hotkeyOwner">
 ): GammaDepositOwnership => {
-  if (!hotkeyOwner || isAddressEqual(hotkeyOwner, funder)) return "balance"
-  const inWallet = (address: string) => walletAddresses.some((a) => isAddressEqual(a, address))
-  return inWallet(hotkeyOwner) || inWallet(hotkey) ? "balance" : "lent"
+  if (isAddressEqual(hotkey, account)) return "balance"
+  if (hotkeyOwner === undefined) return "balance"
+  if (hotkeyOwner !== null && isAddressEqual(hotkeyOwner, account)) return "balance"
+  return "lent"
 }
+
+const toAmountMeta = ({ spendable, dailySpendCap }: GammaDeposit) => ({
+  spendable: spendable.toString(),
+  dailySpendCap: dailySpendCap?.toString() ?? null,
+})
 
 export const toGammaBalance = (
   address: string,
   tokenId: string,
-  deposits: GammaDeposit[],
-  hotkeyOwners: ReadonlyMap<string, string>
+  funded: GammaDeposit[],
+  hotkeyOwners: ReadonlyMap<string, string> | null,
+  borrowed: GammaDeposit | null
 ): (IBalance & { values: AmountWithLabel<string>[] }) | null => {
-  const values = deposits
+  const values = funded
     .filter(({ balance }) => balance > 0n)
-    .map(({ hotkey, balance, spendable, dailySpendCap }): AmountWithLabel<string> => {
-      const hotkeyOwner = hotkeyOwners.get(hotkey)
+    .map((deposit): AmountWithLabel<string> => {
+      const { hotkey, balance } = deposit
       return {
         type: "reserved",
-        label: `${LABEL_PREFIX}${hotkey}`,
+        label: `${DEPOSIT_LABEL_PREFIX}${hotkey}`,
         amount: balance.toString(),
         meta: {
           type: "gamma-deposit",
           hotkey,
-          spendable: spendable.toString(),
-          dailySpendCap: dailySpendCap?.toString() ?? null,
-          ...(hotkeyOwner ? { hotkeyOwner } : {}),
+          ...toAmountMeta(deposit),
+          ...(hotkeyOwners ? { hotkeyOwner: hotkeyOwners.get(hotkey) ?? null } : {}),
         } satisfies GammaDepositMeta,
       }
+    })
+  if (borrowed && borrowed.balance > 0n)
+    values.push({
+      type: "extra",
+      label: `${BORROWED_LABEL_PREFIX}${borrowed.coldkey}`,
+      amount: borrowed.balance.toString(),
+      meta: {
+        type: "gamma-borrowed",
+        lender: borrowed.coldkey,
+        ...toAmountMeta(borrowed),
+      } satisfies GammaBorrowedMeta,
     })
   if (!values.length) return null
 
@@ -90,27 +122,39 @@ export const toGammaBalance = (
 const isGammaDepositMeta = (meta: unknown): meta is GammaDepositMeta =>
   (meta as GammaDepositMeta | undefined)?.type === "gamma-deposit"
 
-const readDeposits = (balance: Pick<IBalance, "values">) =>
-  (balance.values ?? []).flatMap(({ type, amount, meta }) => {
-    if (type !== "reserved" || !isGammaDepositMeta(meta)) return []
-    const amounts: GammaDepositAmounts = {
-      balance: BigInt(amount),
-      spendable: BigInt(meta.spendable),
-      dailySpendCap: meta.dailySpendCap === null ? null : BigInt(meta.dailySpendCap),
-    }
-    return [{ meta, amounts }]
-  })
+const isGammaBorrowedMeta = (meta: unknown): meta is GammaBorrowedMeta =>
+  (meta as GammaBorrowedMeta | undefined)?.type === "gamma-borrowed"
+
+const toAmounts = (
+  amount: string,
+  meta: Pick<GammaDepositMeta, "spendable" | "dailySpendCap">
+): GammaAmounts => ({
+  balance: BigInt(amount),
+  spendable: BigInt(meta.spendable),
+  dailySpendCap: meta.dailySpendCap === null ? null : BigInt(meta.dailySpendCap),
+})
 
 export const getGammaDeposits = (
-  balance: Pick<IBalance, "address" | "values">,
-  walletAddresses: readonly string[]
+  balance: Pick<IBalance, "address" | "values">
 ): GammaDepositView[] =>
-  readDeposits(balance).map(({ meta, amounts }) => ({
-    hotkey: meta.hotkey,
-    ...amounts,
-    status: getStatus(amounts),
-    ownership: getOwnership(balance.address, meta, walletAddresses),
-  }))
+  (balance.values ?? []).flatMap(({ type, amount, meta }) => {
+    if (type !== "reserved" || !isGammaDepositMeta(meta)) return []
+    const amounts = toAmounts(amount, meta)
+    return [
+      {
+        hotkey: meta.hotkey,
+        ...amounts,
+        status: getStatus(amounts),
+        ownership: getOwnership(balance.address, meta),
+      },
+    ]
+  })
 
-export const getGammaSpendable = (balance: Pick<IBalance, "values">): bigint =>
-  readDeposits(balance).reduce((sum, { amounts }) => sum + amounts.spendable, 0n)
+export const getGammaBorrowed = (balance: Pick<IBalance, "values">): GammaBorrowedView | null => {
+  const value = balance.values?.find(
+    ({ type, meta }) => type === "extra" && isGammaBorrowedMeta(meta)
+  )
+  if (!value || !isGammaBorrowedMeta(value.meta)) return null
+  const amounts = toAmounts(value.amount, value.meta)
+  return { lender: value.meta.lender, ...amounts, status: getStatus(amounts) }
+}

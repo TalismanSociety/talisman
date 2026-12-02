@@ -67,6 +67,7 @@ describe("substrate-gamma getMiniMetadata", () => {
             {
               netuid: 25,
               hotkey: "5ExmGpDd1cziNENNaogDUA6RCNUvtp3aGjag53KRGEUokHns",
+              coldkey: SINGLE,
               balance: 154770370n,
               spendable: 154770370n,
               dailySpendCap: null,

@@ -4,7 +4,7 @@ import {
   subGammaTokenId,
   subNativeTokenId,
 } from "@talismn/chaindata-provider"
-import { fetchTokenRates } from "@talismn/token-rates"
+import { fetchTokenRates, type TokenRates, type TokenRatesList } from "@talismn/token-rates"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { Balance } from "../../classes/Balance"
@@ -53,8 +53,18 @@ describe("gamma credits in fiat totals", () => {
     const gammaJson = toGammaBalance(
       COLDKEY,
       gamma.id,
-      [{ netuid: 25, hotkey: HOTKEY, balance: 2_500_000_000n, spendable: 0n, dailySpendCap: 0n }],
-      new Map()
+      [
+        {
+          netuid: 25,
+          hotkey: HOTKEY,
+          coldkey: COLDKEY,
+          balance: 2_500_000_000n,
+          spendable: 0n,
+          dailySpendCap: 0n,
+        },
+      ],
+      null,
+      null
     )
     if (!gammaJson) throw new Error("expected a balance")
     const taoJson = {
@@ -77,5 +87,57 @@ describe("gamma credits in fiat totals", () => {
       unavailable: 2.5,
       transferable: 3000,
     })
+  })
+
+  it("count a lender's own and lent deposits and never a borrower's borrowed gamma", async () => {
+    const LENDER = "5CcU6DRpocLUWYJHuNLjB4gGyHJrkWuruQD5XFbRYffCfSAP"
+    const BORROWER_A = "5G24oH9LoJkBDuR4Hm7EUWiy2rPrsUSCTzY7fRcmxQNu6R1C"
+    const BORROWER_B = "5Cou1EAFXrBYm74AQwE5N6zYWK1ZHrkPdDVYdeKWfKJrrNyD"
+    const deposit = (hotkey: string, balance: bigint) => ({
+      netuid: 25,
+      hotkey,
+      coldkey: LENDER,
+      balance,
+      spendable: balance,
+      dailySpendCap: null,
+    })
+    const tokens = { [gamma.id]: gamma }
+    const tokenRates: TokenRatesList = { [gamma.id]: { usd: { price: 1 } } as TokenRates }
+
+    const lender = toGammaBalance(
+      LENDER,
+      gamma.id,
+      [
+        deposit(LENDER, 204530599n),
+        deposit(BORROWER_A, 198130878n),
+        deposit(BORROWER_B, 198302656n),
+      ],
+      new Map(),
+      null
+    )
+    const borrower = toGammaBalance(
+      BORROWER_A,
+      gamma.id,
+      [],
+      new Map(),
+      deposit(BORROWER_A, 198130878n)
+    )
+    if (!lender || !borrower) throw new Error("expected balances")
+
+    const sumOf = (json: BalanceJson) => {
+      const { total, unavailable, transferable } = new Balances([new Balance(json)], {
+        tokens,
+        tokenRates,
+      }).sum.fiat("usd")
+      return { total, unavailable, transferable }
+    }
+
+    expect(sumOf(lender)).toEqual({
+      total: 0.600964133,
+      unavailable: 0.600964133,
+      transferable: 0,
+    })
+    expect(sumOf(borrower)).toEqual({ total: 0, unavailable: 0, transferable: 0 })
+    expect(borrower.values.map(({ type }) => type)).toEqual(["extra"])
   })
 })

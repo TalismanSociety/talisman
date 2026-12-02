@@ -1,13 +1,18 @@
 import type { IChainConnectorDot } from "@talismn/chain-connectors"
 import { subGammaTokenId } from "@talismn/chaindata-provider"
-import { uniq } from "lodash-es"
+import { uniq, uniqBy } from "lodash-es"
 
 import log from "../../log"
 import type { IBalance } from "../../types"
 import type { FetchBalanceErrors, IBalanceModule } from "../../types/IBalanceModule"
 import { fetchBestBlockHash, getBalanceDefs } from "../shared"
 import type { BalanceDef } from "../shared/types"
-import { fetchGammaHotkeyOwners, fetchMetadataRpcAt, fetchOwnedGammaDeposits } from "./chain"
+import {
+  fetchGammaHotkeyOwners,
+  fetchHeldGammaDeposits,
+  fetchMetadataRpcAt,
+  fetchOwnedGammaDeposits,
+} from "./chain"
 import { MODULE_TYPE } from "./config"
 import { toGammaBalance } from "./deposits"
 import { toGammaToken } from "./fetchTokens"
@@ -85,6 +90,16 @@ export const fetchBalances: IBalanceModule<typeof MODULE_TYPE>["fetchBalances"] 
       hotkeys: uniq(fundedDeposits.map(({ hotkey }) => hotkey)),
       at,
     })
+    const held = await fetchHeldGammaDeposits({
+      connector,
+      networkId,
+      metadataRpc,
+      slots: uniqBy(
+        balanceDefs.map((def) => ({ netuid: def.token.netuid, hotkey: def.address })),
+        ({ netuid, hotkey }) => `${netuid}:${hotkey}`
+      ),
+      at,
+    })
 
     const success: IBalance[] = []
     const errors: FetchBalanceErrors = []
@@ -98,7 +113,9 @@ export const fetchBalances: IBalanceModule<typeof MODULE_TYPE>["fetchBalances"] 
         def.address,
         def.token.id,
         (deposits ?? []).filter(({ netuid }) => netuid === def.token.netuid),
-        hotkeyOwners
+        hotkeyOwners,
+        held.find(({ netuid, hotkey }) => netuid === def.token.netuid && hotkey === def.address) ??
+          null
       )
       if (balance) success.push(balance)
     }

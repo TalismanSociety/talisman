@@ -13,9 +13,7 @@ const ADDRESS = "5Fo2v1deBHBzANPFNHf9rCYfGcgSLy8PbPJUg4vwqCN1wzG3"
 const OPEN_HOTKEY = "5ExmGpYdT5fK5TAuj3FtGRzKz8ff7BnMjBGudMe3mxUokHns"
 const PAUSED_HOTKEY = "5DbyUgUAG9pNHUUB4QePh7mJmuuUE1aLaFJrvuMpVxJCP5Ck"
 const LENT_HOTKEY = "5CPkt5tjuFfQDENcm2PCWz9vc5KesW9b4oRfg8zVNX9vC51F"
-const OTHER_COLDKEY = "5F4oDYTCPv7MbVspR74DHfPRG7jXC45hC32NakodepKmgvT6"
 const SECOND_ACCOUNT = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY"
-const WATCHED_ACCOUNT = "5GpE6BzryYDYxfnhjbQWWCj7Th1B9ak2ztoo5hBC9HEnwhUi"
 
 const network = { id: "bittensor", name: "Bittensor", platform: "polkadot" } as Network
 
@@ -33,12 +31,13 @@ const token: SubGammaToken = {
   isTransferable: false,
 }
 
+/** `hotkeyOwner` undefined: the owner read did not happen; null: the key is linked to none */
 const deposit = (
   hotkey: string,
   balance: string,
   spendable: string,
   dailySpendCap: string | null,
-  hotkeyOwner?: string
+  hotkeyOwner?: string | null
 ) => ({
   type: "reserved",
   label: `gamma-deposit:${hotkey}`,
@@ -48,7 +47,7 @@ const deposit = (
     hotkey,
     spendable,
     dailySpendCap,
-    ...(hotkeyOwner ? { hotkeyOwner } : {}),
+    ...(hotkeyOwner !== undefined ? { hotkeyOwner } : {}),
   },
 })
 
@@ -91,14 +90,6 @@ vi.mock("@ui/state/tokenRates", () => ({
 vi.mock("@ui/state/fiatFromUsd", () => ({ useFiatFromUsd: (usd: number) => usd }))
 vi.mock("@ui/state/bittensor", () => ({
   useBittensorValidator: () => ({ status: "loaded", data: null }),
-}))
-vi.mock("@ui/state/accounts", () => ({
-  useAccounts: (category = "all-except-contacts") =>
-    [
-      { address: ADDRESS, type: "keypair" },
-      { address: SECOND_ACCOUNT, type: "ledger-polkadot" },
-      { address: WATCHED_ACCOUNT, type: "watch-only" },
-    ].filter(({ type }) => category !== "owned" || type !== "watch-only"),
 }))
 vi.mock("@ui/domains/Portfolio/usePortfolioNavigation", () => ({
   usePortfolioNavigation: () => ({ selectedAccount: { address: ADDRESS } }),
@@ -152,25 +143,25 @@ describe.each([
     expect(screen.queryByText("Lent")).toBeNull()
   })
 
-  it("tags a deposit on an API key linked outside the wallet as lent and shows the lent subtotal", async () => {
+  it("tags a deposit as lent when its key is neither the account nor linked to it, and shows the lent subtotal", async () => {
     render(
       <View
         tokenId={token.id}
         balances={toBalances([
           deposit(OPEN_HOTKEY, "154770370", "154770370", null, ADDRESS),
           deposit(PAUSED_HOTKEY, "2000000000", "0", "0", SECOND_ACCOUNT),
-          deposit(LENT_HOTKEY, "3504019047047", "3504019047047", null, OTHER_COLDKEY),
+          deposit(LENT_HOTKEY, "3504019047047", "3504019047047", null, null),
         ])}
       />
     )
 
     expect(rowTextOf("5CPkt5…9vC51F")).toContain("Lent")
+    expect(rowTextOf("5DbyUg…JCP5Ck")).toContain("Lent")
     expect(rowTextOf("5ExmGp…UokHns")).not.toContain("Lent")
-    expect(rowTextOf("5DbyUg…JCP5Ck")).not.toContain("Lent")
     const header = screen.getByText("SN53 engy credits").parentElement?.parentElement
-    expect(header && textOf(header)).toContain("Lent 3,504 γSN53")
+    expect(header && textOf(header)).toContain("Lent 3,506 γSN53")
 
-    const tag = screen.getByRole("button", { name: "Lent" })
+    const [tag] = screen.getAllByRole("button", { name: "Lent" })
     act(() => tag.focus())
     expect(document.activeElement).toBe(tag)
     const tooltip = await screen.findByRole("tooltip")
@@ -178,19 +169,6 @@ describe.each([
       "You own this. Their API key can spend it. Move it back any time; spent gamma isn't returned."
     )
     expect(tag.getAttribute("aria-describedby")).toBe(tooltip.id)
-  })
-
-  it("tags a deposit as lent when its API key is linked to a watch-only account", () => {
-    render(
-      <View
-        tokenId={token.id}
-        balances={toBalances([
-          deposit(LENT_HOTKEY, "3504019047047", "3504019047047", null, WATCHED_ACCOUNT),
-        ])}
-      />
-    )
-
-    expect(rowTextOf("5CPkt5…9vC51F")).toContain("Lent")
   })
 })
 
