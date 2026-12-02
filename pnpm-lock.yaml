@@ -332,9 +332,6 @@ importers:
       '@metamask/eth-sig-util':
         specifier: 10.0.1
         version: 10.0.1(supports-color@10.2.2)
-      '@metamask/phishing-controller':
-        specifier: ^18.3.2
-        version: 18.3.2(@babel/runtime@7.29.10)(@metamask/eth-block-tracker@16.0.0(supports-color@10.2.2)(typescript@7.0.2))(bufferutil@4.0.8)(ethers@5.7.2(bufferutil@4.0.8))(supports-color@10.2.2)(typescript@7.0.2)(viem@2.58.8(bufferutil@4.0.8)(typescript@7.0.2)(zod@4.6.7))(webextension-polyfill@0.12.0)
       '@noble/curves':
         specifier: 2.4.0
         version: 2.4.0
@@ -527,6 +524,9 @@ importers:
       dompurify:
         specifier: ^3.5.0
         version: 3.5.0
+      fastest-levenshtein:
+        specifier: 1.0.16
+        version: 1.0.16
       highlight.js:
         specifier: 11.12.0
         version: 11.12.0
@@ -1950,15 +1950,6 @@ packages:
   '@emnapi/wasi-threads@1.2.2':
     resolution: {integrity: sha512-c95qOXkHdydNKhscBTebqEC1CVAZpyqOfVfBzQ1qgzyl3gfeldUjIggDbIZgDKsHLgnsM+igH7TJ/eAasaVuMA==}
 
-  '@endo/cache-map@1.1.0':
-    resolution: {integrity: sha512-owFGshs/97PDw9oguZqU/px8Lv1d0KjAUtDUiPwKHNXRVUE/jyettEbRoTbNJR1OaI8biMn6bHr9kVJsOh6dXw==}
-
-  '@endo/env-options@1.1.11':
-    resolution: {integrity: sha512-p9OnAPsdqoX4YJsE98e3NBVhIr2iW9gNZxHhAI2/Ul5TdRfoOViItzHzTqrgUVopw6XxA1u1uS6CykLMDUxarA==}
-
-  '@endo/immutable-arraybuffer@2.0.0':
-    resolution: {integrity: sha512-xvfJvo4CgETh6UjSKwhNsFLZrqrTf2k4ZFpcprEN2UtCQRSOk+CcLP70kFbrOesB2Z/c1z9MaUZDS1JY6IlnUg==}
-
   '@esbuild/aix-ppc64@0.28.2':
     resolution: {integrity: sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==}
     engines: {node: '>=18'}
@@ -2185,179 +2176,59 @@ packages:
     resolution: {integrity: sha512-XBEKsYqLGXLah9PNJbgdkigthkG7TAGvlD/sH12beMXEyHDyigfcbdvHhmLyDWgDyOJn4QwiQUaF7yeuhnjdog==}
     engines: {node: '>=18'}
 
-  '@ethersproject/abi@5.7.0':
-    resolution: {integrity: sha512-351ktp42TiRcYB3H1OP8yajPeAQstMW/yCFokj/AthP9bLHzQFPlOrxOcwYEDkUAICmOHljvN4K39OMTMUa9RA==}
-
   '@ethersproject/abi@5.8.0':
     resolution: {integrity: sha512-b9YS/43ObplgyV6SlyQsG53/vkSal0MNA1fskSC4mbnCMi8R+NkcH8K9FPYNESf6jUefBUniE4SOKms0E/KK1Q==}
-
-  '@ethersproject/abstract-provider@5.7.0':
-    resolution: {integrity: sha512-R41c9UkchKCpAqStMYUpdunjo3pkEvZC3FAwZn5S5MGbXoMQOHIdHItezTETxAO5bevtMApSyEhn9+CHcDsWBw==}
 
   '@ethersproject/abstract-provider@5.8.0':
     resolution: {integrity: sha512-wC9SFcmh4UK0oKuLJQItoQdzS/qZ51EJegK6EmAWlh+OptpQ/npECOR3QqECd8iGHC0RJb4WKbVdSfif4ammrg==}
 
-  '@ethersproject/abstract-signer@5.7.0':
-    resolution: {integrity: sha512-a16V8bq1/Cz+TGCkE2OPMTOUDLS3grCpdjoJCYNnVBbdYEMSgKrU0+B90s8b6H+ByYTBZN7a3g76jdIJi7UfKQ==}
-
   '@ethersproject/abstract-signer@5.8.0':
     resolution: {integrity: sha512-N0XhZTswXcmIZQdYtUnd79VJzvEwXQw6PK0dTl9VoYrEBxxCPXqS0Eod7q5TNKRxe1/5WUMuR0u0nqTF/avdCA==}
-
-  '@ethersproject/address@5.7.0':
-    resolution: {integrity: sha512-9wYhYt7aghVGo758POM5nqcOMaE168Q6aRLJZwUmiqSrAungkG74gSSeKEIR7ukixesdRZGPgVqme6vmxs1fkA==}
 
   '@ethersproject/address@5.8.0':
     resolution: {integrity: sha512-GhH/abcC46LJwshoN+uBNoKVFPxUuZm6dA257z0vZkKmU1+t8xTn8oK7B9qrj8W2rFRMch4gbJl6PmVxjxBEBA==}
 
-  '@ethersproject/base64@5.7.0':
-    resolution: {integrity: sha512-Dr8tcHt2mEbsZr/mwTPIQAf3Ai0Bks/7gTw9dSqk1mQvhW3XvRlmDJr/4n+wg1JmCl16NZue17CDh8xb/vZ0sQ==}
-
   '@ethersproject/base64@5.8.0':
     resolution: {integrity: sha512-lN0oIwfkYj9LbPx4xEkie6rAMJtySbpOAFXSDVQaBnAzYfB4X2Qr+FXJGxMoc3Bxp2Sm8OwvzMrywxyw0gLjIQ==}
-
-  '@ethersproject/basex@5.7.0':
-    resolution: {integrity: sha512-ywlh43GwZLv2Voc2gQVTKBoVQ1mti3d8HK5aMxsfu/nRDnMmNqaSJ3r3n85HBByT8OpoY96SXM1FogC533T4zw==}
-
-  '@ethersproject/basex@5.8.0':
-    resolution: {integrity: sha512-PIgTszMlDRmNwW9nhS6iqtVfdTAKosA7llYXNmGPw4YAI1PUyMv28988wAb41/gHF/WqGdoLv0erHaRcHRKW2Q==}
-
-  '@ethersproject/bignumber@5.7.0':
-    resolution: {integrity: sha512-n1CAdIHRWjSucQO3MC1zPSVgV/6dy/fjL9pMrPP9peL+QxEg9wOsVqwD4+818B6LUEtaXzVHQiuivzRoxPxUGw==}
 
   '@ethersproject/bignumber@5.8.0':
     resolution: {integrity: sha512-ZyaT24bHaSeJon2tGPKIiHszWjD/54Sz8t57Toch475lCLljC6MgPmxk7Gtzz+ddNN5LuHea9qhAe0x3D+uYPA==}
 
-  '@ethersproject/bytes@5.7.0':
-    resolution: {integrity: sha512-nsbxwgFXWh9NyYWo+U8atvmMsSdKJprTcICAkvbBffT75qDocbuggBU0SJiVK2MuTrp0q+xvLkTnGMPK1+uA9A==}
-
   '@ethersproject/bytes@5.8.0':
     resolution: {integrity: sha512-vTkeohgJVCPVHu5c25XWaWQOZ4v+DkGoC42/TS2ond+PARCxTJvgTFUNDZovyQ/uAQ4EcpqqowKydcdmRKjg7A==}
-
-  '@ethersproject/constants@5.7.0':
-    resolution: {integrity: sha512-DHI+y5dBNvkpYUMiRQyxRBYBefZkJfo70VUkUAsRjcPs47muV9evftfZ0PJVCXYbAiCgght0DtcF9srFQmIgWA==}
 
   '@ethersproject/constants@5.8.0':
     resolution: {integrity: sha512-wigX4lrf5Vu+axVTIvNsuL6YrV4O5AXl5ubcURKMEME5TnWBouUh0CDTWxZ2GpnRn1kcCgE7l8O5+VbV9QTTcg==}
 
-  '@ethersproject/contracts@5.7.0':
-    resolution: {integrity: sha512-5GJbzEU3X+d33CdfPhcyS+z8MzsTrBGk/sc+G+59+tPa9yFkl6HQ9D6L0QMgNTA9q8dT0XKxxkyp883XsQvbbg==}
-
-  '@ethersproject/contracts@5.8.0':
-    resolution: {integrity: sha512-0eFjGz9GtuAi6MZwhb4uvUM216F38xiuR0yYCjKJpNfSEy4HUM8hvqqBj9Jmm0IUz8l0xKEhWwLIhPgxNY0yvQ==}
-
-  '@ethersproject/hash@5.7.0':
-    resolution: {integrity: sha512-qX5WrQfnah1EFnO5zJv1v46a8HW0+E5xuBBDTwMFZLuVTx0tbU2kkx15NqdjxecrLGatQN9FGQKpb1FKdHCt+g==}
-
   '@ethersproject/hash@5.8.0':
     resolution: {integrity: sha512-ac/lBcTbEWW/VGJij0CNSw/wPcw9bSRgCB0AIBz8CvED/jfvDoV9hsIIiWfvWmFEi8RcXtlNwp2jv6ozWOsooA==}
-
-  '@ethersproject/hdnode@5.7.0':
-    resolution: {integrity: sha512-OmyYo9EENBPPf4ERhR7oj6uAtUAhYGqOnIS+jE5pTXvdKBS99ikzq1E7Iv0ZQZ5V36Lqx1qZLeak0Ra16qpeOg==}
-
-  '@ethersproject/hdnode@5.8.0':
-    resolution: {integrity: sha512-4bK1VF6E83/3/Im0ERnnUeWOY3P1BZml4ZD3wcH8Ys0/d1h1xaFt6Zc+Dh9zXf9TapGro0T4wvO71UTCp3/uoA==}
-
-  '@ethersproject/json-wallets@5.7.0':
-    resolution: {integrity: sha512-8oee5Xgu6+RKgJTkvEMl2wDgSPSAQ9MB/3JYjFV9jlKvcYHUXZC+cQp0njgmxdHkYWn8s6/IqIZYm0YWCjO/0g==}
-
-  '@ethersproject/json-wallets@5.8.0':
-    resolution: {integrity: sha512-HxblNck8FVUtNxS3VTEYJAcwiKYsBIF77W15HufqlBF9gGfhmYOJtYZp8fSDZtn9y5EaXTE87zDwzxRoTFk11w==}
-
-  '@ethersproject/keccak256@5.7.0':
-    resolution: {integrity: sha512-2UcPboeL/iW+pSg6vZ6ydF8tCnv3Iu/8tUmLLzWWGzxWKFFqOBQFLo6uLUv6BDrLgCDfN28RJ/wtByx+jZ4KBg==}
 
   '@ethersproject/keccak256@5.8.0':
     resolution: {integrity: sha512-A1pkKLZSz8pDaQ1ftutZoaN46I6+jvuqugx5KYNeQOPqq+JZ0Txm7dlWesCHB5cndJSu5vP2VKptKf7cksERng==}
 
-  '@ethersproject/logger@5.7.0':
-    resolution: {integrity: sha512-0odtFdXu/XHtjQXJYA3u9G0G8btm0ND5Cu8M7i5vhEcE8/HmF4Lbdqanwyv4uQTr2tx6b7fQRmgLrsnpQlmnig==}
-
   '@ethersproject/logger@5.8.0':
     resolution: {integrity: sha512-Qe6knGmY+zPPWTC+wQrpitodgBfH7XoceCGL5bJVejmH+yCS3R8jJm8iiWuvWbG76RUmyEG53oqv6GMVWqunjA==}
-
-  '@ethersproject/networks@5.7.1':
-    resolution: {integrity: sha512-n/MufjFYv3yFcUyfhnXotyDlNdFb7onmkSy8aQERi2PjNcnWQ66xXxa3XlS8nCcA8aJKJjIIMNJTC7tu80GwpQ==}
 
   '@ethersproject/networks@5.8.0':
     resolution: {integrity: sha512-egPJh3aPVAzbHwq8DD7Po53J4OUSsA1MjQp8Vf/OZPav5rlmWUaFLiq8cvQiGK0Z5K6LYzm29+VA/p4RL1FzNg==}
 
-  '@ethersproject/pbkdf2@5.7.0':
-    resolution: {integrity: sha512-oR/dBRZR6GTyaofd86DehG72hY6NpAjhabkhxgr3X2FpJtJuodEl2auADWBZfhDHgVCbu3/H/Ocq2uC6dpNjjw==}
-
-  '@ethersproject/pbkdf2@5.8.0':
-    resolution: {integrity: sha512-wuHiv97BrzCmfEaPbUFpMjlVg/IDkZThp9Ri88BpjRleg4iePJaj2SW8AIyE8cXn5V1tuAaMj6lzvsGJkGWskg==}
-
-  '@ethersproject/properties@5.7.0':
-    resolution: {integrity: sha512-J87jy8suntrAkIZtecpxEPxY//szqr1mlBaYlQ0r4RCaiD2hjheqF9s1LVE8vVuJCXisjIP+JgtK/Do54ej4Sw==}
-
   '@ethersproject/properties@5.8.0':
     resolution: {integrity: sha512-PYuiEoQ+FMaZZNGrStmN7+lWjlsoufGIHdww7454FIaGdbe/p5rnaCXTr5MtBYl3NkeoVhHZuyzChPeGeKIpQw==}
-
-  '@ethersproject/providers@5.7.2':
-    resolution: {integrity: sha512-g34EWZ1WWAVgr4aptGlVBF8mhl3VWjv+8hoAnzStu8Ah22VHBsuGzP17eb6xDVRzw895G4W7vvx60lFFur/1Rg==}
-
-  '@ethersproject/providers@5.8.0':
-    resolution: {integrity: sha512-3Il3oTzEx3o6kzcg9ZzbE+oCZYyY+3Zh83sKkn4s1DZfTUjIegHnN2Cm0kbn9YFy45FDVcuCLLONhU7ny0SsCw==}
-
-  '@ethersproject/random@5.7.0':
-    resolution: {integrity: sha512-19WjScqRA8IIeWclFme75VMXSBvi4e6InrUNuaR4s5pTF2qNhcGdCUwdxUVGtDDqC00sDLCO93jPQoDUH4HVmQ==}
-
-  '@ethersproject/random@5.8.0':
-    resolution: {integrity: sha512-E4I5TDl7SVqyg4/kkA/qTfuLWAQGXmSOgYyO01So8hLfwgKvYK5snIlzxJMk72IFdG/7oh8yuSqY2KX7MMwg+A==}
-
-  '@ethersproject/rlp@5.7.0':
-    resolution: {integrity: sha512-rBxzX2vK8mVF7b0Tol44t5Tb8gomOHkj5guL+HhzQ1yBh/ydjGnpw6at+X6Iw0Kp3OzzzkcKp8N9r0W4kYSs9w==}
 
   '@ethersproject/rlp@5.8.0':
     resolution: {integrity: sha512-LqZgAznqDbiEunaUvykH2JAoXTT9NV0Atqk8rQN9nx9SEgThA/WMx5DnW8a9FOufo//6FZOCHZ+XiClzgbqV9Q==}
 
-  '@ethersproject/sha2@5.7.0':
-    resolution: {integrity: sha512-gKlH42riwb3KYp0reLsFTokByAKoJdgFCwI+CCiX/k+Jm2mbNs6oOaCjYQSlI1+XBVejwH2KrmCbMAT/GnRDQw==}
-
-  '@ethersproject/sha2@5.8.0':
-    resolution: {integrity: sha512-dDOUrXr9wF/YFltgTBYS0tKslPEKr6AekjqDW2dbn1L1xmjGR+9GiKu4ajxovnrDbwxAKdHjW8jNcwfz8PAz4A==}
-
-  '@ethersproject/signing-key@5.7.0':
-    resolution: {integrity: sha512-MZdy2nL3wO0u7gkB4nA/pEf8lu1TlFswPNmy8AiYkfKTdO6eXBJyUdmHO/ehm/htHw9K/qF8ujnTyUAD+Ry54Q==}
-
   '@ethersproject/signing-key@5.8.0':
     resolution: {integrity: sha512-LrPW2ZxoigFi6U6aVkFN/fa9Yx/+4AtIUe4/HACTvKJdhm0eeb107EVCIQcrLZkxaSIgc/eCrX8Q1GtbH+9n3w==}
-
-  '@ethersproject/solidity@5.7.0':
-    resolution: {integrity: sha512-HmabMd2Dt/raavyaGukF4XxizWKhKQ24DoLtdNbBmNKUOPqwjsKQSdV9GQtj9CBEea9DlzETlVER1gYeXXBGaA==}
-
-  '@ethersproject/strings@5.7.0':
-    resolution: {integrity: sha512-/9nu+lj0YswRNSH0NXYqrh8775XNyEdUQAuf3f+SmOrnVewcJ5SBNAjF7lpgehKi4abvNNXyf+HX86czCdJ8Mg==}
 
   '@ethersproject/strings@5.8.0':
     resolution: {integrity: sha512-qWEAk0MAvl0LszjdfnZ2uC8xbR2wdv4cDabyHiBh3Cldq/T8dPH3V4BbBsAYJUeonwD+8afVXld274Ls+Y1xXg==}
 
-  '@ethersproject/transactions@5.7.0':
-    resolution: {integrity: sha512-kmcNicCp1lp8qanMTC3RIikGgoJ80ztTyvtsFvCYpSCfkjhD0jZ2LOrnbcuxuToLIUYYf+4XwD1rP+B/erDIhQ==}
-
   '@ethersproject/transactions@5.8.0':
     resolution: {integrity: sha512-UglxSDjByHG0TuU17bDfCemZ3AnKO2vYrL5/2n2oXvKzvb7Cz+W9gOWXKARjp2URVwcWlQlPOEQyAviKwT4AHg==}
 
-  '@ethersproject/units@5.7.0':
-    resolution: {integrity: sha512-pD3xLMy3SJu9kG5xDGI7+xhTEmGXlEqXU4OfNapmfnxLVY4EMSSRp7j1k7eezutBPH7RBN/7QPnwR7hzNlEFeg==}
-
-  '@ethersproject/wallet@5.7.0':
-    resolution: {integrity: sha512-MhmXlJXEJFBFVKrDLB4ZdDzxcBxQ3rLyCkhNqVu3CDYvR97E+8r01UgrI+TI99Le+aYm/in/0vp86guJuM7FCA==}
-
-  '@ethersproject/wallet@5.8.0':
-    resolution: {integrity: sha512-G+jnzmgg6UxurVKRKvw27h0kvG75YKXZKdlLYmAHeF32TGUzHkOFd7Zn6QHOTYRFWnfjtSSFjBowKo7vfrXzPA==}
-
-  '@ethersproject/web@5.7.1':
-    resolution: {integrity: sha512-Gueu8lSvyjBWL4cYsWsjh6MtMwM0+H4HvqFPZfB6dV8ctbP9zFAO73VG1cMWae0FLPCtz0peKPpZY8/ugJJX2w==}
-
   '@ethersproject/web@5.8.0':
     resolution: {integrity: sha512-j7+Ksi/9KfGviws6Qtf9Q7KCqRhpwrYKQPs+JBA/rKVFF/yaWLHJEH3zfVP2plVu+eys0d2DlFmhoQJayFewcw==}
-
-  '@ethersproject/wordlists@5.7.0':
-    resolution: {integrity: sha512-S2TFNJNfHWVHNE6cNDjbVlZ6MgE17MIxMbMg2zv3wn+3XSJGosL1m9ZVv3GXCf/2ymSsQ+hRI5IzoMJTG6aoVA==}
-
-  '@ethersproject/wordlists@5.8.0':
-    resolution: {integrity: sha512-2df9bbXicZws2Sb5S6ET493uJ0Z84Fjr3pC4tu/qlnZERibZCeUVuqdtt+7Tv9xxhUxHoIekIA7avrKUWHrezg==}
 
   '@exodus/bytes@1.16.0':
     resolution: {integrity: sha512-IcpW84uEn3N7ETtNZMlxKhfl6Pec8rUNGOTBtWbK1FKhJxIFAptZyVrvVRVBimAJxJCgc3PxepxkdWWG4DVzfA==}
@@ -2698,92 +2569,12 @@ packages:
     resolution: {integrity: sha512-a/l0DiSIr7+CBYVpHygUa3ztSlYLFCQMsklLna+t6qmNY9+eIO5TedNxhyIyvaJ+4cN7TLy0NQFbp9FV3X2ktg==}
     engines: {node: ^18.18 || ^20.14 || >=22}
 
-  '@metamask/account-api@2.2.0':
-    resolution: {integrity: sha512-7spDmKJjiJp2pLNp7mSwMsFsFqSVjaE+yk4qXamLXuSYmfr28tdbTvRh1RzB6qKVkPez5zlwq4AcpWBaADpogw==}
-    engines: {node: '>=22'}
-
-  '@metamask/account-tree-controller@11.2.0':
-    resolution: {integrity: sha512-H1Yrx9wxB9R+jO2v06jl9fIkD/Xr0JnVNjT+ngZKmjA4UY+kupxjbUxIWqdsyImiXUcWGoiwUmTgsGoQg9Z/JA==}
-    engines: {node: ^22.14.0 || ^24 || ^26}
-    peerDependencies:
-      '@metamask/providers': ^22.0.0
-      webextension-polyfill: ^0.10.0 || ^0.11.0 || ^0.12.0
-
-  '@metamask/accounts-controller@40.2.0':
-    resolution: {integrity: sha512-7CHVvmBXE7W0ctvlyWPlpoyUWHB53+2KWaxeQHQbuKTnQ1gQ9UtDy8lugjuO9Nf6QP+JIviM5JlmspVhUIO0eQ==}
-    engines: {node: ^22.14.0 || ^24 || ^26}
-    peerDependencies:
-      '@metamask/providers': ^22.0.0
-      webextension-polyfill: ^0.10.0 || ^0.11.0 || ^0.12.0
-
-  '@metamask/address-book-controller@8.0.0':
-    resolution: {integrity: sha512-oYv9WzASc7aP7KmE9eq45flh36xDYP09LOEOHPtiU9C/BIKq/z/BgKyhqKAHdbDP7EWrSyMGFPPG5WT5aMrLxw==}
-    engines: {node: ^22.14.0 || ^24}
-
-  '@metamask/analytics-controller@4.4.0':
-    resolution: {integrity: sha512-HjeibhuoAWkDL9BUPZuE/26hAsQjQBDJnurYvqQxfelxD7gV2X096BMh9kFPFeVv0KwcpD75FamPLt6BiANzMQ==}
-    engines: {node: ^22.14.0 || ^24 || ^26}
-
-  '@metamask/approval-controller@10.0.0':
-    resolution: {integrity: sha512-a/MjA/vyY022Z56Tvq2Ok3U/z2rXAVI8c6OdTJudyLreekoyk1kBa+vM36PYKFce5qx4NIf6PbrpsIxdn1j/pw==}
-    engines: {node: ^22.14.0 || ^24}
-
-  '@metamask/approval-controller@9.0.2':
-    resolution: {integrity: sha512-A9uQ/oK7VAtw9oVgGwTyQemYAJtgtLQX3iVAZUD6x7PlPzphr2WvUvECHVHkLm2l9V9q7DZK4MTCoHwq55k3IQ==}
-    engines: {node: ^18.18 || >=20}
-
-  '@metamask/auth-network-utils@0.5.0':
-    resolution: {integrity: sha512-k1YJh0ng06tHbh4duBcHt/I/noxIRlxtV7Z/QuNI3pKlFQmkqVNJNrKUjhABValPmc7jYqK65qH/RdesSzfgDg==}
-    engines: {node: ^24.22.0 || ^26}
-
-  '@metamask/base-controller@10.1.0':
-    resolution: {integrity: sha512-W3za9tYQ9FyG/pvv17mTlTSDvz2GE+NaPbiTlvBj3y1wTbQ+xEUu4TrYp6EeJH7KJGroCjuL+O6sE0oTZYHHmA==}
-    engines: {node: ^22.14.0 || ^24}
-
-  '@metamask/base-controller@9.1.0':
-    resolution: {integrity: sha512-iYGzkV7fCSi/BK9nUgF64V4Yd4V6PQ38suh3ewUJsOk2/ksAq0HuugmLFJ7JeUmWUr9wZsGKJ3Z/jB9CJ91o0g==}
-    engines: {node: ^18.18 || >=20}
-
-  '@metamask/base-data-service@2.1.0':
-    resolution: {integrity: sha512-h25hKrp8p8n4QianyZMupXWRxVBBwjGSrs+ezf6MfEHOw8ASLQmham0XKKuLIdaLDOGAOHStdxYn7CAuadq6lA==}
-    engines: {node: ^22.14.0 || ^24}
-
   '@metamask/browser-passworder@6.0.0':
     resolution: {integrity: sha512-/LhNSOu8ThLtIOLKrHhXS4D0SuseK731tWH+1GxI6FO9j0XQtJvPdMw89EEXwCd8mA5iFUK/cU6kxsszfH7GaQ==}
     engines: {node: ^18.18 || ^20.14 || >=22}
 
   '@metamask/byte-utils@0.1.0':
     resolution: {integrity: sha512-wEI4XqCTr6DD/D0Tz+Wge77M6LiViG+56WAg28VbGe1mz7W5knC9dneqHgkccSCMIESUayC3NT5DjIvuE6pPdA==}
-    engines: {node: ^22.14.0 || ^24 || ^26}
-
-  '@metamask/config-registry-controller@6.0.0':
-    resolution: {integrity: sha512-8AAvDLov3vtkNpHq3aHU4d//LEhe4Io1HDH1WrcPtdGyU2ygAHJC4NYtFY5DSuf8Cw/pTMnLCGwafMjtbMUhhQ==}
-    engines: {node: ^22.14.0 || ^24 || ^26}
-
-  '@metamask/connectivity-controller@1.0.0':
-    resolution: {integrity: sha512-FxFG6qKsTcNSaoDmE8KmTnGmIucH0XoXQauav89kHurMI9vG3/f/XkNapCbn9r5lqSWLcwEkQQWJ51sOEwX7Yg==}
-    engines: {node: ^22.14.0 || ^24}
-
-  '@metamask/controller-utils@11.20.0':
-    resolution: {integrity: sha512-B/6QfotVxSDHSSsreUgjGPRVj5MxgcYIxHjXo4wOAVAYT+KE7/W+F4zQhiwctMXuekD3eW5wXYaN/xp6fnm+kA==}
-    engines: {node: ^18.18 || >=20}
-    peerDependencies:
-      '@babel/runtime': ^7.0.0
-
-  '@metamask/controller-utils@12.3.0':
-    resolution: {integrity: sha512-3wX/HSoMT/PtgsjqIbCsndd1WhnlSBs/81CGlWOi0Kxtq27/xFLl7l4Jttxb5IISH+y+QowpI+L9RLiw/rn5CQ==}
-    engines: {node: ^18.18 || >=20}
-    peerDependencies:
-      '@babel/runtime': ^7.0.0
-
-  '@metamask/controller-utils@13.0.0':
-    resolution: {integrity: sha512-xbcg8G2UdokV4yEVyGb2yhg64dWVZ1yEhEG4jWfMFRffkhNN2kPdZscwWMkDve8hD4Nt04943mpeuExXTw9PpA==}
-    engines: {node: ^22.14.0 || ^24}
-    peerDependencies:
-      '@babel/runtime': ^7.0.0
-
-  '@metamask/core-backend@15.0.0':
-    resolution: {integrity: sha512-WqPNH7jYgdX9CVXVBEs5S4djfb1+cCDJ05JjVT+J85yOtV2LJuspMWUTu3pBUJPFmYO883CdxP9eyY+pW2J+YQ==}
     engines: {node: ^22.14.0 || ^24 || ^26}
 
   '@metamask/cryptography@1.1.2':
@@ -2794,355 +2585,21 @@ packages:
     resolution: {integrity: sha512-cwwBGUTp8QUuxSTDQ+4D3IONLtf+AzyoNKno5L75Xcbd8TDEyTGV5mlQprxlzLPJ0hOQXSY1Zl7oICq8fvg6rw==}
     engines: {node: ^22.14.0 || ^24 || ^26}
 
-  '@metamask/eth-block-tracker@16.0.0':
-    resolution: {integrity: sha512-jERxGWFDPcB4vPfiLqHNql59iPR+Nsk6LdQJWmpGJvftR+eqIzLBrtjjpzU3VWb+TdVUOck5sA9BDFqY1OZR1Q==}
-    engines: {node: ^22.14.0 || ^24}
-
-  '@metamask/eth-hd-keyring@15.0.1':
-    resolution: {integrity: sha512-HW8XkFZXz//T/tj1/ITV0uSLrSvdXcmuCxCu9ouBoiaBY8+E/bSmobJgzVAJtYJh+bC58l0i9OXfQ7SnL28JLA==}
-    engines: {node: '>=22'}
-
-  '@metamask/eth-hd-keyring@16.0.0':
-    resolution: {integrity: sha512-8wZChnIavQ+ZCZyTPjqs8b3Rq3eUu7xACkU0wPhLiF2t3B+K2PAiprx883GquY3nzrnLMwAwSlRZD0BAEU0PDA==}
-    engines: {node: '>=22'}
-
-  '@metamask/eth-json-rpc-infura@10.3.0':
-    resolution: {integrity: sha512-DNseqMBG/mUsdrU3dvca+arOa5TMEfRJOFINHeUfVvn7mxV60I5xw4ggyaxFM21uNujw9SS3espgW/6cvOUaiw==}
-    engines: {node: ^18.18 || ^20.14 || >=22}
-
-  '@metamask/eth-json-rpc-middleware@26.0.0':
-    resolution: {integrity: sha512-HZTNw0MF0MDrHpLgCRFRxv+m3HdNDBw64bxadbak6JE+yFvmD6LX7Ldr8jEEBTqGn28KuAyLNGyetl4W2a4vVw==}
-    engines: {node: ^22.14.0 || ^24}
-
-  '@metamask/eth-json-rpc-provider@5.0.1':
-    resolution: {integrity: sha512-RGaHATGsq+9uk0Suqiu7k8waZyxq0dSnoc6Fk4g5RGkgSTBTTLyj1QsGO1cupAsJnavQH0/EzRyjtGJq6QKchQ==}
-    engines: {node: ^18.18 || >=20}
-
-  '@metamask/eth-json-rpc-provider@7.0.0':
-    resolution: {integrity: sha512-YQ7xGFiIaJ8MDlc+aE3Ljl1XohHT3QgrJ3DoOX1eaf4me1ywPl5g44mlrLlEZCcvcnDHhjRzdMa9flebtjzSRQ==}
-    engines: {node: ^22.14.0 || ^24}
-
-  '@metamask/eth-query@4.0.0':
-    resolution: {integrity: sha512-j2yPO2axYGyxwdqXRRhk2zBijt1Nd/xKCIXQkzvfWac0sKP0L9mSt1ZxMOe/sOF1SwS2R+NSaq+gsQDsQvrC4Q==}
-    engines: {node: '>=16.0.0'}
-
   '@metamask/eth-sig-util@10.0.1':
     resolution: {integrity: sha512-tm3EFku3sWTsT6DDdDIqUJUsmU4ZuLxiczaDMw/pYJ0P8wI/SPbDjWx16VSRWDYj6ECweVBs0Un0LNg3yv5odg==}
-    engines: {node: ^22.14.0 || ^24 || ^26}
-
-  '@metamask/eth-sig-util@9.0.0':
-    resolution: {integrity: sha512-iB/iNjA+f+Vl4RlxbWw96UJGJnGG5SP4kZjGlR+e8IC2bTRIzx46r9Xr5mpWgAGeU4G3o3KuXeWRLffhr+JtxA==}
-    engines: {node: ^22 || ^24 || >=26}
-
-  '@metamask/eth-simple-keyring@13.0.1':
-    resolution: {integrity: sha512-O62ZbOwiD3ZrRlnjTHqHmKbgom7d+6wyg5rLWEcdIgvNTjmcbtMpjTpM/aHEtFEx3Jov3AJxJ/fHUnCGqjyxKA==}
-    engines: {node: '>=22'}
-
-  '@metamask/eth-simple-keyring@13.0.3':
-    resolution: {integrity: sha512-bgVRCyAohIVOu92WxdJOz6wf0FIiqZCTQlFNAY8wM3F92BfT4Ws/Vz4HVrYeyeEWU/yXipuOgN5aR4ooXOnkTg==}
-    engines: {node: '>=22'}
-
-  '@metamask/eth-snap-keyring@24.1.1':
-    resolution: {integrity: sha512-9glezQAmTVo8heq03v+THyFCdIzX4FPqpcLZHtNbsstMMuWUAzYs8uFmg+P0MzzKE82h+Lgp3kUpIIJCLjbEWA==}
-    engines: {node: '>=22'}
-    peerDependencies:
-      '@metamask/keyring-api': ^24.0.0
-
-  '@metamask/ethjs-contract@0.4.1':
-    resolution: {integrity: sha512-QU/SQ6ZUZYzxNo81VzHtyJoFb11gZCHk6tnMSNv1OgPCJui2DKsfgk+VIJHaarL9gUohYNDYkjnAvwafyKiJSA==}
-    engines: {node: '>=8.17.0', npm: '>=6'}
-    peerDependencies:
-      '@babel/runtime': ^7.0.0
-
-  '@metamask/ethjs-filter@0.3.0':
-    resolution: {integrity: sha512-uXTIsJXQhMylX/cs2Z5J4hVVLTajoWOw+dVwLjWt221HO/pwWATJSjpMYsdWQul0slLSLQMIYlFUGOtDxZkh+Q==}
-    engines: {node: '>=8.17.0', npm: '>=6'}
-    peerDependencies:
-      '@babel/runtime': ^7.0.0
-
-  '@metamask/ethjs-format@0.3.0':
-    resolution: {integrity: sha512-Q0FhY/e7XYmP4y7qMhM3Fv86Z0kO+mont8BqBogDMOMvSa8bzjPy94XRKHarIcYICyCL9Kp2zGHVTuQR2J+JtA==}
-    engines: {node: '>=8.17.0', npm: '>=6'}
-    peerDependencies:
-      '@babel/runtime': ^7.0.0
-
-  '@metamask/ethjs-query@0.7.1':
-    resolution: {integrity: sha512-ctyFom36AHq/6TW1CECOB0m/ESxVD24szkeLXFOnJ/5mlICA5bUEC62AUedAEF8pqVgbxhDkr1gwEwXn6W/j0Q==}
-    engines: {node: '>=8.17.0', npm: '>=6'}
-    peerDependencies:
-      '@babel/runtime': ^7.0.0
-
-  '@metamask/ethjs-rpc@0.4.0':
-    resolution: {integrity: sha512-lKTQfIXOyWsbGf9QqGaA6RnLcyvEeBPk5kAs1dXfWDpWL8+9TE0PbhPDQGjfn5Z9MFWEelJ2HD251wk0jAxD2A==}
-    engines: {node: '>=8.17.0', npm: '>=6'}
-    peerDependencies:
-      '@babel/runtime': ^7.0.0
-
-  '@metamask/ethjs-unit@0.3.0':
-    resolution: {integrity: sha512-HZtg69ODXYS9+ovKUYofZuIAwq4fc2/MGazD4vBQRKWMhPu4ySdmgR0EuzbxEK4uhr18KA4pbL+mCYjyjGxY7w==}
-    engines: {node: '>=8.17.0', npm: '>=6'}
-    peerDependencies:
-      '@babel/runtime': ^7.0.0
-
-  '@metamask/ethjs-util@0.3.0':
-    resolution: {integrity: sha512-BXOEPmzDAzbsizZSW/wRW+58FBfj3K/1/jd7pZ9mKCOwlUCqhv8nyiiGTXQItRo+PH+GeuRGiR/IxuvSfw3CnQ==}
-    engines: {node: '>=8.17.0', npm: '>=6'}
-    peerDependencies:
-      '@babel/runtime': ^7.0.0
-
-  '@metamask/gas-fee-controller@27.1.1':
-    resolution: {integrity: sha512-6yOi6aeRZjFfIoyIzuCrRg2B6Zwkosm44UbYFwcTMk/LHMWbBgBPhfyD5/XAMzIqulPNORU69fR1iuQHDsoMNA==}
-    engines: {node: ^22.14.0 || ^24 || ^26}
-    peerDependencies:
-      '@babel/runtime': ^7.0.0
-
-  '@metamask/geolocation-controller@2.0.0':
-    resolution: {integrity: sha512-0jJlxhwbAJ14VGtxGMApn6Kt0BGKG9dhf0bIkHi8KuiO71ln5iSQQi6Tq3I1yFYXMju1etXwEeHUPWfbgDUATQ==}
-    engines: {node: ^22.14.0 || ^24}
-
-  '@metamask/json-rpc-engine@10.5.0':
-    resolution: {integrity: sha512-16ZjhuMGH5YUE7MLTKLclpHl7M5DZxrtAQu8AjEs1r3aRQnzslItDvjm3qk2lhm1kFddHtmDfh/ktcxaFpRkiw==}
-    engines: {node: ^18.18 || >=20}
-
-  '@metamask/json-rpc-engine@11.0.0':
-    resolution: {integrity: sha512-7+/1XUX1Me/JA5Gow4qd1g/w9qnH6noSwBaED+guXQwHyPVcRbMgACdt9xNgQDivmIYjodTlSOwfqzct+0x07w==}
-    engines: {node: ^22.14.0 || ^24}
-
-  '@metamask/json-rpc-middleware-stream@8.0.8':
-    resolution: {integrity: sha512-GeYc3tfRvEMhKzNcRSN1m1XIQs2SPaCpzgljoDlYyvnYeftGqteSSXu9ZXRGSdgtOzoS7gUJntj+JYxticGoYg==}
-    engines: {node: ^18.18 || >=20}
-
-  '@metamask/key-derivation-purposes@0.1.0':
-    resolution: {integrity: sha512-+Jw19Icz0gozatLAotQztF6JamdtOrTdkbG2c8O9QECbG+O3EqeJCbc0QA/a6c9HjDIi2e76fzQ1lv1WLHw07Q==}
-    engines: {node: '>=22'}
-
-  '@metamask/key-tree@10.1.1':
-    resolution: {integrity: sha512-k9/MljlUqXC86hAOp6QGUwNm9ODWuA/YkMxiEwXcChNJgQSYfPzDh+Hp6Agf3g2mLKagMbl2nkH0+4vas+Pnyw==}
-    engines: {node: ^18.20 || ^20.17 || >=22}
-
-  '@metamask/key-tree@11.0.0':
-    resolution: {integrity: sha512-OG+3oFddP6CQNv9eW6R3zkmKGmfDI1AabFvh4xQTGLH+XyVtaTPzk5BOxOrvMLGQvUJTdqyaD8zibNc0XEgdgQ==}
-    engines: {node: ^22.14.0 || ^24 || ^26}
-
-  '@metamask/keyring-api@24.3.0':
-    resolution: {integrity: sha512-J3f9Lm1gm0qau599nSZJEr0us6zhOP3gC4jCUg6U3LR1Xjjm6foMJknHOMZuzhDnnNqAwzJKDprWBa5y05qwVg==}
-    engines: {node: '>=22'}
-
-  '@metamask/keyring-controller@28.2.0':
-    resolution: {integrity: sha512-2bykkRFSZlzl4mB0p90vFPO6ifundj+1ONUDR+DiZHscTnVSwjp2nCYKjMxL409x3XGoOtdaW4GuV840fKfBFw==}
-    engines: {node: ^22.14.0 || ^24}
-
-  '@metamask/keyring-controller@28.2.2':
-    resolution: {integrity: sha512-sw4NGn3Uac7cgTuJiBTL8JuX7P6x/RXxEeRNWpAK0EaaT/QK8YTV1g26K3ePI6PfUdBYMsaVe0TpldGUOoAyfQ==}
-    engines: {node: ^22.14.0 || ^24 || ^26}
-
-  '@metamask/keyring-internal-api@12.1.2':
-    resolution: {integrity: sha512-USudtChJjR4n721LJzHORAuF6L7kc7zZ4MjWd1cENUUKIasGytORf0j6OV6JpEXKx8sgdikAJfnC7sCMLcMFcA==}
-    engines: {node: '>=22'}
-
-  '@metamask/keyring-internal-snap-client@11.1.1':
-    resolution: {integrity: sha512-XChhOjt+mJoPoVB3gefsPgfGijMGRh92eEzTLVyXoTot/vxxYCYd5AEG12ExBdL4ZiAN+Lc7VzQcZTVvLNW9sw==}
-    engines: {node: '>=22'}
-
-  '@metamask/keyring-sdk@4.1.0':
-    resolution: {integrity: sha512-6AzEXVo4at135yJuVf6djK79zoFtw+JwFDjsucOub+bNaoyLO0jKN0Eq/M2LgPCi0Zly37be9eGDDjYiZfgbHQ==}
-    engines: {node: '>=22'}
-
-  '@metamask/keyring-sdk@4.3.0':
-    resolution: {integrity: sha512-18C1dlleOLpt/nF0WUgIpTihcCycHIugpHsYH/GjAyLMDPNKdb26mysr15dPJ9bAKTf8HCa71+2ZyckWK1mPQg==}
-    engines: {node: '>=22'}
-
-  '@metamask/keyring-snap-client@10.0.1':
-    resolution: {integrity: sha512-g54q0dZp7C+1wViYwm+n89gSv3uR0O75SDnema8yeMCW2gHm9OzO9fEppBF32xaz4NrahXgb2zqbOroOVNIhDw==}
-    engines: {node: '>=22'}
-    peerDependencies:
-      '@metamask/providers': ^19.0.0
-
-  '@metamask/keyring-snap-sdk@10.0.1':
-    resolution: {integrity: sha512-iW64w6RzBbADdYq09HUca3WzgptWVWZDNcE+FBCsJ+v+NdqufD2S/R2QzLFoHWONsxHu1q6rvlYVdlGV3O+JlA==}
-    engines: {node: '>=22'}
-    peerDependencies:
-      '@metamask/keyring-api': ^24.0.0
-      '@metamask/providers': ^19.0.0
-
-  '@metamask/keyring-utils@5.0.0':
-    resolution: {integrity: sha512-X1C/w5XiY1PXJ5Y6e9WT4IwXt1yOgiRO25qtVCRRNuDmHsfIBrWpH2+YWIj156lxihs0ZrkbV5TtE+XSQ6CbBA==}
-    engines: {node: '>=22'}
-
-  '@metamask/message-manager@15.0.0':
-    resolution: {integrity: sha512-wFNnZyjOPs4LHHW4MRSlSOLcDYha/xGhlnCN5jslbUfNrYUq3ePbFWo3UhrwNby27PV3NPkYV8lJVn/HhOyUXg==}
-    engines: {node: ^22.14.0 || ^24}
-
-  '@metamask/messenger@1.2.0':
-    resolution: {integrity: sha512-vWgqiMswt2f1VSjJKbx744Ft9OEEMTRc6WA4GxYWGUm6I3VuXyZvXEKjZbHv561i9RvJglA+fB0QXnFae0V+eA==}
-    engines: {node: ^18.18 || >=20}
-    hasBin: true
-    peerDependencies:
-      typescript: '>=5.0.0'
-
-  '@metamask/messenger@2.0.0':
-    resolution: {integrity: sha512-FhrEMNTiVSvdA2HCb2u/pp/z42iF2nb8Vpb5zSaklGHKHa0wgjBptm63kiKOtD+GXDLrxqimI7Ak2cHRWBcXzg==}
-    engines: {node: ^18.18 || >=20}
-    peerDependencies:
-      typescript: '>=5.0.0'
-
-  '@metamask/messenger@3.0.0':
-    resolution: {integrity: sha512-PiYDwqRUc1bYD6wsO1gMMv1Ari8+tSmXJW1IrEbTOVwlfU6H67+Keg/HeEVTdGMYLBcrVdwdlXrgw/BKuaGhgw==}
-    engines: {node: ^22.14.0 || ^24}
-    peerDependencies:
-      typescript: '>=5.0.0'
-
-  '@metamask/metamask-eth-abis@3.1.1':
-    resolution: {integrity: sha512-lRUyWN/GrIFQlT0wq/9gB+4wIV2i0N6yAQlJhfLCT6bVfK5GI5IUDxvCyLTDvxQxaLpNgtBFFzbuY1iVj3UWLA==}
-    engines: {node: '>=12.0.0'}
-
-  '@metamask/multichain-account-service@14.1.0':
-    resolution: {integrity: sha512-4pPH+fU7Rax+5gGf5VkZEovGMGeLxF2VzqxqudUem7fxq0Fss5Z41Mi3sy7r1EDYDo+fv2gOAzsbIbVWquGi6w==}
-    engines: {node: ^22.14.0 || ^24}
-    peerDependencies:
-      '@metamask/providers': ^22.0.0
-      webextension-polyfill: ^0.10.0 || ^0.11.0 || ^0.12.0
-
-  '@metamask/network-controller@38.0.1':
-    resolution: {integrity: sha512-17LbEDV7aYorQ05fFnepNg1FEaag3dkTm89quSwxCH8eFDNTUMPDhLNwFUObYI+ADtUV9Df92LOqE3Sf/NNLLQ==}
     engines: {node: ^22.14.0 || ^24 || ^26}
 
   '@metamask/node-utils@0.1.0':
     resolution: {integrity: sha512-OXuAS8qIToizYyt4NcgqdWWOkNAmNASm/czl9lV9IxsPIjI4+/RlqLriflsmGgMi0mv3I3eookpy8e105dtXsg==}
     engines: {node: ^22.14.0 || ^24 || ^26}
 
-  '@metamask/nonce-tracker@6.1.0':
-    resolution: {integrity: sha512-98sShLSSKRI51FKSJkh8FkVUG9zM3XHou/ldOi9dku2IZoa6WwqfNeCwtHgZyIuB3H8N/QiYY9O2oj9sY7EcTQ==}
-    engines: {node: ^16.20 || ^18.16 || >=20}
-
-  '@metamask/number-to-bn@1.7.1':
-    resolution: {integrity: sha512-qCN+Au4amvcVii2LdOJNndYhdmk5Lk9tlStJhKpZ8tGeYQDJTghqYXJuSUVPHvfl6FUfKY1i1Or2j2EbnEerSQ==}
-    engines: {node: '>=8.17.0', npm: '>=6'}
-
-  '@metamask/object-multiplex@2.1.0':
-    resolution: {integrity: sha512-4vKIiv0DQxljcXwfpnbsXcfa5glMj5Zg9mqn4xpIWqkv6uJ2ma5/GtUfLFSxhlxnR8asRMv8dDmWya1Tc1sDFA==}
-    engines: {node: ^16.20 || ^18.16 || >=20}
-
-  '@metamask/permission-controller@12.3.0':
-    resolution: {integrity: sha512-scGSOCD6ogHM38GlAprN5S4QvGrM0mCEordg7glASUiQdkO98Vvlsxa2w6mhKFVv4V4K0q2Xhn5YLw5AlFSWTw==}
-    engines: {node: ^18.18 || >=20}
-
-  '@metamask/permission-controller@13.1.1':
-    resolution: {integrity: sha512-1ClzK2H0D+Zkg4papXJ2kDqyz7Y3ZHCFS+/doPifeJUPSbPq3sWVjgMkC+bEp6oKA2yafaPTwnPUDxMbLSNsjg==}
-    engines: {node: ^18.18 || >=20}
-
-  '@metamask/phishing-controller@18.3.2':
-    resolution: {integrity: sha512-SUgz06dsJkOsLS023HtjXCVTA4X42Jwd+IawwcBuPCg1ks1ZzhcyN3HUkNUhLmOYsPyWifHdx53lFcM1/N1Y9A==}
-    engines: {node: ^22.14.0 || ^24 || ^26}
-
-  '@metamask/polling-controller@17.0.0':
-    resolution: {integrity: sha512-ymnK4Cpuf0ZV8j92c2rlZ431wSHPtzSD3vbwO4blp9dpJ99cmB7d1TSQhDiFssYGVgrS75tMpnQZGLbN6VlQcA==}
-    engines: {node: ^22.14.0 || ^24}
-
-  '@metamask/post-message-stream@10.0.0':
-    resolution: {integrity: sha512-nFepq24aGQw81hkSgCIEBYFpNocnLZpIArCEICdT74pLTMXLgm4G8aHSszF+sOOvnMKW8zV56og9ImZSondIjA==}
-    engines: {node: ^18.18 || ^20.14 || >=22}
-
-  '@metamask/profile-sync-controller@36.1.3':
-    resolution: {integrity: sha512-//moqdpcaWoAcY25IyQFusa4VZ9FbebF39m+Rp/6s6onkzHJyTJOsU45SREFZQqggEh7OMwrJajAwcZvm9Gn/w==}
-    engines: {node: ^22.14.0 || ^24 || ^26}
-    peerDependencies:
-      '@metamask/providers': ^22.0.0
-      webextension-polyfill: ^0.10.0 || ^0.11.0 || ^0.12.0
-
-  '@metamask/providers@22.1.1':
-    resolution: {integrity: sha512-z7ODqHkbhSfG6SK9gJ/SAxS/NnfjpScKgQEHiNCPnPWK4Lx5ej8IsXieEWvssrVlQechiPrHieFim7C8drK78A==}
-    engines: {node: ^18.18 || >=20}
-    peerDependencies:
-      webextension-polyfill: ^0.10.0 || ^0.11.0 || ^0.12.0
-
-  '@metamask/remote-feature-flag-controller@7.0.0':
-    resolution: {integrity: sha512-Q122nTzJZ6p8tAXZL1XwVgeDsUTkYfTZSgZneE6xtXLyhCHsj4mYLRhab7fTf32qM4s20sdpMEzxf9zEOzLMEQ==}
-    engines: {node: ^22.14.0 || ^24}
-
-  '@metamask/rpc-errors@7.0.3':
-    resolution: {integrity: sha512-nrEaeBawm8yFU7hetJKok/CUs0tQsWtTqp3OLbFhPUMXYqU7uI5LAV5vi9o7rTjFkUyof7Nzbw5bea5+1ou+dg==}
-    engines: {node: ^18.20 || ^20.17 || >=22}
-
-  '@metamask/safe-event-emitter@3.1.3':
-    resolution: {integrity: sha512-Pnl74ukgoOkSItBRmZ9nnhdBbRtBI1ZvpeYjKNgxjVzDWa/AtruKZc+7LjfZ0iO8iYqh7Ts3bPs2Gu7M2hSf7g==}
-    engines: {node: '>=12.0.0'}
-
   '@metamask/scure-bip39@2.1.1':
     resolution: {integrity: sha512-1K8aBsAqr6+8jWhguVl06n8e+zjV9sUnys+5PLyVU4mb8LbulQ60F6cq7iQys3xX/yCwKt1+7c7j2nuTEpW+ZQ==}
     engines: {node: ^16.20 || ^18.16 || >=20}
 
-  '@metamask/seedless-onboarding-controller@13.0.0':
-    resolution: {integrity: sha512-AX4cNHPUuQiQR+cDyZ3bSfCK4PYfVGc5hnhbXQvuTiV2UhE6UpuqVdQUxIZWL8ghARIdBd83TT/uW7Xq2x1IMg==}
-    engines: {node: ^22.14.0 || ^24 || ^26}
-
-  '@metamask/sentinel-api-service@2.3.0':
-    resolution: {integrity: sha512-sOaC31C/WNiUDCnljkkoL192rMo2B0zB1nF00QfuM1RP4dOOrPqE9qyWQa77Son//iP1cDj7qE3NU7ssTOmEjQ==}
-    engines: {node: ^22.14.0 || ^24 || ^26}
-
-  '@metamask/slip44@4.5.0':
-    resolution: {integrity: sha512-BSEtoFpNN8dXnJlS1XfhEDn/WH0lJBGIn+nO/A9WKlpa3uTla2x8N/c1asrfr9YaT9qiBuIdu8fRt/BUsv2MEg==}
-    engines: {node: ^18.16 || >=20}
-
-  '@metamask/snap-account-service@4.0.0':
-    resolution: {integrity: sha512-G1kvNY/LrHkhTpdU8GiVnDmEsDJYPNnY1t7BOVflxEMNJ+uYK2oO7zPoPtjZzfU1LJ+8f+uSBKDNITpwXmmPFw==}
-    engines: {node: ^22.14.0 || ^24}
-
-  '@metamask/snaps-controllers@19.0.1':
-    resolution: {integrity: sha512-0/jY1b5Bw3q8ihP3OAXPTiIV7mcH+1/xdmZm8ghSnqO3yDYc8lJQqHvBRYrP4Um0I1jxqr++1NspnpgUL33YjA==}
-    engines: {node: ^20 || >=22}
-    peerDependencies:
-      '@metamask/snaps-execution-environments': ^11.0.2
-    peerDependenciesMeta:
-      '@metamask/snaps-execution-environments':
-        optional: true
-
-  '@metamask/snaps-registry@4.0.0':
-    resolution: {integrity: sha512-evyL9qqxVfm0r31bpony0TpN7LdJL3dM6HDv0vBUVLw143nCU+6mdHbTBrR2+d4TWJ6mHMcDjbRElnUUaCK8Qg==}
-    engines: {node: ^20 || >=22}
-
-  '@metamask/snaps-rpc-methods@15.1.1':
-    resolution: {integrity: sha512-veByjKKiU9BkCOBX7Kl7LDpj1lws5k+YtnLdqF6z5f55LFFx4nU105rPbO7/RHSQmK26jyKoHYNsb/xcEZAgcQ==}
-    engines: {node: ^20 || >=22}
-
-  '@metamask/snaps-sdk@11.2.0':
-    resolution: {integrity: sha512-1W7TyfjOrNGtZXEUegRaDJsB8Csit1XpvMhjJEScJlx0pOCytR66QvcyOnvK5uVMhPqAxhQZGWLSFr/jWNy/tw==}
-    engines: {node: ^20 || >=22}
-
-  '@metamask/snaps-sdk@12.1.0':
-    resolution: {integrity: sha512-QrQ2XD8K9/ggBNdUYQT3XEcVZ/N1Wix67a1c19ya1JssOyMAMkc+7VZpe+hXTuGnKZ2Zp+SJ59Dz9yRsQT45ug==}
-    engines: {node: ^20 || >=22}
-
-  '@metamask/snaps-utils@12.6.1':
-    resolution: {integrity: sha512-BLJxc37m1OQU7pSp4xn7hwESVfjANJxzd9H787iWWGCHSo2+v59UJSplHNk4+IYzq3JhndKuiTg+kb2prmZ22Q==}
-    engines: {node: ^20 || >=22}
-
-  '@metamask/storage-service@1.0.2':
-    resolution: {integrity: sha512-BZ9aOFVZ65IOruCgFKvDglCqblHzt0RZkiuXr1rXrQUR8gviwlmsTtY+w5zNO16Z3idW6C27ftB/d17L4GpbfQ==}
-    engines: {node: ^18.18 || >=20}
-
-  '@metamask/storage-service@2.0.0':
-    resolution: {integrity: sha512-t9dtWOvTYsP7S4W3Rf+dgVfdfKudzJEwDOWRGhC5anjeuUuvtrJFvK5RYPWkBcCKZGclg2qxUb9x8jY0BK1ojg==}
-    engines: {node: ^22.14.0 || ^24}
-
   '@metamask/superstruct@3.4.1':
     resolution: {integrity: sha512-caTaaBUcwBGbUNf3r0uT48upX4nECRbKhQ9pPOfW4sIkfcIUUDV4S9DZxq/5fuNPVt5KWpyd5xIIz0sP+iWLlg==}
     engines: {node: '>=16.0.0'}
-
-  '@metamask/swappable-obj-proxy@2.3.0':
-    resolution: {integrity: sha512-+VFE6wVWve86SLiUI3jyhJjizUezpOnwvRyem7EP79Mml+oSm48gQ4W8QqeQqTugbrlCsxtFI4QNEPotQsll6Q==}
-    engines: {node: '>=14.0.0'}
-
-  '@metamask/toprf-secure-backup@2.0.0':
-    resolution: {integrity: sha512-9G5JjMVD9QNF8R52wieqLYx5Qgo8w/hP6kHX4gRXyFpa1Qr8lacx1xxh82GfalxXf4XpJnbnB/tpfi18EwNP7w==}
-    engines: {node: ^24.22.0 || ^26}
-
-  '@metamask/transaction-controller@74.5.1':
-    resolution: {integrity: sha512-vfcLe9ZDW3kCVCAl9/uckTUIeEzO8rWo9RS90VeYUg0rwqOrOfztHZHVmtQsFm2Z2srTPEZwWVXIwXGvkNkulQ==}
-    engines: {node: ^22.14.0 || ^24 || ^26}
-    peerDependencies:
-      '@babel/runtime': ^7.0.0
-      '@metamask/eth-block-tracker': '>=9'
 
   '@metamask/type-utils@0.1.0':
     resolution: {integrity: sha512-f8V8NgT0JaFMgU9Vf+OFrMbU5D9zQ+96tDBVPUOZ1vHhrbMG50qehela6VJIR2I0AHTEIjQefL/EknI45CpAqA==}
@@ -3152,17 +2609,9 @@ packages:
     resolution: {integrity: sha512-X97J5AEcaKDTIAfKb4X93ZTLfvOahzDVadlveQW+7OZ7yhXjMxXoFmhX2d9UKv48iS2Dxq9kbGJ1lUfphu9ebQ==}
     engines: {node: ^18.18 || ^20.14 || >=22}
 
-  '@metamask/utils@12.0.1':
-    resolution: {integrity: sha512-HK+gXHyFXD8NmwnBKDJUpCxDFI+uZMWgE4VMLe+9cUVMsX5ONEQOxGWfguzZlyTUEeM9JtZ9BS4d1ZJ0PWH+IA==}
-    engines: {node: ^22.14.0 || ^24 || ^26}
-
   '@metamask/utils@12.1.0':
     resolution: {integrity: sha512-yX/zWIr5fVcEuSgeiBEU2f5EUcOpGqnEIsEiTilv3pG2vOQKjYQMP7iDHqf27PMQ1UvOLaiTt13RlslpdJLLtw==}
     engines: {node: ^22.14.0 || ^24 || ^26}
-
-  '@metamask/watch-only-keyring@0.1.1':
-    resolution: {integrity: sha512-qWK+9vo4tB32918Z5CUUGZ8atB9PZz4sC2px5axGsZl7h8lV+dh3FQ2aJXNsuZM140jcwM/rb2yPos2rYXu4tQ==}
-    engines: {node: '>=22'}
 
   '@metaplex-foundation/mpl-token-metadata@4.0.0':
     resolution: {integrity: sha512-LEHu0JbJ6rNRhYZLG3EqBd5B8MrdqlHiJMhKan19BzBYozM0HfwPv1GN+LstXvnCgzWikrulnDdyI/MH5gqvXw==}
@@ -3251,9 +2700,6 @@ packages:
   '@noble/hashes@2.4.0':
     resolution: {integrity: sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==}
     engines: {node: '>= 20.19.0'}
-
-  '@nodable/entities@3.1.0':
-    resolution: {integrity: sha512-LsS/DjHr+uDM647Gru/cA8+J3a3HfhttwCKLyuoyN7yXTFCxKBtSgMQBvrW9yNPa2/zDRUNuGPaH5QUFoa4arQ==}
 
   '@oxc-parser/binding-android-arm-eabi@0.156.0':
     resolution: {integrity: sha512-RMq7DKNzEp1T51QKNLTn0NryNEt2IYfh7mZBlIdi2Ju52ltOEDMeIXv0XBpA6dL7j7ChjlcovtGcc1Jv4qMipg==}
@@ -3958,24 +3404,6 @@ packages:
   '@sec-ant/readable-stream@0.4.1':
     resolution: {integrity: sha512-831qok9r2t8AlxLko40y2ebgSDhenenCatLVeW/uBtnHPyhHOvG0C7TvfgecV+wHzIm5KUICgzmVpWS+IMEAeg==}
 
-  '@sentry/core@9.47.2':
-    resolution: {integrity: sha512-WYEP2ZHkTQMP7Gg5frzrQy1475TnK5Qv8wgvHiTlNerYaEBCNpAeWjUltTgfCQ8Hbv1iq4inca7Kqmmyv9gLnQ==}
-    engines: {node: '>=18'}
-
-  '@signinwithethereum/siwe-parser@4.2.1':
-    resolution: {integrity: sha512-GAdwNiBaRpUMTiFfPrbQ3e/RBhPbEhRRN1sZmDMLgLEZuKqKwO7V0ksVzCerE9l8HFKTNw5R/q3kPDCWJRz4zA==}
-
-  '@signinwithethereum/siwe@4.2.1':
-    resolution: {integrity: sha512-CQEQhCIgN9blil1YpaGR+wvGPdsBVK6zed5DBu03s1IdbSO3kA/n7Zp+SAkZGiHy3HY6OJm1Su0/Bd33vKK6nQ==}
-    peerDependencies:
-      ethers: ^5.7.0 || ^6.13.0
-      viem: ^2.7.0
-    peerDependenciesMeta:
-      ethers:
-        optional: true
-      viem:
-        optional: true
-
   '@sindresorhus/merge-streams@4.0.0':
     resolution: {integrity: sha512-tlqY9xq5ukxTUZBmoOp+m61cqwQD5pHJtFY3Mn8CA8ps6yghLH/Hw8UPdqg4OLmFW3IFlcXnQNmo/dh8HzXYIQ==}
     engines: {node: '>=18'}
@@ -4437,9 +3865,6 @@ packages:
     resolution: {integrity: sha512-LDtWnOZ+ELaRT5woO/5xP0XI6lUvg0BqFdG8+BlWNMlaJJfhJFUVnQyKWt0LHw23GuWHj5983Vp30iue/JJS9w==}
     engines: {node: '>=22'}
 
-  '@spruceid/siwe-parser@2.1.0':
-    resolution: {integrity: sha512-tFQwY2oQLa4qvHE6npKsVgVdVLQOCGP1zJM3yjZOHut43LqCwdSwitZndFLrJHZLpqru9FnmYHRakvsPvrI+qA==}
-
   '@spruceid/siwe-parser@3.0.0':
     resolution: {integrity: sha512-Y92k63ilw/8jH9Ry4G2e7lQd0jZAvb0d/Q7ssSD0D9mp/Zt2aCXIc3g0ny9yhplpAx1QXHsMz/JJptHK/zDGdw==}
 
@@ -4737,9 +4162,6 @@ packages:
     resolution: {integrity: sha512-y/xtNPNt/YeyoVxE/JCx+T7yjEzpezmbb+toK8DDD1P4m7Kzs5YR956+7OKexG3f8aXgC3rLZl7b1V+yNUSy5w==}
     engines: {node: '>=18'}
 
-  '@tanstack/query-core@5.105.1':
-    resolution: {integrity: sha512-B/rNlZoZ54w1dlddiUt9oEe1SLM+37c00SKLJEg9YH+7as3Y54P81o9Fh+2ujZ36tXPnQJ5oVe7AcyEWkyFhPg==}
-
   '@tanstack/query-core@5.108.4':
     resolution: {integrity: sha512-2Ks5dlLWz4eXJrthOyG0qW3SLt3xx0RrQmAmN0rnmogiaaOYuWiAe6HAm9KE2b2v8nig+vraNz8fsfZ6fF6zFg==}
 
@@ -4802,44 +4224,6 @@ packages:
     resolution: {integrity: sha512-kkKYPb4k/6kRdnESt77B5vJrrYnYHIYczwv0P1c+tfN/IWEx3KZeKEHoUq7sImIyBEXWdA2uakIroD9pmRJziQ==}
     engines: {node: '>=22.0.0'}
 
-  '@toruslabs/bs58@1.0.0':
-    resolution: {integrity: sha512-osqIgm1MzEB6+fkaQeEUg4tuZXmhhXTn+K7+nZU7xDBcy+8Yr3eGNqJcQ4jds82g+dhkk2cBkge9sffv38iDQQ==}
-    engines: {node: '>=18.x', npm: '>=9.x'}
-    peerDependencies:
-      '@babel/runtime': 7.x
-
-  '@toruslabs/constants@15.0.0':
-    resolution: {integrity: sha512-0nr6vU3FQT2eRsnPYRwfVIkjwawLTkDTkCusiny9DgAw1M2zbmNqPOAqWuljUcDaK/u4VB0/PrN5SzhVBLnNGg==}
-    engines: {node: '>=18.x', npm: '>=9.x'}
-    peerDependencies:
-      '@babel/runtime': 7.x
-
-  '@toruslabs/eccrypto@6.2.0':
-    resolution: {integrity: sha512-GbVAXDC5AIecb01gEafiiZzVfRNGiNk85R7ZUDMpUjoYGOy6/FdHdM4x2ySqBj7B6xiXWf+rMfr99J7+TLjyxg==}
-    engines: {node: '>=20.x', npm: '>=9.x'}
-
-  '@toruslabs/fetch-node-details@15.0.0':
-    resolution: {integrity: sha512-uYTV+mv5U6egTQj94zSyy9NqlfUYdwen6GeyDdCA7g0TN+YnRV4WgkcjloN0llscrND7mzuJNSIVDHCE+kSpcQ==}
-    engines: {node: '>=20.x', npm: '>=9.x'}
-    peerDependencies:
-      '@babel/runtime': 7.x
-
-  '@toruslabs/fnd-base@15.0.0':
-    resolution: {integrity: sha512-KygYyPBHADmXKmzClbGcKc0oOI/Ay5FP/fUsFvXXRv4ey+VfIKiHHSAo6IojozvVUSrs0kDwocSpeE3sp/hBPA==}
-    engines: {node: '>=18.x', npm: '>=9.x'}
-    peerDependencies:
-      '@babel/runtime': 7.x
-
-  '@toruslabs/http-helpers@8.1.1':
-    resolution: {integrity: sha512-bcymgOEAHjWJtqWvbCw+jCLk8vch5V53E/17moM0kAQO+tY0omhsMpZYDtFcbF3xl8/fLyW7G0HGUfThPykQ7A==}
-    engines: {node: '>=20.x', npm: '>=9.x'}
-    peerDependencies:
-      '@babel/runtime': ^7.x
-      '@sentry/core': ^9.x
-    peerDependenciesMeta:
-      '@sentry/core':
-        optional: true
-
   '@tybys/wasm-util@0.10.3':
     resolution: {integrity: sha512-F3fo1MYrRJYL3zER0OUOmkutjr1Vp23m7OsSgp7nq4SP6OqX6C/56XFIPAl5bt3zaBRjmW7SGz3u/6LwFpYcOg==}
 
@@ -4848,9 +4232,6 @@ packages:
 
   '@types/blueimp-md5@2.18.2':
     resolution: {integrity: sha512-dJ9yRry9Olt5GAWlgCtE5dK9d/Dfhn/V7hna86eEO2Pn76+E8Y0S0n61iEUEGhWXXgtKtHxtZLVNwL8X+vLHzg==}
-
-  '@types/bn.js@5.2.0':
-    resolution: {integrity: sha512-DLbJ1BPqxvQhIGbeu8VbUC1DiAiahHtAYvA0ZEAa4P31F7IaArc8z3C3BRQdWX4mtLQuABG4yzp76ZrS02Ui1Q==}
 
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
@@ -4863,9 +4244,6 @@ packages:
 
   '@types/deep-eql@4.0.2':
     resolution: {integrity: sha512-c9h9dVVMigMPc4bwTvC5dxqtqJZwQPePsWjPlpSOnojbor6pGqdk541lfA7AqFQr5pB1BRdq0juY9db81BwyFw==}
-
-  '@types/deep-freeze-strict@1.1.2':
-    resolution: {integrity: sha512-VvMETBojHvhX4f+ocYTySQlXMZfxKV3Jyb7iCWlWaC+exbedkv6Iv2bZZqI736qXjVguH6IH7bzwMBMfTT+zuQ==}
 
   '@types/estree@1.0.10':
     resolution: {integrity: sha512-lTyOMnOcmRBzdCv6/4zUZCrEhV0xrqQiUZBZtVcbmLHBXKLnN8q89v/wKRF/Q0HbwVsqbIG3o5HDoFl9sduM+g==}
@@ -4906,12 +4284,6 @@ packages:
   '@types/normalize-package-data@2.4.4':
     resolution: {integrity: sha512-37i+OaWTh9qeK4LSHPsyRC7NahnGotNuZvjLSgcPzblpHB3rrCJxAOgI5gCdKm7coonsaX1Of0ILiTcnZjbfxA==}
 
-  '@types/pbkdf2@3.1.2':
-    resolution: {integrity: sha512-uRwJqmiXmh9++aSu1VNEn3iIxWOhd8AHXNSdlaLfdAAdSTY9jYVeGWnzejM3dvrkbqE3/hyQkQQ29IFATEGlew==}
-
-  '@types/punycode@2.1.4':
-    resolution: {integrity: sha512-trzh6NzBnq8yw5e35f8xe8VTYjqM3NE7bohBtvDVf/dtUer3zYTLK1Ka3DG3p7bdtoaOHZucma6FfVKlQ134pQ==}
-
   '@types/react-dom@19.3.0':
     resolution: {integrity: sha512-ZI7bU42mZXXKHn/qNLEw2IrbiINU7X5+vfgdixBHkCNpYWXjKgfQ/P+uyGb5CjOLB9UcnTeg3rylQtV2hym44Q==}
     peerDependencies:
@@ -4919,9 +4291,6 @@ packages:
 
   '@types/react@19.3.3':
     resolution: {integrity: sha512-K8uWpJc4teiuOPdiP1umjeA9rGMgVPiXuoL66fcS1QlwBT1WMqY8PORmub9FadopIs+RCW6siYEs7Lpq+vDlog==}
-
-  '@types/secp256k1@4.0.7':
-    resolution: {integrity: sha512-Rcvjl6vARGAKRO6jHeKMatGrvOMGrR/AR11N1x2LqintPCyDZ7NBhrh238Z2VZc7aM7KIwnFpFQ7fnfK4H/9Qw==}
 
   '@types/semver@7.8.0':
     resolution: {integrity: sha512-1mAINjtQCXXeLkJ9ehXkwOcBpqtLxiVtKhpUf83DdRNdQKV0iXZpaHYqRr7nj+wvxuJzoAmAwXI+sCNMv1CzLQ==}
@@ -4934,12 +4303,6 @@ packages:
 
   '@types/trusted-types@2.0.7':
     resolution: {integrity: sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==}
-
-  '@types/uuid@8.3.4':
-    resolution: {integrity: sha512-c/I8ZRb51j+pYGAu5CrFMRxqZ2ke4y2grEBO5AUjgSkSk+qT2Ea+OdWElz/OiMf5MNpn2b17kuVBwZLQJXzihw==}
-
-  '@types/uuid@9.0.8':
-    resolution: {integrity: sha512-jg+97EGIcY9AGHJJRaaPVgetKDsrTgbRjQ5Msgjh/DQKEFl0DtyRr/VCOyD1T2R1MNeWPK/u7JoGhlDZnKBAfA==}
 
   '@types/webextension-polyfill@0.12.6':
     resolution: {integrity: sha512-XTNQSGiQaipt1iocbpHSjYHd+Ujcya+K5H4H2uH7JwycReTFixoYqGWIKih2Ec072NuEW2lAyXRDYmlEx00+cw==}
@@ -5151,9 +4514,6 @@ packages:
   '@xobotyi/scrollbar-width@1.9.5':
     resolution: {integrity: sha512-N8tkAACJx2ww8vFMneJmaAgmjAG1tnVBZJRLRcx061tmsLRZHSEZSLuGWnwPtunsSLvSqXQ2wfp7Mgqg1I+2dQ==}
 
-  '@xstate/fsm@2.1.0':
-    resolution: {integrity: sha512-oJlc0iD0qZvAM7If/KlyJyqUt7wVI8ocpsnlWzAPl97evguPbd+oJbRM9R4A1vYJffYH96+Bx44nLDE6qS8jQg==}
-
   '@yieldxyz/sdk@0.0.7':
     resolution: {integrity: sha512-8LWh/uXLYSQIrn9O9z7AL1Ok6bDcB1q9QoIgyKuo4CK1VYkQ8rFOC0YLP0fdA/SwgRAWbzoUHaMiO0n5k1xGKw==}
     peerDependencies:
@@ -5225,10 +4585,6 @@ packages:
       zod:
         optional: true
 
-  abort-controller@3.0.0:
-    resolution: {integrity: sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg==}
-    engines: {node: '>=6.5'}
-
   acorn-jsx@5.3.2:
     resolution: {integrity: sha512-rq9s+JNhf0IChjtDXxllJ7g41oZk5SlXtp0LHwyA5cejwn7vKmKp4pPri6YEePv2PU65sAsegbXtIinmDFDXgQ==}
     peerDependencies:
@@ -5261,12 +4617,6 @@ packages:
   adm-zip@0.6.1:
     resolution: {integrity: sha512-Xwrja8nx9e5o2N1my4DsKCeKpdrnACyr1wtbPxBDgGzKzKyE9kRtBFA8mWldI+RVlD7CBZNWY/wQ2+ydwOR6kQ==}
     engines: {node: '>=14.0'}
-
-  aes-js@3.0.0:
-    resolution: {integrity: sha512-H7wUZRn8WpTq9jocdxQ2c8x2sKo9ZVmzfRE13GiNJXfp7NcKYEdvl3vspKjXox6RIG2VtaRe4JFvxG4rqp2Zuw==}
-
-  aes-js@3.1.2:
-    resolution: {integrity: sha512-e5pEa2kBnBOgR4Y/p20pskXI74UEz7de8ZGVo58asOtvSVG5YAbJeELPZxOmt+Bnz3rX753YKhfIn4X4l1PPRQ==}
 
   agent-base@6.0.2:
     resolution: {integrity: sha512-RZNwNclF7+MS/8bDg70amg32dyeZGZxiDuQmZxKLAlQjr3jGyLx+4Kkk58UO7D2QdgFIQCovuSuZESne6RG6XQ==}
@@ -5318,9 +4668,6 @@ packages:
   anylogger@1.0.11:
     resolution: {integrity: sha512-sKTWPTG2/d71kLGVmymMJQQslUppxvCz6DN/eODL3/ckmfygZzD0t4P5tRXE3qpM62jI98F/YTHHzFhM12jiJQ==}
 
-  anynum@1.0.1:
-    resolution: {integrity: sha512-N6//FLET/tXYNM/F6ABca1oH6fWB+KlTt909Le28WMDBk8oaT4vY17DCrwg2MvmuqUKt3Ni4N5dGJ/EoBgcO6A==}
-
   apg-js@4.4.0:
     resolution: {integrity: sha512-fefmXFknJmtgtNEXfPwZKYkMFX4Fyeyz+fNF6JWp87biGOPslJbCBVU158zvKRZfHBKnJDy8CMM40oLFGkXT8Q==}
 
@@ -5361,9 +4708,6 @@ packages:
   ast-v8-to-istanbul@1.0.8:
     resolution: {integrity: sha512-lPdpagk13ANXV+HClJEpCZM7kUsl5XcvgqKzZhaj6Ve1ZFICcY2sGhAN1n1vT0tML6EclT7bfVgTxqL57Gkpow==}
 
-  async-mutex@0.5.0:
-    resolution: {integrity: sha512-1A94B18jkJ3DYq284ohPxoXbfTA5HsQ7/Mf4DEhcyLx3Bz27Rh59iScbB6EPiP+B+joue6YCxcMXSbFC1tZKwA==}
-
   async@3.2.6:
     resolution: {integrity: sha512-htCUDlxyyCLMgaM3xXg0C0LW2xqfuQ6p05pCEIsXuyQ+a1koYKTuBMzRNwmybfLgvJDMd0r1LTn4+E0Ti6C2AA==}
 
@@ -5391,14 +4735,6 @@ packages:
   axios@1.21.1:
     resolution: {integrity: sha512-6eI5Q/Y4u/Um9dDlsRoq5pY2rxnUTv+L4PpLitnbk/i4jb3MxLZ5CsN5Ih3IysbeRYK4pR+P7qfMsOQl9fwwFQ==}
 
-  b4a@1.9.0:
-    resolution: {integrity: sha512-dpfcF9fDNR6++cthXR67iyhgqWy9CBouAvIWhIntzBG6cvK/cnIPiZQjBwi/ZqjjBEDGfoNDtmB0kTjroOJ3pQ==}
-    peerDependencies:
-      react-native-b4a: '*'
-    peerDependenciesMeta:
-      react-native-b4a:
-        optional: true
-
   babel-plugin-polyfill-corejs2@0.4.17:
     resolution: {integrity: sha512-aTyf30K/rqAsNwN76zYrdtx8obu0E4KoUME29B1xj+B3WxgvWkp943vYQ+z8Mv3lw9xHXMHpvSPOBxzAkIa94w==}
     peerDependencies:
@@ -5421,52 +4757,8 @@ packages:
     resolution: {integrity: sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA==}
     engines: {node: 18 || 20 || >=22}
 
-  bare-events@2.9.2:
-    resolution: {integrity: sha512-AIPKioV7/Y/8KfZ3AAhjPJxLLbY49S64Ym5DakZlUg75qQiTgUq9hEJoEwa4eUezPUlXRy/i5NpsKvo9jgKmoA==}
-    peerDependencies:
-      bare-abort-controller: '*'
-    peerDependenciesMeta:
-      bare-abort-controller:
-        optional: true
-
-  bare-fs@4.8.4:
-    resolution: {integrity: sha512-MPC2eyrpbk3A873sK4y6rk+Iv4o2enxTjHZ8zH3HO0mjrpm5XjnguY2XmfidIsDV6vnjpbMBKUAJpV0ISD2SsQ==}
-    engines: {bare: '>=1.28.0'}
-    peerDependencies:
-      bare-buffer: '*'
-    peerDependenciesMeta:
-      bare-buffer:
-        optional: true
-
-  bare-path@3.1.2:
-    resolution: {integrity: sha512-ZyKbsuuqK6Ag0K8pX6V5Txq6XeJRvY+wXucnFGRjiyVYP9YWDpIQugk/b+enRYrEYBJaqLzghRQpXPMR7341Nw==}
-
-  bare-stream@2.13.4:
-    resolution: {integrity: sha512-PcrQ8lVLbiJscNm1Kez+Yp4Gy4AHGcN1lzwjvf5NybWen7VvEgUfyfnXYJ2zNqWnzOfCb1Abq6lH8ti0syQszA==}
-    peerDependencies:
-      bare-abort-controller: '*'
-      bare-buffer: '*'
-      bare-events: '*'
-    peerDependenciesMeta:
-      bare-abort-controller:
-        optional: true
-      bare-buffer:
-        optional: true
-      bare-events:
-        optional: true
-
-  bare-url@2.5.5:
-    resolution: {integrity: sha512-iM9qJCruvpt2rPaLsrumVDru9pogI7PHziHIa9kTNRFt8C8HuSa+kI9kFezK+NvHEFnnz71rKGZ1EAilq/3V/Q==}
-
-  base-x@3.0.11:
-    resolution: {integrity: sha512-xz7wQ8xDhdyP7tQxwdteLYeFfS68tSMNCZ/Y37WJ4bhGfKPpqEIlmIyueQHqOyoPhE6xNUqjzRr8ra0eF9VRvA==}
-
   base-x@5.0.1:
     resolution: {integrity: sha512-M7uio8Zt++eg3jPj+rHMfCC+IuygQHHCOU+IYsVtik6FWjuYpVt/+MRKcgsAMHh8mMFAwnB+Bs+mTrFiXjMzKg==}
-
-  base58-js@1.0.5:
-    resolution: {integrity: sha512-LkkAPP8Zu+c0SVNRTRVDyMfKVORThX+rCViget00xdgLRrKkClCTz1T7cIrpr69ShwV5XJuuoZvMvJ43yURwkA==}
-    engines: {node: '>= 8'}
 
   base64-js@1.5.1:
     resolution: {integrity: sha512-AKpaYlHn8t4SVbOHCy+b5+KKgvR4vrsD8vbvrbiQJps7fKDTkjkDry6ji0rUJjC0kzbNePLwzxq8iypo41qeWA==}
@@ -5486,9 +4778,6 @@ packages:
     resolution: {integrity: sha512-GlF5wPWnSa/X5LKM1o0wz0suXIINz1iHRLvTS+sLyi7XPbe5ycmYI3DlZqVGZZtDgl4DmasFg7gOB3JYbphV5g==}
     hasBin: true
 
-  bech32@1.1.4:
-    resolution: {integrity: sha512-s0IrSOzLlbvX7yp4WBfPITzpAU8sqQcpsmwXDiKwrG4r491vwCO/XpejasRNl0piBMe/DvP4Tz0mIS/X1DPJBQ==}
-
   bech32@2.0.0:
     resolution: {integrity: sha512-LcknSilhIGatDAsY1ak2I8VtGaHNhgMSYVxFrGLXv+xLHytaKZKcaUJJUE7qmBr7h33o5YQwP55pMI0xmkpJwg==}
 
@@ -5500,12 +4789,6 @@ packages:
 
   bip32-path@0.4.2:
     resolution: {integrity: sha512-ZBMCELjJfcNMkz5bDuJ1WrYvjlhEF5k6mQ8vUr4N7MbVRsXei7ZOg8VhhwMfNiW68NWmLkgkc6WvTickrLGprQ==}
-
-  bitcoin-address-validation@2.2.3:
-    resolution: {integrity: sha512-1uGCGl26Ye8JG5qcExtFLQfuib6qEZWNDo1ZlLlwp/z7ygUFby3IxolgEfgMGaC+LG9csbVASLcH8fRLv7DIOg==}
-
-  blakejs@1.2.1:
-    resolution: {integrity: sha512-QXUSXI3QVc/gJME0dBpXrag1kbzOqCjCX8/b54ntNyW6sjtoqxqRk3LTmXzaJoh71zMsDCjM+47jS7XiwN/+fQ==}
 
   bluebird@3.7.2:
     resolution: {integrity: sha512-XpNj6GDQzdfW+r2Wnn7xiSAd7TM3jzkxGXBGTtWKuSXv1xUV+azxAm8jdWZN06QTQk+2N2XB9jRDkvbmQmcRtg==}
@@ -5568,14 +4851,8 @@ packages:
     engines: {node: ^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7}
     hasBin: true
 
-  bs58@4.0.1:
-    resolution: {integrity: sha512-Ok3Wdf5vOIlBrgCvTq96gBkJw+JUEzdBgyaza5HLtPm7yTHkjRy8+JzNyHF7BHa0bNWOQIp3m5YF0nnFcOIKLw==}
-
   bs58@6.0.0:
     resolution: {integrity: sha512-PD0wEnEYg6ijszw/u8s+iI3H17cTymlrwkKhDhPZq+Sokl3AU4htyBFTjAeNAlCCmg0f53g6ih3jATyCKftTfw==}
-
-  bs58check@2.1.2:
-    resolution: {integrity: sha512-0TS1jicxdU09dwJMNZtVAfzPi6Q6QeN0pM1Fkzrjn+XYHvzMKPU3pHVpva+769iNVSfIYWf7LJ6WR+BuuMf8cA==}
 
   bs58check@4.0.0:
     resolution: {integrity: sha512-FsGDOnFg9aVI9erdriULkd/JjEWONV/lQE5aYziB5PoBsXRind56lh8doIZIc9X4HoxT5x4bLjMWN1/NB8Zp5g==}
@@ -5723,10 +5000,6 @@ packages:
     engines: {node: '>=22'}
     hasBin: true
 
-  cockatiel@3.2.1:
-    resolution: {integrity: sha512-gfrHV6ZPkquExvMh9IOkKsBzNDk6sDuZ6DdBGUBkvFnTCqCxzpuq48RySgP0AnaqQkw2zynOFj9yly6T1Q2G5Q==}
-    engines: {node: '>=16'}
-
   color-convert@2.0.1:
     resolution: {integrity: sha512-RRECPsj7iu/xb5oKYcsFHSppFNnsj/52OVTRKb4zP5onXwVF3zVmmToNcOfGC+CRDpfK/U584fMg38ZHCaElKQ==}
     engines: {node: '>=7.0.0'}
@@ -5790,9 +5063,6 @@ packages:
 
   concat-map@0.0.1:
     resolution: {integrity: sha512-/Srv4dswyQNBfohGpz9o6Yb3Gz3SrUDqBH5rTuhGR7ahtlbYKnVxw2bCFMRljaA7EXHaXZ8wsHdodFvbkhKmqg==}
-
-  concat-stream@2.0.0:
-    resolution: {integrity: sha512-MWufYdFw53ccGjCA+Ol7XJYpAlW6/prSMzuPOTRnJGcGzuhLn4Scrz7qf6o8bROZ514ltazcIFJZevcfbo0x7A==}
 
   confbox@0.1.8:
     resolution: {integrity: sha512-RMtmw0iFkeR4YV+fUOSucriAQNb9g8zFR52MWCtl+cCZOFRNL6zeB395vPzFhEjjn4fMxXudmELnl/KF/WrK6w==}
@@ -5865,11 +5135,6 @@ packages:
 
   create-require@1.1.1:
     resolution: {integrity: sha512-dcKFX3jn0MpIaXjisoRvexIJVEKzaq7z2rZKxf+MSr9TkdmHmsU4m2lcLojrj/FHl8mk5VxMmYA+ftRkP/3oKQ==}
-
-  cron-parser@4.9.0:
-    resolution: {integrity: sha512-p0SaNjrHOnQeR8/VnfGbmg9te2kfyYSQ7Sc/j/6DtPL3JQvKxmjO9TSjNFpujqV3vEYYBvNNvXSxzyksBWAx1Q==}
-    engines: {node: '>=12.0.0'}
-    deprecated: v4 is no longer maintained, upgrade to v5
 
   cross-spawn@7.0.6:
     resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
@@ -5963,9 +5228,6 @@ packages:
     resolution: {integrity: sha512-LOHxIOaPYdHlJRtCQfDIVZtfw/ufM8+rVj649RIHzcm/vGwQRXFt6OPqIFWsm2XEMrNIEtWR64sY1LEKD2vAOA==}
     engines: {node: '>=4.0.0'}
 
-  deep-freeze-strict@1.1.1:
-    resolution: {integrity: sha512-QemROZMM2IvhAcCFvahdX2Vbm4S/txeq5rFYU9fh4mQP79WTMW5c/HkQ2ICl1zuzcDZdPZ6zarDxQeQMsVYoNA==}
-
   deep-is@0.1.4:
     resolution: {integrity: sha512-oIPzksmTg4/MriiaYGO+okXDT7ztn/w3Eptv/+gSIdMdKsJo0u4CfYNFJPy+4SKMuCqGw2wxnA+URMg3t8a/bQ==}
 
@@ -6020,9 +5282,6 @@ packages:
 
   destr@2.0.5:
     resolution: {integrity: sha512-ugFTXCtDZunbzasqBxrK93Ik/DRYsO6S/fedkWEMKqt04xZ4csmnmwGDBAb07QWNaGMAmnTIemsYZCksjATwsA==}
-
-  detect-browser@5.3.0:
-    resolution: {integrity: sha512-53rsFbGdwMwlF7qvCt0ypLM5V5/Mbl0szB7GPN8y9NCcbknYOeVVXdrXEq+90IwAfrrzt6Hd+u2E2ntakICU8w==}
 
   detect-indent@7.0.2:
     resolution: {integrity: sha512-y+8xyqdGLL+6sh0tVeHcfP/QDd8gUgbasolJJpY7NgeQGSZ739bDtSiaiDgtoicy+mtYB81dKLxO9xRhCyIB3A==}
@@ -6284,18 +5543,6 @@ packages:
     resolution: {integrity: sha512-kVscqXk4OCp68SZ0dkgEKVi6/8ij300KBWTJq32P/dYeWTSwK41WyTxalN1eRmA5Z9UU/LX9D7FWSmV9SAYx6g==}
     engines: {node: '>=0.10.0'}
 
-  eth-ens-namehash@2.0.8:
-    resolution: {integrity: sha512-VWEI1+KJfz4Km//dadyvBBoBeSQ0MHTXPvr8UIXiLW6IanxvAV+DmlZAijZwAyggqGUfwQBeHf7tc9wzc1piSw==}
-
-  eth-method-registry@4.0.0:
-    resolution: {integrity: sha512-srrRGAmaNfCtTg99z5fc3UuCKAN2TcxnWJQrRxN4Rrjp9OXTSvXAMDxb3/eqGCj0HuRbSIDun0tUyCprYHoJOA==}
-    engines: {node: ^16.20 || ^18.18 || >=20}
-    peerDependencies:
-      '@babel/runtime': ^7.0.0
-
-  ethereum-cryptography@0.1.3:
-    resolution: {integrity: sha512-w8/4x1SGGzc+tO97TASLja6SLd3fRIK2tLVcV2Gx4IB21hE19atll5Cq9o3d0ZmAYC/8aw0ipieTSiekAea4SQ==}
-
   ethereum-cryptography@2.2.1:
     resolution: {integrity: sha512-r/W8lkHSiTLxUxW8Rf3u4HGB0xQweG2RyETjywylKZSzLWoWAijRz8WCuOtJ6wah+avllXBqZuk29HCCvhEIRg==}
 
@@ -6303,36 +5550,11 @@ packages:
     resolution: {integrity: sha512-Urr5YVsalH+Jo0sYkTkv1MyI9bLYZwW8BENZCeE1QYaTHETEYx0Nv/SVsWkSqpYrzweg6d8KMY1wTjH/1m/BIg==}
     engines: {node: ^14.21.3 || >=16, npm: '>=9'}
 
-  ethereumjs-util@7.1.5:
-    resolution: {integrity: sha512-SDl5kKrQAudFBUe5OJM9Ac6WmMyYmXX/6sTmLZ3ffG2eY6ZIGBes3pEDxNN6V72WyOw4CPD5RomKdsa8DAAwLg==}
-    engines: {node: '>=10.0.0'}
-
-  ethereumjs-wallet@1.0.2:
-    resolution: {integrity: sha512-CCWV4RESJgRdHIvFciVQFnCHfqyhXWchTPlkfp28Qc53ufs+doi5I/cV2+xeK9+qEo25XCWfP9MiL+WEPAZfdA==}
-    deprecated: 'New package name format for new versions: @ethereumjs/wallet. Please update.'
-
-  ethers@5.7.2:
-    resolution: {integrity: sha512-wswUsmWo1aOK8rR7DIKiWSw9DbLWe6x98Jrn8wcTflTVvaXhAMaB5zGAXy0GYQEQp9iO1iSHWVyARQm11zUtyg==}
-
-  ethjs-abi@0.2.1:
-    resolution: {integrity: sha512-g2AULSDYI6nEJyJaEVEXtTimRY2aPC2fi7ddSy0W+LXvEVL8Fe1y76o43ecbgdUKwZD+xsmEgX1yJr1Ia3r1IA==}
-    engines: {node: '>=6.5.0', npm: '>=3'}
-
-  ethjs-schema@0.2.1:
-    resolution: {integrity: sha512-DXd8lwNrhT9sjsh/Vd2Z+4pfyGxhc0POVnLBUfwk5udtdoBzADyq+sK39dcb48+ZU+2VgtwHxtGWnLnCfmfW5g==}
-
-  event-target-shim@5.0.1:
-    resolution: {integrity: sha512-i/2XbnSz/uxRCU6+NdVJgKWDTM427+MqYbkQzD321DuCQJUqOuJKIA0IM2+W2xtYHdKOmZ4dR6fExsd4SXL+WQ==}
-    engines: {node: '>=6'}
-
   eventemitter3@5.0.1:
     resolution: {integrity: sha512-GWkBvjiSZK87ELrYOSESUYeVIc9mvLLf/nXalMOS5dYrgZq9o5OVkbZAVM06CVxYsCwH9BDZFPlQTlPA1j4ahA==}
 
   eventemitter3@5.0.4:
     resolution: {integrity: sha512-mlsTRyGaPBjPedk6Bvw+aqbsXDtoAyAzm5MO7JgU+yVRyMQ5O8bD4Kcci7BS85f93veegeCPkL8R4GLClnjLFw==}
-
-  events-universal@1.0.1:
-    resolution: {integrity: sha512-LUd5euvbMLpwOF8m6ivPCbhQeSiYVNb8Vs0fQ8QjXo0JTkEHpz8pxdQf0gStltaPpw0Cca8b39KxvK9cfKRiAw==}
 
   events@3.3.0:
     resolution: {integrity: sha512-mQw+2fkQbALzQ7V0MY0IqdnXNOeTtP4r0lN9z7AAawCXgqea7bDii20AYrIBrFd/Hx0M2Ocz6S111CaFkUcb0Q==}
@@ -6352,12 +5574,6 @@ packages:
   exsolve@1.2.0:
     resolution: {integrity: sha512-h1pQPR9XoeSMdntRNCjyTznaume4UpfXrULBnlkZ2CUM/G5eSa+pBByGldO5uR8dxbPC+OuJXsPPNf+JZ81ADg==}
 
-  extension-port-stream@4.2.0:
-    resolution: {integrity: sha512-i5IgiPVMVrHN+Zx8PRjvFsOw8L1A3sboVwPZghDjW9Yp1BMmBDE6mCcTNu4xMXPYduBOwI3CBK7wd72LcOyD6g==}
-    engines: {node: '>=12.0.0'}
-    peerDependencies:
-      webextension-polyfill: ^0.10.0 || ^0.11.0 || ^0.12.0
-
   fake-indexeddb@6.2.8:
     resolution: {integrity: sha512-mpVW/HLUqwKXJ6F/s0hMgdK1eQfM4ncTHDioNGHWL0WKV3VcZCoZq1NKgboBbAge07aRCO7L48yziKssL59XEQ==}
     engines: {node: '>=18'}
@@ -6368,9 +5584,6 @@ packages:
   fast-deep-equal@3.1.3:
     resolution: {integrity: sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q==}
 
-  fast-fifo@1.3.2:
-    resolution: {integrity: sha512-/d9sfos4yxzpwkDkuN7k2SqFKtYNmCTzgfEpz82x34IM9/zc8KGxQoXg1liNC/izpRM/MBdt44Nmx41ZWqk+FQ==}
-
   fast-json-patch@3.1.1:
     resolution: {integrity: sha512-vf6IHUX2SBcA+5/+4883dsIjpBTqmfBjmYiWK1savxQmFk4JfBMLa7ynTYOs1Rolp/T1betJxHiGD3g1Mn8lUQ==}
 
@@ -6379,9 +5592,6 @@ packages:
 
   fast-levenshtein@2.0.6:
     resolution: {integrity: sha512-DCXu6Ifhqcks7TZKY3Hxp3y6qphY5SJZmrWMDrKcERSOXWQdMhU9Ig/PYrzyw/ul9jOIyh0N4M0tbC5hodg8dw==}
-
-  fast-safe-stringify@2.1.1:
-    resolution: {integrity: sha512-W+KJc2dmILlPplD/H4K9l9LcAHAfPtP6BY84uVLXQ6Evcz9Lcg33Y2z1IVblT6xdY54PXYVHEv+0Wpq8Io6zkA==}
 
   fast-shallow-equal@1.0.0:
     resolution: {integrity: sha512-HPtaa38cPgWvaCFmRNhlc6NG7pv6NUHqjPgVAkWGoB9mQMwYB27/K0CvOM5Czy+qpT3e8XJ6Q4aPAnzpNpzNaw==}
@@ -6397,13 +5607,6 @@ packages:
 
   fast-wrap-ansi@0.2.2:
     resolution: {integrity: sha512-7F2Fl+TjRSenLqlU3UjSH0iyqopqoZIu7eZVpEirP2g1GtWa2G/ecEmBdgz31+Mxr+ELclgg6sokpSFIQiZ02Q==}
-
-  fast-xml-builder@1.3.2:
-    resolution: {integrity: sha512-OX91VSlShLPDgRZV7tk/YQ4l8tT75QziF5Ixg8g4PFbCVPjuTWwN+yQfAxLJ0dufJpprdOd6HlM74Jhd39TcBQ==}
-
-  fast-xml-parser@5.12.1:
-    resolution: {integrity: sha512-wR8dO/fx+z8C5exuem1e7BKOWvjsuzvjS/tvA/Xu3Z1zQqJGcXrPzXbcAiaMgp2KjreEROcTkmnnisrcmJ2hYQ==}
-    hasBin: true
 
   fastest-levenshtein@1.0.16:
     resolution: {integrity: sha512-eRnCtTTtGZFpQCwhJiUOuxPQWRXVKYDn0b2PeHfXL6/Zi53SLAzAHfVhVWK2AryC/WH05kGfxhFIPvTF0SXQzg==}
@@ -6540,10 +5743,6 @@ packages:
   get-intrinsic@1.3.0:
     resolution: {integrity: sha512-9fSjSaos/fRIVIp+xSJlE6lfwhES7LNtKaCBIamHsjr2na1BiABJPo0mOjjz8GJDURarmCPGqaiVg5mfjb98CQ==}
     engines: {node: '>= 0.4'}
-
-  get-npm-tarball-url@2.1.0:
-    resolution: {integrity: sha512-ro+DiMu5DXgRBabqXupW38h7WPZ9+Ad8UjwhvsmmN8w1sU7ab0nzAXvVZ4kqYg57OrqomRtJvepX5/xvFKNtjA==}
-    engines: {node: '>=12.17'}
 
   get-proto@1.0.1:
     resolution: {integrity: sha512-sTSfBjoXBp89JvIKIefqw7U2CCebsc74kiY6awiGogKtoSGbgjYE/G/+l9sF3MWFPNc9IcoOC4ODfKHfxFmp0g==}
@@ -6731,10 +5930,6 @@ packages:
     resolution: {integrity: sha512-4fCk79wshMdzMp2rH06qWrJE4iolqLhCUH+OiuIgU++RB0+94NlDL81atO7GX55uUKueo0txHNtvEyI6D7WdMw==}
     engines: {node: '>=0.10.0'}
 
-  idna-uts46-hx@2.3.1:
-    resolution: {integrity: sha512-PWoF9Keq6laYdIRwwCdhTPl60xRqAloYNMQLiyUnG42VjT53oW07BXIRM+NK7eQjzXjAk2gUvX9caRxlnF9TAA==}
-    engines: {node: '>=4.0.0'}
-
   ieee754@1.2.1:
     resolution: {integrity: sha512-dcyqhDvX1C46lXZcVqCpK+FtMRQVdIMN6/Df5js2zouUsqG7I6sFxitIC+7KYK29KdXOLHdu9zL4sFnoVQnqaA==}
 
@@ -6749,15 +5944,6 @@ packages:
 
   immediate@3.0.6:
     resolution: {integrity: sha512-XXOFtyqDjNDAQxVfYxuF7g9Il/IbWmmlQg2MYKOH8ExIT1qg6xc4zyS3HaEEATgs1btfzxq15ciUiY7gjSXRGQ==}
-
-  immer@11.2.13:
-    resolution: {integrity: sha512-APCAndbWjj/fqxe7EXYq1TesdC30XCMPifhd0lyGVELvwLu6d5URaTzdvm6TX78NmuuuMa0/Nxv/D7BcXx5NnQ==}
-
-  immer@11.2.9:
-    resolution: {integrity: sha512-IQ4UEtXjZjyefyWjtLEDXUSrF6T2hwjKPi6BIJl3bY/2XXW24d6cNGdXJSBOA/+KNnuiXkZY6DR0C3efolhitA==}
-
-  immer@9.0.21:
-    resolution: {integrity: sha512-bc4NBHqOqSfRW7POMkHd51LvClaeMXpm8dx0e8oE2GORbq5aRK7Bxl4FyzVLdGtLmvLKL7BTDBG5ACQm4HWjTA==}
 
   import-fresh@3.3.1:
     resolution: {integrity: sha512-TR3KfrTZTYLPB6jUjfx6MF9WcWrHL9su5TObK4ZkYgBdWKPOFoSoQIdEuTuR82pmtxH2spWG9h6etwfr1pLBqQ==}
@@ -6836,10 +6022,6 @@ packages:
     resolution: {integrity: sha512-SbKbANkN603Vi4jEZv49LeVJMn4yGwsbzZworEoyEiutsN3nJYdbO36zfhGJ6QEDpOZIFkDtnq5JRxmvl3jsoQ==}
     engines: {node: '>=0.10.0'}
 
-  is-fn@1.0.0:
-    resolution: {integrity: sha512-XoFPJQmsAShb3jEQRfzf2rqXavq7fIqF/jOekp308JlThqrODnMpweVSGilKTCXELfLhltGP2AGgbQGVP8F1dg==}
-    engines: {node: '>=0.10.0'}
-
   is-fullwidth-code-point@3.0.0:
     resolution: {integrity: sha512-zymm5+u+sCsSWyD9qNaejV3DFvhCKclKdizYaJUuHA83RLjb7nSuGnddCHGv0hk+KY7BMAlsWeK4Ueg6EV6XQg==}
     engines: {node: '>=8'}
@@ -6851,10 +6033,6 @@ packages:
   is-glob@4.0.3:
     resolution: {integrity: sha512-xelSayHH36ZgE7ZWhli7pW34hNbNl8Ojv5KVmkJD4hBdD3th8Tfk9vYasLM+mXWOZhFkgZfxhLSnrwRr4elSSg==}
     engines: {node: '>=0.10.0'}
-
-  is-hex-prefixed@1.0.0:
-    resolution: {integrity: sha512-WvtOiug1VFrE9v1Cydwm+FnXd3+w9GaeVUss5W4v/SLy3UW00vP+6iNF2SdnfiBoLy4bTqVdkftNGTUeOFVsbA==}
-    engines: {node: '>=6.5.0', npm: '>=3'}
 
   is-in-ci@1.0.0:
     resolution: {integrity: sha512-eUuAjybVTHMYWm/U+vBO1sY/JOCgoPCXRxzdju0K+K0BiGW0SChEL1MLC0PoCIR1OlPo5YAp8HuQoUlsWEICwg==}
@@ -6901,10 +6079,6 @@ packages:
     resolution: {integrity: sha512-MjYsKHO5O7mCsmRGxWcLWheFqN9DJ/2TmngvjKXihe6efViPqc274+Fx/4fYj/r03+ESvBdTXK0V6tA3rgez1g==}
     engines: {node: '>= 0.4'}
 
-  is-stream@2.0.1:
-    resolution: {integrity: sha512-hFoiJiTl63nn+kstHGBtewWSKnQLpyb155KHheA1l39uvtO9nWIop1p3udqPcUd/xbF1VLMO4n7OI6p7RbngDg==}
-    engines: {node: '>=8'}
-
   is-stream@4.0.1:
     resolution: {integrity: sha512-Dnz92NInDqYckGEUJv689RbRiTSEHCQ7wOVeALbkOz999YpqT46yMRIGtSNl2iCL1waAZSx40+h59NV/EwzV/A==}
     engines: {node: '>=18'}
@@ -6916,9 +6090,6 @@ packages:
   is-unicode-supported@2.1.0:
     resolution: {integrity: sha512-mE00Gnza5EEB3Ds0HfMyllZzbBrmLOX3vfWoj9A9PEnTfratQ/BcaJOuMhnkhjXvb2+FkY3VuHqtAGpTPmglFQ==}
     engines: {node: '>=18'}
-
-  is-unsafe@2.0.3:
-    resolution: {integrity: sha512-ZBllczCCO267vgdFb6Tq3pv+LhHaCiGMdr+ZsuL+OopruAg7S+3ZDs1vD0RPC0uSrkjzbraxaGjtX1YBxjPeFQ==}
 
   is-utf8@0.2.1:
     resolution: {integrity: sha512-rMYPYvCzsXywIsldgLaSoPlw5PfoB/ssr7hY4pLfcodrA5M/eArza1a9VmTiNIBNMjOGr1Ow9mTyU2o69U6U9Q==}
@@ -6973,17 +6144,8 @@ packages:
     resolution: {integrity: sha512-X2BB11YZtrRqY4EnQcLX5Rh373zbK4alC1FW7D7MBhL2gtcC17cTnr6DmfHZeS0s2rTHjUTMMHfG7gO8SSdw+g==}
     engines: {node: '>=0.10.0'}
 
-  js-sha3@0.5.5:
-    resolution: {integrity: sha512-yLLwn44IVeunwjpDVTDZmQeVbB0h+dZpY2eO68B/Zik8hu6dH+rKeLxwua79GGIvW6xr8NBAcrtiUbYrTjEFTA==}
-
-  js-sha3@0.5.7:
-    resolution: {integrity: sha512-GII20kjaPX0zJ8wzkTbNDYMY7msuZcTWk8S5UOh6806Jq/wz1J8/bnr8uGU0DAUmYDjj2Mr4X1cW8v/GLYnR+g==}
-
   js-sha3@0.8.0:
     resolution: {integrity: sha512-gF1cRrHhIzNfToc802P800N8PpXS+evLLXfsVpowqmAFR9uwbi89WvXg2QspOmXL8QL86J4T1EpFu+yUkwJY3Q==}
-
-  js-sha3@0.9.3:
-    resolution: {integrity: sha512-BcJPCQeLg6WjEx3FE591wVAevlli8lxsxm9/FzV4HXkV49TmBH38Yvrpce6fjbADGMKFrBMGTqrVz3qPIZ88Gg==}
 
   js-tokens@10.0.0:
     resolution: {integrity: sha512-lM/UBzQmfJRo9ABXbPWemivdCW8V2G8FHaHdypQaIy523snUjog0W71ayWXTjiR+ixeMyVHN2XcpnTd/liPg/Q==}
@@ -7022,9 +6184,6 @@ packages:
   json-parse-even-better-errors@2.3.1:
     resolution: {integrity: sha512-xyFwyhro/JEof6Ghe2iz2NcXoj2sloNsWr/XsERDK/oiPCfaNhl5ONfp+jQdAZRQQ0IJWNzH9zIZF7li91kh2w==}
 
-  json-rpc-random-id@1.0.1:
-    resolution: {integrity: sha512-RJ9YYNCkhVDBuP4zN5BBtYAzEl03yq/jIIsyif0JY9qyJuQQZNeDK7anAPKKlyEtLSj2s8h6hNh2F8zO5q7ScA==}
-
   json-schema-traverse@0.4.1:
     resolution: {integrity: sha512-xbbCH5dCYU5T8LcEhhuh7HJ88HXuW3qsI3Y0zOZFKfZEHcpWiHU/Jxzk629Brsab/mMiHQti9wMP+845RPe3Vg==}
 
@@ -7044,9 +6203,6 @@ packages:
 
   jsonfile@6.2.1:
     resolution: {integrity: sha512-zwOTdL3rFQ/lRdBnntKVOX6k5cKJwEc1HdilT71BWEu7J41gXIB2MRp+vxduPSwZJPWBxEzv4yH1wYLJGUHX4Q==}
-
-  jsonschema@1.5.0:
-    resolution: {integrity: sha512-K+A9hhqbn0f3pJX17Q/7H6yQfD/5OXgdrR5UE12gMXCiN9D5Xq2o5mddV2QEcX/bjla99ASsAAQUyMCCRWAEhw==}
 
   jsonwebtoken@9.0.3:
     resolution: {integrity: sha512-MT/xP0CrubFRNLNKvxJ2BYfy53Zkm++5bX9dtuPbqAeQpTVe0MQTFhao8+Cp//EmJp244xt6Drw/GVEGCUj40g==}
@@ -7070,10 +6226,6 @@ packages:
 
   keyv@4.5.4:
     resolution: {integrity: sha512-oxVHkHR/EJf2CNXnWxRLW6mg7JyCCUcG0DtEGmL2ctUo1PNTin1PUil+r/+4r5MpVgC/fn1kjsx7mjSujKqIpw==}
-
-  klona@2.0.6:
-    resolution: {integrity: sha512-dhG34DXATL5hSxJbIexCft8FChFXtmskoZYnoPWjXQuebWYCNkVeV3KkGegCK9CP1oswI/vQibS2GY7Em/sJJA==}
-    engines: {node: '>= 8'}
 
   knip@6.48.0:
     resolution: {integrity: sha512-v+Gfp6uiOeXaaj+Khk2Z7/fTTZYWLnDwxZapQUyy8WoQFLYXiUHXqRdFJTwRnrKNA1gPXTPi5NGTKKLXyImVrg==}
@@ -7267,10 +6419,6 @@ packages:
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
 
-  luxon@3.7.2:
-    resolution: {integrity: sha512-vtEhXh/gNjI9Yg1u4jX/0YVPMvxzHuGgCm6tC5kZyb08yjGWGnqAjGJvcXbqQR2P3MyMEFnRbpcdFS6PBcLqew==}
-    engines: {node: '>=12'}
-
   lz-string@1.5.0:
     resolution: {integrity: sha512-h5bgJWpxJNswbU7qCrV0tIKQCaS3blPDrqKWx+QxzuzL1zGUzij9XCWLrSLsJPu5t+eWA/ycetzYAO5IOMcWAQ==}
     hasBin: true
@@ -7290,11 +6438,6 @@ packages:
   many-keys-map@3.0.3:
     resolution: {integrity: sha512-1DiZmDHPXMBgMRjeUtHy1q1VYmeJscHxhIAexX9z/zjRMP80+0ETuPfssi8z+kMY4DwUgsKuHqpjxgmeA9gBNA==}
     engines: {node: '>=18'}
-
-  marked@12.0.2:
-    resolution: {integrity: sha512-qXUm7e/YKFoqFPYPa3Ukg9xlI5cyAtGmyEIzMfW//m6kXwCy2Ps9DYf5ioijFKQ8qyuscrHoY04iJGctu2Kg0Q==}
-    engines: {node: '>= 18'}
-    hasBin: true
 
   marked@18.3.0:
     resolution: {integrity: sha512-ed8zmPXlBb3UfGXN5iHMQyMhFpdqLgoV5umUXx/Q1R+FW3q8VpqpyoKUwlENL9appo2UMvNLURDVaT3AMOryGA==}
@@ -7453,9 +6596,6 @@ packages:
   node-addon-api@2.0.2:
     resolution: {integrity: sha512-Ntyt4AIXyaLIuMHF6IOoTakB3K+RWxwtsHNRxllEoA6vPwP9o4866g6YWDLUdnucilZhmkxiHwHr11gAENw+QA==}
 
-  node-addon-api@5.1.0:
-    resolution: {integrity: sha512-eh0GgfEkpnoWDq+VY8OyvYhFEzBk6jIYbRKdIlyTiAXIVJ8PyBaKb0rp7oDtoddbdoHWhq8wwr+XZ81F1rpNdA==}
-
   node-forge@1.4.4:
     resolution: {integrity: sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg==}
     engines: {node: '>= 6.13.0'}
@@ -7491,10 +6631,6 @@ packages:
     resolution: {integrity: sha512-GX0gsdbGVCgnRgbeGaubfjpBXyYRWOOCVeYh08bSQvDZqxz5ndXs1OTfAt/h36G1xvI94YIspsI0sVFqAV9+RQ==}
     engines: {node: '>=20.19.0'}
 
-  number-to-bn@1.7.0:
-    resolution: {integrity: sha512-wsJ9gfSz1/s4ZsJN01lyonwuxA1tml6X1yBDnfpMglypcBRFZZkus26EdPSlqS5GJfYddVZa22p3VNb3z5m5Ig==}
-    engines: {node: '>=6.5.0', npm: '>=3'}
-
   nypm@0.6.12:
     resolution: {integrity: sha512-4AhWntz+ds/P5kz1rN25yGegTPYsO5ffOy+8S0TeuXKZrgjlmgcEBLA1xubzcP/dWX4zYfNybv4TQERlL9Z0LQ==}
     engines: {node: '>=18'}
@@ -7526,9 +6662,6 @@ packages:
   on-exit-leak-free@2.1.2:
     resolution: {integrity: sha512-0eJJY6hXLGf1udHwfNftBqH+g73EU4B504nZeKpz1sYRKafAghwxEJunB2O7rDZkL4PGfsMVnTXZ2EjibbqcsA==}
     engines: {node: '>=14.0.0'}
-
-  once@1.4.0:
-    resolution: {integrity: sha512-lNaJgI+2Q5URQBkccEKHTQOPaXdUxnZZElQTZY0MFUAuaEqe1E+Nyvgdz/aIyNi6Z9MzO5dv1H8n58/GELp3+w==}
 
   onetime@7.0.0:
     resolution: {integrity: sha512-VXJjc87FScF88uafS3JllDgvAm+c/Slfz06lorj2uAY34rlUu0Nt+v8wreiImcrgAjjIHp1rXpTDlLOGw29WwQ==}
@@ -7650,10 +6783,6 @@ packages:
   path-exists@4.0.0:
     resolution: {integrity: sha512-ak9Qy5Q7jYb2Wwcey5Fpvg2KoAc/ZIhLSLOSBmRmygPsGwkVVt0fZa0qrtMz+m6tJTAHfZQ8FnmB4MG4LWy7/w==}
     engines: {node: '>=8'}
-
-  path-expression-matcher@1.6.2:
-    resolution: {integrity: sha512-enSlaiat05iasnzmgNxRj8reFdj3puY2QpNgP1aPIaVfT6nn9ICuPoFlKHk8EN22HcwewshO+mN2DGbkCEOtqQ==}
-    engines: {node: '>=14.0.0'}
 
   path-key@3.1.1:
     resolution: {integrity: sha512-ojmeN0qd+y0jszEtoY48r0Peq5dwMEkIlCOu6Q5f41lfkswXuKtYrhgoTpLnyIcHm24Uhqx+5Tqm2InSwLhE6Q==}
@@ -7783,10 +6912,6 @@ packages:
     resolution: {integrity: sha512-cdGef/drWFoydD1JsMzuFf8100nZl+GT+yacc2bEced5f9Rjk4z+WtFUTBu9PhOi9j/jfmBPu0mMEY4wIdAF8A==}
     engines: {node: '>= 0.6.0'}
 
-  promise-to-callback@1.0.0:
-    resolution: {integrity: sha512-uhMIZmKM5ZteDMfLgJnoSq9GCwsNKrYau73Awf1jIy6/eUcuuZ3P+CD9zUv0kJsIUbU+x6uLNIhXhLHDs1pNPA==}
-    engines: {node: '>=0.10.0'}
-
   promise-toolbox@0.21.0:
     resolution: {integrity: sha512-NV8aTmpwrZv+Iys54sSFOBx3tuVaOBvvrft5PNppnxy9xpU/akHbaWIril22AB22zaPgrgwKdD0KsrM0ptUtpg==}
     engines: {node: '>=6'}
@@ -7811,10 +6936,6 @@ packages:
 
   punycode@1.4.1:
     resolution: {integrity: sha512-jmYNElW7yvO7TV33CjSmvSiE2yco3bV2czu/OzDKdMNVZQWfxCblURLhf+47syQRBntjfLdd/H0egrzIG+oaFQ==}
-
-  punycode@2.1.0:
-    resolution: {integrity: sha512-Yxz2kRwT90aPiWEMHVYnEf4+rhwF1tBmmZ4KepCP+Wkium9JxtWnUm1nqGwpiAHr/tnTSeHqr3wb++jgSkXjhA==}
-    engines: {node: '>=6'}
 
   punycode@2.3.1:
     resolution: {integrity: sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg==}
@@ -7983,14 +7104,6 @@ packages:
     resolution: {integrity: sha512-9u/sniCrY3D5WdsERHzHE4G2YCXqoG5FTHUiCC4SIbr6XcLZBY05ya9EKjYek9O5xOAwjGq+1JdGBAS7Q9ScoA==}
     engines: {node: '>= 6'}
 
-  readable-stream@4.8.0:
-    resolution: {integrity: sha512-2jhTTU3Eilp/2DMT71gbcoqC35eQHasMJH0RHkYxwlxIv3+FR6Y5xAFZIwEGLxKkjZYEFlsiMNIdwUqjK2lLHQ==}
-    engines: {node: ^12.22.0 || ^14.17.0 || >=16.0.0}
-
-  readable-web-to-node-stream@3.0.4:
-    resolution: {integrity: sha512-9nX56alTf5bwXQ3ZDipHJhusu9NTQJ/CVPtb/XHAJCXihZeitfJvIRS4GqQ/mfIoOE3IelHMrpayVrosdHBuLw==}
-    engines: {node: '>=8'}
-
   readdirp@5.1.1:
     resolution: {integrity: sha512-Kko+Y5XQ6fM+Ce3dq3m9YGxnacYZYl9cA1wZjaF3Vbry2L3i1qVg8+CAgNPsXRArPMUMCaOR7oa9Nqntc43JKA==}
     engines: {node: '>= 20.19.0'}
@@ -8036,9 +7149,6 @@ packages:
     resolution: {integrity: sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw==}
     engines: {node: '>=0.10.0'}
 
-  reselect@5.3.0:
-    resolution: {integrity: sha512-XGoLeRAVzUTcJ1qkxPQhDJyIZ5d6zzZD9nT7AEZOaaU9UbWclhycElmhO+VD5bFeLuzhPBaOV2oXC8uG35ZSpg==}
-
   resize-observer-polyfill@1.5.1:
     resolution: {integrity: sha512-LwZrotdHOo12nQuZlHEmtuXdqGoOD0OhaxopaNFxWzInpEgaLWoVuAMbTzixuosCx2nEG58ngzW3vxdWoxIgdg==}
 
@@ -8058,16 +7168,9 @@ packages:
     resolution: {integrity: sha512-oMA2dcrw6u0YfxJQXm342bFKX/E4sG9rbTzO9ptUcR/e8A33cHuvStiYOwH7fszkZlZ1z/ta9AAoPk2F4qIOHA==}
     engines: {node: '>=18'}
 
-  rfdc@1.4.1:
-    resolution: {integrity: sha512-q1b3N5QkRUWUl7iyylaaj3kOpIT0N2i9MqIEQXP73GVsN9cw3fdx8X63cEmWhJGi2PPCF23Ijp7ktmd39rawIA==}
-
   ripemd160@2.0.3:
     resolution: {integrity: sha512-5Di9UC0+8h1L6ZD2d7awM7E/T4uA1fJRlx6zk/NvdCCVEoAnFqvHmCuNeIKoCeIixBX/q8uM+6ycDvF8woqosA==}
     engines: {node: '>= 0.8'}
-
-  rlp@2.2.7:
-    resolution: {integrity: sha512-d5gdPmgQ0Z+AklL2NVXr/IoSjNZFfTVvQWzL/AM2AOcSzYP2xjlb0AC8YyCLc41MSNf6P6QVtjgPdmVtzb+4lQ==}
-    hasBin: true
 
   rolldown-plugin-dts@0.30.2:
     resolution: {integrity: sha512-Q3wRlwawifZeN1llb1BaeZfimmJMF/WHzm7z5ieZ8g2CWHQM0gvVWLYPbgBglsXJqcd405gc+3LS2NzSevbYNQ==}
@@ -8153,15 +7256,8 @@ packages:
     resolution: {integrity: sha512-9BakfsO2aUQN2K9Fdbj87RJIEZ82Q9IGim7FqM5OsebfoFC6ZHXgDq/KvniuLTPdeM8wY2o6Dj3WQ7KeQCj3cA==}
     engines: {node: '>=0.10.0'}
 
-  scrypt-js@3.0.1:
-    resolution: {integrity: sha512-cdwTTnqPu0Hyvf5in5asVdZocVDTNRmR7XEcJuIzMjJeSHybHl7vpB66AzwTaIg6CLSbtjcxc8fqcySfnTkccA==}
-
   scule@1.3.0:
     resolution: {integrity: sha512-6FtHJEvt+pVMIB9IBY+IcCJ6Z5f1iQnytgyfKMhDKgmzYG+TeH/wx1y3l27rshSbLiSanrR9ffZDrEsmjlQF2g==}
-
-  secp256k1@4.0.5:
-    resolution: {integrity: sha512-SQZi5+/uiJIFPYbeRrVuu77Sr3bFOTq0oCQs67CqYwdmg0lhnqi/8djSWhzNO3GKGOqxBYCdx8zJJv0zUwDDvw==}
-    engines: {node: '>=18.0.0'}
 
   semver@6.3.2:
     resolution: {integrity: sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ==}
@@ -8171,9 +7267,6 @@ packages:
     resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
     engines: {node: '>=10'}
     hasBin: true
-
-  ses@2.3.0:
-    resolution: {integrity: sha512-qd3iWzDqGKllI2FmExKsWLrJwt+6COWb8jUdzaCn8Cq5OTeoXdQ62Gn/xLy0GWLORC3du6yBAVe/V0B0dLVKew==}
 
   set-cookie-parser@2.7.3:
     resolution: {integrity: sha512-irZHtTqurLna57KQG/s+fzOwv/J6XSH4cs8M/vsrY3uCaQ3S6+QJguAH0WdN47SXlk82voMZ4naWMQf8fdEoIg==}
@@ -8186,10 +7279,6 @@ packages:
     resolution: {integrity: sha512-AhICkFV84tBP1aWqPwLZqFvAwqEoVA9kxNMniGEUvzOlm4vLmOFLiTT3UZ6bziJTy4bOVpzWGTfSCbmaayGx8g==}
     engines: {node: '>=6.9'}
 
-  set-immediate-shim@1.0.1:
-    resolution: {integrity: sha512-Li5AOqrZWCVA2n5kryzEmqai6bKSIvpz5oUJHPVj6+dsbD3X1ixtsY5tEnsaNpH3pFAHmG8eIHUrtEtohrg+UQ==}
-    engines: {node: '>=0.10.0'}
-
   setimmediate@1.0.5:
     resolution: {integrity: sha512-MATJdZp8sLqDl/68LfQmbP8zKPLQNV6BIZoIgrscFDQ+RsvK/BxeDQOgyxKKoh0y/8h3BqVFnCqQ/gd+reiIXA==}
 
@@ -8197,9 +7286,6 @@ packages:
     resolution: {integrity: sha512-8LzC5+bvI45BjpfXU8V5fdU2mfeKiQe1D1gIMn7XUlF3OTUrpdJpPPH4EMAnF0DsHHdSZqCdSss5qCmJKuiO3w==}
     engines: {node: '>= 0.10'}
     hasBin: true
-
-  sha256-uint8array@0.10.7:
-    resolution: {integrity: sha512-1Q6JQU4tX9NqsDGodej6pkrUVQVNapLZnvkwIhddH/JqzBZF1fSaxSWNY6sziXBE8aEa2twtGkXUrwzGeZCMpQ==}
 
   shebang-command@2.0.0:
     resolution: {integrity: sha512-kHxr2zZpYtdmrN1qDjrrX/Z1rR1kG8Dx+gkpK1G4eXmvXswmcE1hTWBWYUzlraYw1/yZp6YuDY77YtvbN0dmDA==}
@@ -8339,9 +7425,6 @@ packages:
   stream-http@3.2.0:
     resolution: {integrity: sha512-Oq1bLqisTyK3TSCXpPbT4sdeYNdmyZJv1LxpEm2vu1ZhK89kSE5YXwZc3cWk0MagGaKriBh9mCFbVGtO+vY29A==}
 
-  streamx@2.28.1:
-    resolution: {integrity: sha512-zEzXb0s5Cds7tqMH6rhZ05lcJydCWiQPEwiNngVqzsxCc962vLY4Uw+mW7od8kDH258k2Uz/JrOkdIAAhSh9VA==}
-
   string-width@4.2.3:
     resolution: {integrity: sha512-wKyQRQpjJ0sIp62ErSZdGsjMJWsap5oRNihHhu6G7JVO/9jIB6UyevL+tXuOqrng8j/cxKTWyWUwvSTriiZz/g==}
     engines: {node: '>=8'}
@@ -8384,10 +7467,6 @@ packages:
     resolution: {integrity: sha512-aulFJcD6YK8V1G7iRB5tigAP4TsHBZZrOV8pjV++zdUwmeV8uzbY7yn6h9MswN62adStNZFuCIx4haBnRuMDaw==}
     engines: {node: '>=18'}
 
-  strip-hex-prefix@1.0.0:
-    resolution: {integrity: sha512-q8d4ue7JGEiVcypji1bALTos+0pWtyGlivAWyPuTkHzuTCJqrK9sWxYQZUq6Nq3cuyv3bm734IhHvHtGGURU6A==}
-    engines: {node: '>=6.5.0', npm: '>=3'}
-
   strip-json-comments@2.0.1:
     resolution: {integrity: sha512-4gB8na07fecVVkOI6Rs4e7T6NOTki5EmL7TUduTs6bu3EdnSycntVJ4re8kgZA+wx9IueI2Y11bfbgwtzuE0KQ==}
     engines: {node: '>=0.10.0'}
@@ -8402,9 +7481,6 @@ packages:
 
   strip-literal@4.0.0:
     resolution: {integrity: sha512-PaqAvfUZKBwc/SLmNZtHmzK+v19Z4O4eS3cKPeGvbIv/U3pnyEq4Tuw3/4v/FwfM8VQaEawsyCcOQ0P+kpwWWw==}
-
-  strnum@2.5.1:
-    resolution: {integrity: sha512-UM4nTLWzQiDBseVxUGxN0wJzIk0UU89Qi7pKXz9qISo+lhviJikTuikBsK/oFRlpvYHvSdz0TVoLyQ+sEpYwxA==}
 
   stubborn-fs@2.0.0:
     resolution: {integrity: sha512-Y0AvSwDw8y+nlSNFXMm2g6L51rBGdAQT20J3YSOqxC53Lo3bjWRtr2BKcfYoAf352WYpsZSTURrA0tqhfgudPA==}
@@ -8464,22 +7540,13 @@ packages:
     resolution: {integrity: sha512-uxc/zpqFg6x7C8vOE7lh6Lbda8eEL9zmVm/PLeTPBRhh1xCgdWaQ+J1CUieGpIfm2HdtsUpRv+HshiasBMcc6A==}
     engines: {node: '>=6'}
 
-  tar-stream@3.2.2:
-    resolution: {integrity: sha512-+8NeqHRjQWH9nYlwo2gamAMImZCVzI4UoEgDpWorBt9OEfppiZn+uSkskzQKPWIZyji/C8fpWO7u69G0DX0tbg==}
-
   tasuku@2.3.0:
     resolution: {integrity: sha512-9Jtk+XAnttslCw4i9RceSZGr2PT5TLn0vUyWnoP2SdlSYzkiYRY6kB5qnPi5IQ/Em8e4oBow1rpaA39iijTIrA==}
-
-  teex@1.0.1:
-    resolution: {integrity: sha512-eYE6iEI62Ni1H8oIa7KlDU6uQBtqr4Eajni3wX7rpfXD8ysFx8z0+dri+KWEPWpBsxXfxu58x/0jvTVT1ekOSg==}
 
   terser@5.44.0:
     resolution: {integrity: sha512-nIVck8DK+GM/0Frwd+nIhZ84pR/BX7rmXMfYwyg+Sri5oGVE99/E3KvXqpC2xHFxyqXyGHTKBSioxxplrO4I4w==}
     engines: {node: '>=10'}
     hasBin: true
-
-  text-decoder@1.2.7:
-    resolution: {integrity: sha512-vlLytXkeP4xvEq2otHeJfSQIRyWxo/oZGEbXrtEEF9Hnmrdly59sUbzZ/QgyWuLYHctCHxFF4tRQZNQ9k60ExQ==}
 
   thread-stream@4.2.0:
     resolution: {integrity: sha512-e2zZ96wSChazBsbENf/Pcm/4swHt2cEKQ92rhUjkL9GCKiTDJIaTBenjE/m9DXi0QBmTMDkFDdOomUy20A1tDQ==}
@@ -8615,9 +7682,6 @@ packages:
   tty-browserify@0.0.1:
     resolution: {integrity: sha512-C3TaO7K81YvjCgQH9Q1S3R3P3BtN3RIM8n+OvX4il1K1zgE8ZhI0op7kClgkxtutIE8hQrcrHBXvIheqKUUCxw==}
 
-  tweetnacl@1.0.3:
-    resolution: {integrity: sha512-6rt+RN7aOi1nGMyC4Xa5DdYiukl2UWCbcJft7YhxReBGQD7OAM8Pbxw6YMo4r2diNEA8FEmu32YOn9rhaiE5yw==}
-
   type-check@0.4.0:
     resolution: {integrity: sha512-XleUoc9uwGXqjWwXaUTZAmzMcFZ5858QA2vvx1Ur5xIcixXIP+8LnFDgRplU30us6teqdlskFfu+ae4K79Ooew==}
     engines: {node: '>= 0.8.0'}
@@ -8642,9 +7706,6 @@ packages:
     resolution: {integrity: sha512-nAYYwfY3qnzX30IkA6AQZjVbtK6duGontcQm1WSG1MD94YLqK0515GNApXkoxKOWMusVssAHWLh9SeaoefYFGw==}
     engines: {node: '>= 0.4'}
 
-  typedarray@0.0.6:
-    resolution: {integrity: sha512-/aCDEGatGvZ2BIk+HmLf4ifCJFwvKFNb9/JeZPMulfgFracn9QFcAf5GO8B/mweUjSoblS5In0cWhqpfs/5PQA==}
-
   typescript@6.0.3:
     resolution: {integrity: sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==}
     engines: {node: '>=14.17'}
@@ -8660,10 +7721,6 @@ packages:
 
   uhyphen@0.2.0:
     resolution: {integrity: sha512-qz3o9CHXmJJPGBdqzab7qAYuW8kQGKNEuoHFYrBwV6hWIMcpAmxDLXojcHfFr9US1Pe6zUswEIJIbLI610fuqA==}
-
-  ulid@2.4.0:
-    resolution: {integrity: sha512-fIRiVTJNcSRmXKPZtGzFQv9WRrZ3M9eoptl/teFJvjOzmpU+/K/JH6HZ8deBfb5vMEpicJcLn7JmvdknlMq7Zg==}
-    hasBin: true
 
   unbash@6.0.5:
     resolution: {integrity: sha512-5P8o+nYRueKpHxmemofYqZRZCSWAi+Tqy31MQS8l/sT54Z+Axn55N9CnWPo19BxxJD4wYYf6RqlcURhWkrFXew==}
@@ -8813,9 +7870,6 @@ packages:
     peerDependencies:
       react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
 
-  utf8@3.0.0:
-    resolution: {integrity: sha512-E8VjFIQ/TyQgp+TZfS6l8yp/xWppSAHzidGiRrqe4bK4XP9pTRyKFgGJpO3SN7zdX4DeomTrwaseCHovfpFcqQ==}
-
   util-deprecate@1.0.2:
     resolution: {integrity: sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw==}
 
@@ -8830,15 +7884,8 @@ packages:
     resolution: {integrity: sha512-Sc5u1VVln93y1Xnz4R+CunOZc7R9LUcTmhj7Rc7Eg3HVcf7rVn2FOoa812fe0W8p3jD7xeoGSYbfqCGGH2B6xw==}
     hasBin: true
 
-  valid-url@1.0.9:
-    resolution: {integrity: sha512-QQDsV8OnSf5Uc30CKSwG9lnhMPe6exHtTXLRYX8uMwKENy640pU+2BgBL0LRbDh/eYRahNCS7aewCx0wf3NYVA==}
-
   validate-npm-package-license@3.0.4:
     resolution: {integrity: sha512-DpKm2Ui/xN7/HQKCtpZxoRWBhZ9Z0kqtygG8XCgNQ8ZlDnxuQmWhj566j8fN4Cu3/JmbhsDo7fcAJq4s9h27Ew==}
-
-  validate-npm-package-name@5.0.1:
-    resolution: {integrity: sha512-OljLrQ9SQdOUqTaQxqL5dEfZWrXExyyWsozYlAWFawPVNuD83igl7uJD2RTkNMbniIYgt8l81eCJGIdQF7avLQ==}
-    engines: {node: ^14.17.0 || ^16.13.0 || >=18.0.0}
 
   verkit@0.5.0:
     resolution: {integrity: sha512-u4J1hr6Y+C/hit34GwL3eIcUf3wngT8TlYUjK7tk0jxydKLAq3sYvifjdTDA6U3KCKRcQCQDGf/srjxfZF3l7g==}
@@ -9048,9 +8095,6 @@ packages:
     resolution: {integrity: sha512-42AtmgqjV+X1VpdOfyTGOYRi0/zsoLqtXQckTmqTeybT+BDIbM/Guxo7x3pE2vtpr1ok6xRqM9OpBe+Jyoqyww==}
     engines: {node: '>=18'}
 
-  wrappy@1.0.2:
-    resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
-
   write-file-atomic@5.0.1:
     resolution: {integrity: sha512-+QU2zd6OTD8XWIJCbffaiQeH9U73qIqafo1x6V1snCWYGJf6cVE0cDR4D8xRzcEnfI21IFrUPzPGtcPf8AC+Rw==}
     engines: {node: ^14.17.0 || ^16.13.0 || >=18.0.0}
@@ -9062,18 +8106,6 @@ packages:
   write-package@7.2.0:
     resolution: {integrity: sha512-uMQTubF/vcu+Wd0b5BGtDmiXePd/+44hUWQz2nZPbs92/BnxRo74tqs+hqDo12RLiEd+CXFKUwxvvIZvtt34Jw==}
     engines: {node: '>=18'}
-
-  ws@7.5.13:
-    resolution: {integrity: sha512-rsKI6xDBFVf4r/x8XyChGK04QR/XHroxs/jUcoWvtEZM8TPU/X/uIY9B1CsSzYws9ZJb/6bbBu7dPhFW00CAoA==}
-    engines: {node: '>=8.3.0'}
-    peerDependencies:
-      bufferutil: ^4.0.1
-      utf-8-validate: ^5.0.2
-    peerDependenciesMeta:
-      bufferutil:
-        optional: true
-      utf-8-validate:
-        optional: true
 
   ws@8.21.0:
     resolution: {integrity: sha512-Vsp28b7DRcimFQvrqu2Wek3z1iYxDCWqHYB8Qsnk/S4RfaCQzPGPyBNuVjJV3cd6UiKtUtp6sNM77gWvzcCH+g==}
@@ -9127,10 +8159,6 @@ packages:
   xml-name-validator@5.0.0:
     resolution: {integrity: sha512-EvGK8EJ3DhaHfbRlETOWAS5pO9MZITeauHKJyb8wyajUfQUenkIg2MvLDTZ4T/TgIcm3HU0TFBgWWboAZ30UHg==}
     engines: {node: '>=18'}
-
-  xml-naming@0.3.0:
-    resolution: {integrity: sha512-ghig2TBE/H11aOVgmahA3MhimvkBr6JIYknH/Dhdk10nXwdbIqBJsbfMxpvFPG8bAw77gN29aQWvKpmVoPlvPQ==}
-    engines: {node: '>=16.0.0'}
 
   xml2js@0.6.2:
     resolution: {integrity: sha512-T4rieHaC1EXcES0Kxxj4JWgaUQHDk+qwHcYOCFHfiwKz7tOVPLq7Hjq9dM1WCMhylqMEfP7hMcOIChvotiZegA==}
@@ -10192,12 +9220,6 @@ snapshots:
       tslib: 2.9.1
     optional: true
 
-  '@endo/cache-map@1.1.0': {}
-
-  '@endo/env-options@1.1.11': {}
-
-  '@endo/immutable-arraybuffer@2.0.0': {}
-
   '@esbuild/aix-ppc64@0.28.2':
     optional: true
 
@@ -10360,19 +9382,6 @@ snapshots:
       '@ethereumjs/rlp': 5.0.2
       ethereum-cryptography: 2.2.1
 
-  '@ethersproject/abi@5.7.0':
-    dependencies:
-      '@ethersproject/address': 5.7.0
-      '@ethersproject/bignumber': 5.7.0
-      '@ethersproject/bytes': 5.7.0
-      '@ethersproject/constants': 5.7.0
-      '@ethersproject/hash': 5.7.0
-      '@ethersproject/keccak256': 5.7.0
-      '@ethersproject/logger': 5.7.0
-      '@ethersproject/properties': 5.7.0
-      '@ethersproject/strings': 5.7.0
-    optional: true
-
   '@ethersproject/abi@5.8.0':
     dependencies:
       '@ethersproject/address': 5.8.0
@@ -10385,17 +9394,6 @@ snapshots:
       '@ethersproject/properties': 5.8.0
       '@ethersproject/strings': 5.8.0
 
-  '@ethersproject/abstract-provider@5.7.0':
-    dependencies:
-      '@ethersproject/bignumber': 5.7.0
-      '@ethersproject/bytes': 5.7.0
-      '@ethersproject/logger': 5.7.0
-      '@ethersproject/networks': 5.7.1
-      '@ethersproject/properties': 5.7.0
-      '@ethersproject/transactions': 5.7.0
-      '@ethersproject/web': 5.7.1
-    optional: true
-
   '@ethersproject/abstract-provider@5.8.0':
     dependencies:
       '@ethersproject/bignumber': 5.8.0
@@ -10406,15 +9404,6 @@ snapshots:
       '@ethersproject/transactions': 5.8.0
       '@ethersproject/web': 5.8.0
 
-  '@ethersproject/abstract-signer@5.7.0':
-    dependencies:
-      '@ethersproject/abstract-provider': 5.7.0
-      '@ethersproject/bignumber': 5.7.0
-      '@ethersproject/bytes': 5.7.0
-      '@ethersproject/logger': 5.7.0
-      '@ethersproject/properties': 5.7.0
-    optional: true
-
   '@ethersproject/abstract-signer@5.8.0':
     dependencies:
       '@ethersproject/abstract-provider': 5.8.0
@@ -10422,15 +9411,6 @@ snapshots:
       '@ethersproject/bytes': 5.8.0
       '@ethersproject/logger': 5.8.0
       '@ethersproject/properties': 5.8.0
-
-  '@ethersproject/address@5.7.0':
-    dependencies:
-      '@ethersproject/bignumber': 5.7.0
-      '@ethersproject/bytes': 5.7.0
-      '@ethersproject/keccak256': 5.7.0
-      '@ethersproject/logger': 5.7.0
-      '@ethersproject/rlp': 5.7.0
-    optional: true
 
   '@ethersproject/address@5.8.0':
     dependencies:
@@ -10440,32 +9420,9 @@ snapshots:
       '@ethersproject/logger': 5.8.0
       '@ethersproject/rlp': 5.8.0
 
-  '@ethersproject/base64@5.7.0':
-    dependencies:
-      '@ethersproject/bytes': 5.7.0
-    optional: true
-
   '@ethersproject/base64@5.8.0':
     dependencies:
       '@ethersproject/bytes': 5.8.0
-
-  '@ethersproject/basex@5.7.0':
-    dependencies:
-      '@ethersproject/bytes': 5.7.0
-      '@ethersproject/properties': 5.7.0
-    optional: true
-
-  '@ethersproject/basex@5.8.0':
-    dependencies:
-      '@ethersproject/bytes': 5.8.0
-      '@ethersproject/properties': 5.8.0
-
-  '@ethersproject/bignumber@5.7.0':
-    dependencies:
-      '@ethersproject/bytes': 5.7.0
-      '@ethersproject/logger': 5.7.0
-      bn.js: 5.2.5
-    optional: true
 
   '@ethersproject/bignumber@5.8.0':
     dependencies:
@@ -10473,63 +9430,13 @@ snapshots:
       '@ethersproject/logger': 5.8.0
       bn.js: 5.2.5
 
-  '@ethersproject/bytes@5.7.0':
-    dependencies:
-      '@ethersproject/logger': 5.7.0
-    optional: true
-
   '@ethersproject/bytes@5.8.0':
     dependencies:
       '@ethersproject/logger': 5.8.0
 
-  '@ethersproject/constants@5.7.0':
-    dependencies:
-      '@ethersproject/bignumber': 5.7.0
-    optional: true
-
   '@ethersproject/constants@5.8.0':
     dependencies:
       '@ethersproject/bignumber': 5.8.0
-
-  '@ethersproject/contracts@5.7.0':
-    dependencies:
-      '@ethersproject/abi': 5.7.0
-      '@ethersproject/abstract-provider': 5.7.0
-      '@ethersproject/abstract-signer': 5.7.0
-      '@ethersproject/address': 5.7.0
-      '@ethersproject/bignumber': 5.7.0
-      '@ethersproject/bytes': 5.7.0
-      '@ethersproject/constants': 5.7.0
-      '@ethersproject/logger': 5.7.0
-      '@ethersproject/properties': 5.7.0
-      '@ethersproject/transactions': 5.7.0
-    optional: true
-
-  '@ethersproject/contracts@5.8.0':
-    dependencies:
-      '@ethersproject/abi': 5.8.0
-      '@ethersproject/abstract-provider': 5.8.0
-      '@ethersproject/abstract-signer': 5.8.0
-      '@ethersproject/address': 5.8.0
-      '@ethersproject/bignumber': 5.8.0
-      '@ethersproject/bytes': 5.8.0
-      '@ethersproject/constants': 5.8.0
-      '@ethersproject/logger': 5.8.0
-      '@ethersproject/properties': 5.8.0
-      '@ethersproject/transactions': 5.8.0
-
-  '@ethersproject/hash@5.7.0':
-    dependencies:
-      '@ethersproject/abstract-signer': 5.7.0
-      '@ethersproject/address': 5.7.0
-      '@ethersproject/base64': 5.7.0
-      '@ethersproject/bignumber': 5.7.0
-      '@ethersproject/bytes': 5.7.0
-      '@ethersproject/keccak256': 5.7.0
-      '@ethersproject/logger': 5.7.0
-      '@ethersproject/properties': 5.7.0
-      '@ethersproject/strings': 5.7.0
-    optional: true
 
   '@ethersproject/hash@5.8.0':
     dependencies:
@@ -10543,212 +9450,25 @@ snapshots:
       '@ethersproject/properties': 5.8.0
       '@ethersproject/strings': 5.8.0
 
-  '@ethersproject/hdnode@5.7.0':
-    dependencies:
-      '@ethersproject/abstract-signer': 5.7.0
-      '@ethersproject/basex': 5.7.0
-      '@ethersproject/bignumber': 5.7.0
-      '@ethersproject/bytes': 5.7.0
-      '@ethersproject/logger': 5.7.0
-      '@ethersproject/pbkdf2': 5.7.0
-      '@ethersproject/properties': 5.7.0
-      '@ethersproject/sha2': 5.7.0
-      '@ethersproject/signing-key': 5.7.0
-      '@ethersproject/strings': 5.7.0
-      '@ethersproject/transactions': 5.7.0
-      '@ethersproject/wordlists': 5.7.0
-    optional: true
-
-  '@ethersproject/hdnode@5.8.0':
-    dependencies:
-      '@ethersproject/abstract-signer': 5.8.0
-      '@ethersproject/basex': 5.8.0
-      '@ethersproject/bignumber': 5.8.0
-      '@ethersproject/bytes': 5.8.0
-      '@ethersproject/logger': 5.8.0
-      '@ethersproject/pbkdf2': 5.8.0
-      '@ethersproject/properties': 5.8.0
-      '@ethersproject/sha2': 5.8.0
-      '@ethersproject/signing-key': 5.8.0
-      '@ethersproject/strings': 5.8.0
-      '@ethersproject/transactions': 5.8.0
-      '@ethersproject/wordlists': 5.8.0
-
-  '@ethersproject/json-wallets@5.7.0':
-    dependencies:
-      '@ethersproject/abstract-signer': 5.7.0
-      '@ethersproject/address': 5.7.0
-      '@ethersproject/bytes': 5.7.0
-      '@ethersproject/hdnode': 5.7.0
-      '@ethersproject/keccak256': 5.7.0
-      '@ethersproject/logger': 5.7.0
-      '@ethersproject/pbkdf2': 5.7.0
-      '@ethersproject/properties': 5.7.0
-      '@ethersproject/random': 5.7.0
-      '@ethersproject/strings': 5.7.0
-      '@ethersproject/transactions': 5.7.0
-      aes-js: 3.0.0
-      scrypt-js: 3.0.1
-    optional: true
-
-  '@ethersproject/json-wallets@5.8.0':
-    dependencies:
-      '@ethersproject/abstract-signer': 5.8.0
-      '@ethersproject/address': 5.8.0
-      '@ethersproject/bytes': 5.8.0
-      '@ethersproject/hdnode': 5.8.0
-      '@ethersproject/keccak256': 5.8.0
-      '@ethersproject/logger': 5.8.0
-      '@ethersproject/pbkdf2': 5.8.0
-      '@ethersproject/properties': 5.8.0
-      '@ethersproject/random': 5.8.0
-      '@ethersproject/strings': 5.8.0
-      '@ethersproject/transactions': 5.8.0
-      aes-js: 3.0.0
-      scrypt-js: 3.0.1
-
-  '@ethersproject/keccak256@5.7.0':
-    dependencies:
-      '@ethersproject/bytes': 5.7.0
-      js-sha3: 0.8.0
-    optional: true
-
   '@ethersproject/keccak256@5.8.0':
     dependencies:
       '@ethersproject/bytes': 5.8.0
       js-sha3: 0.8.0
 
-  '@ethersproject/logger@5.7.0':
-    optional: true
-
   '@ethersproject/logger@5.8.0': {}
-
-  '@ethersproject/networks@5.7.1':
-    dependencies:
-      '@ethersproject/logger': 5.7.0
-    optional: true
 
   '@ethersproject/networks@5.8.0':
     dependencies:
       '@ethersproject/logger': 5.8.0
 
-  '@ethersproject/pbkdf2@5.7.0':
-    dependencies:
-      '@ethersproject/bytes': 5.7.0
-      '@ethersproject/sha2': 5.7.0
-    optional: true
-
-  '@ethersproject/pbkdf2@5.8.0':
-    dependencies:
-      '@ethersproject/bytes': 5.8.0
-      '@ethersproject/sha2': 5.8.0
-
-  '@ethersproject/properties@5.7.0':
-    dependencies:
-      '@ethersproject/logger': 5.7.0
-    optional: true
-
   '@ethersproject/properties@5.8.0':
     dependencies:
       '@ethersproject/logger': 5.8.0
-
-  '@ethersproject/providers@5.7.2(bufferutil@4.0.8)':
-    dependencies:
-      '@ethersproject/abstract-provider': 5.7.0
-      '@ethersproject/abstract-signer': 5.7.0
-      '@ethersproject/address': 5.7.0
-      '@ethersproject/base64': 5.7.0
-      '@ethersproject/basex': 5.7.0
-      '@ethersproject/bignumber': 5.7.0
-      '@ethersproject/bytes': 5.7.0
-      '@ethersproject/constants': 5.7.0
-      '@ethersproject/hash': 5.7.0
-      '@ethersproject/logger': 5.7.0
-      '@ethersproject/networks': 5.7.1
-      '@ethersproject/properties': 5.7.0
-      '@ethersproject/random': 5.7.0
-      '@ethersproject/rlp': 5.7.0
-      '@ethersproject/sha2': 5.7.0
-      '@ethersproject/strings': 5.7.0
-      '@ethersproject/transactions': 5.7.0
-      '@ethersproject/web': 5.7.1
-      bech32: 1.1.4
-      ws: 7.5.13(bufferutil@4.0.8)
-    transitivePeerDependencies:
-      - bufferutil
-      - utf-8-validate
-    optional: true
-
-  '@ethersproject/providers@5.8.0(bufferutil@4.0.8)':
-    dependencies:
-      '@ethersproject/abstract-provider': 5.8.0
-      '@ethersproject/abstract-signer': 5.8.0
-      '@ethersproject/address': 5.8.0
-      '@ethersproject/base64': 5.8.0
-      '@ethersproject/basex': 5.8.0
-      '@ethersproject/bignumber': 5.8.0
-      '@ethersproject/bytes': 5.8.0
-      '@ethersproject/constants': 5.8.0
-      '@ethersproject/hash': 5.8.0
-      '@ethersproject/logger': 5.8.0
-      '@ethersproject/networks': 5.8.0
-      '@ethersproject/properties': 5.8.0
-      '@ethersproject/random': 5.8.0
-      '@ethersproject/rlp': 5.8.0
-      '@ethersproject/sha2': 5.8.0
-      '@ethersproject/strings': 5.8.0
-      '@ethersproject/transactions': 5.8.0
-      '@ethersproject/web': 5.8.0
-      bech32: 1.1.4
-      ws: 8.22.1(bufferutil@4.0.8)
-    transitivePeerDependencies:
-      - bufferutil
-      - utf-8-validate
-
-  '@ethersproject/random@5.7.0':
-    dependencies:
-      '@ethersproject/bytes': 5.7.0
-      '@ethersproject/logger': 5.7.0
-    optional: true
-
-  '@ethersproject/random@5.8.0':
-    dependencies:
-      '@ethersproject/bytes': 5.8.0
-      '@ethersproject/logger': 5.8.0
-
-  '@ethersproject/rlp@5.7.0':
-    dependencies:
-      '@ethersproject/bytes': 5.7.0
-      '@ethersproject/logger': 5.7.0
-    optional: true
 
   '@ethersproject/rlp@5.8.0':
     dependencies:
       '@ethersproject/bytes': 5.8.0
       '@ethersproject/logger': 5.8.0
-
-  '@ethersproject/sha2@5.7.0':
-    dependencies:
-      '@ethersproject/bytes': 5.7.0
-      '@ethersproject/logger': 5.7.0
-      hash.js: 1.1.7
-    optional: true
-
-  '@ethersproject/sha2@5.8.0':
-    dependencies:
-      '@ethersproject/bytes': 5.8.0
-      '@ethersproject/logger': 5.8.0
-      hash.js: 1.1.7
-
-  '@ethersproject/signing-key@5.7.0':
-    dependencies:
-      '@ethersproject/bytes': 5.7.0
-      '@ethersproject/logger': 5.7.0
-      '@ethersproject/properties': 5.7.0
-      bn.js: 5.2.5
-      elliptic: 6.6.1
-      hash.js: 1.1.7
-    optional: true
 
   '@ethersproject/signing-key@5.8.0':
     dependencies:
@@ -10759,41 +9479,11 @@ snapshots:
       elliptic: 6.6.1
       hash.js: 1.1.7
 
-  '@ethersproject/solidity@5.7.0':
-    dependencies:
-      '@ethersproject/bignumber': 5.7.0
-      '@ethersproject/bytes': 5.7.0
-      '@ethersproject/keccak256': 5.7.0
-      '@ethersproject/logger': 5.7.0
-      '@ethersproject/sha2': 5.7.0
-      '@ethersproject/strings': 5.7.0
-    optional: true
-
-  '@ethersproject/strings@5.7.0':
-    dependencies:
-      '@ethersproject/bytes': 5.7.0
-      '@ethersproject/constants': 5.7.0
-      '@ethersproject/logger': 5.7.0
-    optional: true
-
   '@ethersproject/strings@5.8.0':
     dependencies:
       '@ethersproject/bytes': 5.8.0
       '@ethersproject/constants': 5.8.0
       '@ethersproject/logger': 5.8.0
-
-  '@ethersproject/transactions@5.7.0':
-    dependencies:
-      '@ethersproject/address': 5.7.0
-      '@ethersproject/bignumber': 5.7.0
-      '@ethersproject/bytes': 5.7.0
-      '@ethersproject/constants': 5.7.0
-      '@ethersproject/keccak256': 5.7.0
-      '@ethersproject/logger': 5.7.0
-      '@ethersproject/properties': 5.7.0
-      '@ethersproject/rlp': 5.7.0
-      '@ethersproject/signing-key': 5.7.0
-    optional: true
 
   '@ethersproject/transactions@5.8.0':
     dependencies:
@@ -10807,80 +9497,10 @@ snapshots:
       '@ethersproject/rlp': 5.8.0
       '@ethersproject/signing-key': 5.8.0
 
-  '@ethersproject/units@5.7.0':
-    dependencies:
-      '@ethersproject/bignumber': 5.7.0
-      '@ethersproject/constants': 5.7.0
-      '@ethersproject/logger': 5.7.0
-    optional: true
-
-  '@ethersproject/wallet@5.7.0':
-    dependencies:
-      '@ethersproject/abstract-provider': 5.7.0
-      '@ethersproject/abstract-signer': 5.7.0
-      '@ethersproject/address': 5.7.0
-      '@ethersproject/bignumber': 5.7.0
-      '@ethersproject/bytes': 5.7.0
-      '@ethersproject/hash': 5.7.0
-      '@ethersproject/hdnode': 5.7.0
-      '@ethersproject/json-wallets': 5.7.0
-      '@ethersproject/keccak256': 5.7.0
-      '@ethersproject/logger': 5.7.0
-      '@ethersproject/properties': 5.7.0
-      '@ethersproject/random': 5.7.0
-      '@ethersproject/signing-key': 5.7.0
-      '@ethersproject/transactions': 5.7.0
-      '@ethersproject/wordlists': 5.7.0
-    optional: true
-
-  '@ethersproject/wallet@5.8.0':
-    dependencies:
-      '@ethersproject/abstract-provider': 5.8.0
-      '@ethersproject/abstract-signer': 5.8.0
-      '@ethersproject/address': 5.8.0
-      '@ethersproject/bignumber': 5.8.0
-      '@ethersproject/bytes': 5.8.0
-      '@ethersproject/hash': 5.8.0
-      '@ethersproject/hdnode': 5.8.0
-      '@ethersproject/json-wallets': 5.8.0
-      '@ethersproject/keccak256': 5.8.0
-      '@ethersproject/logger': 5.8.0
-      '@ethersproject/properties': 5.8.0
-      '@ethersproject/random': 5.8.0
-      '@ethersproject/signing-key': 5.8.0
-      '@ethersproject/transactions': 5.8.0
-      '@ethersproject/wordlists': 5.8.0
-
-  '@ethersproject/web@5.7.1':
-    dependencies:
-      '@ethersproject/base64': 5.7.0
-      '@ethersproject/bytes': 5.7.0
-      '@ethersproject/logger': 5.7.0
-      '@ethersproject/properties': 5.7.0
-      '@ethersproject/strings': 5.7.0
-    optional: true
-
   '@ethersproject/web@5.8.0':
     dependencies:
       '@ethersproject/base64': 5.8.0
       '@ethersproject/bytes': 5.8.0
-      '@ethersproject/logger': 5.8.0
-      '@ethersproject/properties': 5.8.0
-      '@ethersproject/strings': 5.8.0
-
-  '@ethersproject/wordlists@5.7.0':
-    dependencies:
-      '@ethersproject/bytes': 5.7.0
-      '@ethersproject/hash': 5.7.0
-      '@ethersproject/logger': 5.7.0
-      '@ethersproject/properties': 5.7.0
-      '@ethersproject/strings': 5.7.0
-    optional: true
-
-  '@ethersproject/wordlists@5.8.0':
-    dependencies:
-      '@ethersproject/bytes': 5.8.0
-      '@ethersproject/hash': 5.8.0
       '@ethersproject/logger': 5.8.0
       '@ethersproject/properties': 5.8.0
       '@ethersproject/strings': 5.8.0
@@ -11190,166 +9810,6 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@metamask/account-api@2.2.0(supports-color@10.2.2)':
-    dependencies:
-      '@metamask/keyring-api': 24.3.0(supports-color@10.2.2)
-      '@metamask/keyring-utils': 5.0.0(supports-color@10.2.2)
-      uuid: 11.1.1
-    transitivePeerDependencies:
-      - supports-color
-
-  '@metamask/account-tree-controller@11.2.0(@babel/runtime@7.29.10)(ethers@5.7.2(bufferutil@4.0.8))(supports-color@10.2.2)(typescript@7.0.2)(viem@2.58.8(bufferutil@4.0.8)(typescript@7.0.2)(zod@4.6.7))(webextension-polyfill@0.12.0)':
-    dependencies:
-      '@metamask/accounts-controller': 40.2.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/base-controller': 10.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/keyring-api': 24.3.0(supports-color@10.2.2)
-      '@metamask/keyring-controller': 28.2.2(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/multichain-account-service': 14.1.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/profile-sync-controller': 36.1.3(@babel/runtime@7.29.10)(ethers@5.7.2(bufferutil@4.0.8))(supports-color@10.2.2)(typescript@7.0.2)(viem@2.58.8(bufferutil@4.0.8)(typescript@7.0.2)(zod@4.6.7))(webextension-polyfill@0.12.0)
-      '@metamask/snaps-controllers': 19.0.1(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/snaps-sdk': 11.2.0(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/snaps-utils': 12.6.1(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 12.1.0(supports-color@10.2.2)
-      fast-deep-equal: 3.1.3
-      lodash-es: 4.18.1
-      webextension-polyfill: 0.12.0
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - '@metamask/snaps-execution-environments'
-      - bare-abort-controller
-      - bare-buffer
-      - ethers
-      - react-native-b4a
-      - supports-color
-      - typescript
-      - viem
-
-  '@metamask/accounts-controller@40.2.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)':
-    dependencies:
-      '@ethereumjs/util': 9.1.0
-      '@metamask/base-controller': 10.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/eth-snap-keyring': 24.1.1(@babel/runtime@7.29.10)(@metamask/keyring-api@24.3.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/keyring-api': 24.3.0(supports-color@10.2.2)
-      '@metamask/keyring-controller': 28.2.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/keyring-internal-api': 12.1.2(supports-color@10.2.2)
-      '@metamask/keyring-sdk': 4.1.0(supports-color@10.2.2)
-      '@metamask/keyring-utils': 5.0.0(supports-color@10.2.2)
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/network-controller': 38.0.1(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 12.1.0(supports-color@10.2.2)
-      '@metamask/watch-only-keyring': 0.1.1(supports-color@10.2.2)
-      ethereum-cryptography: 3.2.0
-      immer: 11.2.9
-      lodash-es: 4.18.1
-      uuid: 14.0.3
-      webextension-polyfill: 0.12.0
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - '@metamask/snaps-execution-environments'
-      - bare-abort-controller
-      - bare-buffer
-      - react-native-b4a
-      - supports-color
-      - typescript
-
-  '@metamask/address-book-controller@8.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/base-controller': 10.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/controller-utils': 13.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - supports-color
-      - typescript
-
-  '@metamask/analytics-controller@4.4.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/base-controller': 10.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/config-registry-controller': 6.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/geolocation-controller': 2.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/utils': 12.1.0(supports-color@10.2.2)
-      lodash-es: 4.18.1
-      uuid: 14.0.3
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - supports-color
-      - typescript
-
-  '@metamask/approval-controller@10.0.0(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/base-controller': 10.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/rpc-errors': 7.0.3(supports-color@10.2.2)
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      nanoid: 3.3.20
-    transitivePeerDependencies:
-      - supports-color
-      - typescript
-
-  '@metamask/approval-controller@9.0.2(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/base-controller': 9.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/messenger': 1.2.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/rpc-errors': 7.0.3(supports-color@10.2.2)
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      nanoid: 3.3.20
-    transitivePeerDependencies:
-      - supports-color
-      - typescript
-
-  '@metamask/auth-network-utils@0.5.0(@babel/runtime@7.29.10)':
-    dependencies:
-      '@noble/curves': 1.9.7
-      '@noble/hashes': 1.8.0
-      '@toruslabs/bs58': 1.0.0(@babel/runtime@7.29.10)
-      '@toruslabs/constants': 15.0.0(@babel/runtime@7.29.10)
-      '@toruslabs/eccrypto': 6.2.0
-      bn.js: 5.2.5
-      elliptic: 6.6.1
-      json-stable-stringify-without-jsonify: 1.0.1
-      loglevel: 1.9.2
-    transitivePeerDependencies:
-      - '@babel/runtime'
-
-  '@metamask/base-controller@10.1.0(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 12.0.1(supports-color@10.2.2)
-      immer: 11.2.9
-    transitivePeerDependencies:
-      - supports-color
-      - typescript
-
-  '@metamask/base-controller@9.1.0(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/messenger': 1.2.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      immer: 9.0.21
-    transitivePeerDependencies:
-      - supports-color
-      - typescript
-
-  '@metamask/base-data-service@2.1.0(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/storage-service': 2.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 12.1.0(supports-color@10.2.2)
-      '@tanstack/query-core': 5.105.1
-      cockatiel: 3.2.1
-      fast-deep-equal: 3.1.3
-      lodash-es: 4.18.1
-      uuid: 11.1.1
-    transitivePeerDependencies:
-      - supports-color
-      - typescript
-
   '@metamask/browser-passworder@6.0.0(supports-color@10.2.2)':
     dependencies:
       '@metamask/utils': 11.12.1(supports-color@10.2.2)
@@ -11361,216 +9821,12 @@ snapshots:
       '@metamask/type-utils': 0.1.0
       '@scure/base': 1.2.6
 
-  '@metamask/config-registry-controller@6.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/base-controller': 10.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/base-data-service': 2.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/controller-utils': 13.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)
-      '@metamask/keyring-controller': 28.2.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/polling-controller': 17.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/remote-feature-flag-controller': 7.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 12.1.0(supports-color@10.2.2)
-      '@tanstack/query-core': 5.105.1
-      reselect: 5.3.0
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - supports-color
-      - typescript
-
-  '@metamask/connectivity-controller@1.0.0(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/base-controller': 10.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      reselect: 5.3.0
-    transitivePeerDependencies:
-      - supports-color
-      - typescript
-
-  '@metamask/controller-utils@11.20.0(@babel/runtime@7.29.10)(supports-color@10.2.2)':
-    dependencies:
-      '@babel/runtime': 7.29.10
-      '@metamask/eth-query': 4.0.0
-      '@metamask/ethjs-unit': 0.3.0(@babel/runtime@7.29.10)
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      '@spruceid/siwe-parser': 2.1.0
-      '@types/bn.js': 5.2.0
-      bignumber.js: 9.3.1
-      bn.js: 5.2.5
-      cockatiel: 3.2.1
-      eth-ens-namehash: 2.0.8
-      fast-deep-equal: 3.1.3
-      lodash: 4.18.1
-    transitivePeerDependencies:
-      - supports-color
-
-  '@metamask/controller-utils@12.3.0(@babel/runtime@7.29.10)(supports-color@10.2.2)':
-    dependencies:
-      '@babel/runtime': 7.29.10
-      '@ethersproject/abi': 5.8.0
-      '@metamask/eth-query': 4.0.0
-      '@metamask/ethjs-unit': 0.3.0(@babel/runtime@7.29.10)
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      '@spruceid/siwe-parser': 2.1.0
-      '@types/bn.js': 5.2.0
-      bignumber.js: 9.3.1
-      bn.js: 5.2.5
-      cockatiel: 3.2.1
-      eth-ens-namehash: 2.0.8
-      fast-deep-equal: 3.1.3
-      lodash: 4.18.1
-    transitivePeerDependencies:
-      - supports-color
-
-  '@metamask/controller-utils@13.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)':
-    dependencies:
-      '@babel/runtime': 7.29.10
-      '@ethersproject/abi': 5.8.0
-      '@metamask/eth-query': 4.0.0
-      '@metamask/ethjs-unit': 0.3.0(@babel/runtime@7.29.10)
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      '@signinwithethereum/siwe-parser': 4.2.1
-      '@types/bn.js': 5.2.0
-      bignumber.js: 9.3.1
-      bn.js: 5.2.5
-      cockatiel: 3.2.1
-      eth-ens-namehash: 2.0.8
-      fast-deep-equal: 3.1.3
-      lodash-es: 4.18.1
-    transitivePeerDependencies:
-      - supports-color
-
-  '@metamask/core-backend@15.0.0(@babel/runtime@7.29.10)(ethers@5.7.2(bufferutil@4.0.8))(supports-color@10.2.2)(typescript@7.0.2)(viem@2.58.8(bufferutil@4.0.8)(typescript@7.0.2)(zod@4.6.7))(webextension-polyfill@0.12.0)':
-    dependencies:
-      '@metamask/account-tree-controller': 11.2.0(@babel/runtime@7.29.10)(ethers@5.7.2(bufferutil@4.0.8))(supports-color@10.2.2)(typescript@7.0.2)(viem@2.58.8(bufferutil@4.0.8)(typescript@7.0.2)(zod@4.6.7))(webextension-polyfill@0.12.0)
-      '@metamask/controller-utils': 13.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)
-      '@metamask/keyring-controller': 28.2.2(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/profile-sync-controller': 36.1.3(@babel/runtime@7.29.10)(ethers@5.7.2(bufferutil@4.0.8))(supports-color@10.2.2)(typescript@7.0.2)(viem@2.58.8(bufferutil@4.0.8)(typescript@7.0.2)(zod@4.6.7))(webextension-polyfill@0.12.0)
-      '@metamask/remote-feature-flag-controller': 7.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 12.1.0(supports-color@10.2.2)
-      '@tanstack/query-core': 5.108.4
-      async-mutex: 0.5.0
-      cockatiel: 3.2.1
-      uuid: 14.0.3
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - '@metamask/providers'
-      - '@metamask/snaps-execution-environments'
-      - bare-abort-controller
-      - bare-buffer
-      - ethers
-      - react-native-b4a
-      - supports-color
-      - typescript
-      - viem
-      - webextension-polyfill
-
   '@metamask/cryptography@1.1.2': {}
 
   '@metamask/error-utils@0.1.0':
     dependencies:
       '@metamask/type-utils': 0.1.0
       pony-cause: 2.1.11
-
-  '@metamask/eth-block-tracker@16.0.0(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/eth-json-rpc-provider': 7.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/safe-event-emitter': 3.1.3
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      json-rpc-random-id: 1.0.1
-    transitivePeerDependencies:
-      - supports-color
-      - typescript
-
-  '@metamask/eth-hd-keyring@15.0.1(supports-color@10.2.2)':
-    dependencies:
-      '@ethereumjs/tx': 5.4.0
-      '@ethereumjs/util': 9.1.0
-      '@metamask/eth-sig-util': 9.0.0(supports-color@10.2.2)
-      '@metamask/key-tree': 10.1.1(supports-color@10.2.2)
-      '@metamask/keyring-api': 24.3.0(supports-color@10.2.2)
-      '@metamask/keyring-sdk': 4.1.0(supports-color@10.2.2)
-      '@metamask/keyring-utils': 5.0.0(supports-color@10.2.2)
-      '@metamask/scure-bip39': 2.1.1
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      ethereum-cryptography: 2.2.1
-    transitivePeerDependencies:
-      - supports-color
-
-  '@metamask/eth-hd-keyring@16.0.0(supports-color@10.2.2)':
-    dependencies:
-      '@ethereumjs/tx': 5.4.0
-      '@ethereumjs/util': 9.1.0
-      '@metamask/eth-sig-util': 10.0.1(supports-color@10.2.2)
-      '@metamask/key-tree': 11.0.0
-      '@metamask/keyring-api': 24.3.0(supports-color@10.2.2)
-      '@metamask/keyring-sdk': 4.3.0(supports-color@10.2.2)
-      '@metamask/keyring-utils': 5.0.0(supports-color@10.2.2)
-      '@metamask/scure-bip39': 2.1.1
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      ethereum-cryptography: 2.2.1
-    transitivePeerDependencies:
-      - supports-color
-
-  '@metamask/eth-json-rpc-infura@10.3.0(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/eth-json-rpc-provider': 5.0.1(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/json-rpc-engine': 10.5.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/rpc-errors': 7.0.3(supports-color@10.2.2)
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-    transitivePeerDependencies:
-      - supports-color
-      - typescript
-
-  '@metamask/eth-json-rpc-middleware@26.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/eth-block-tracker': 16.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/eth-json-rpc-provider': 7.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/eth-sig-util': 9.0.0(supports-color@10.2.2)
-      '@metamask/json-rpc-engine': 11.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/message-manager': 15.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/rpc-errors': 7.0.3(supports-color@10.2.2)
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 12.1.0(supports-color@10.2.2)
-      klona: 2.0.6
-      safe-stable-stringify: 2.5.0
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - supports-color
-      - typescript
-
-  '@metamask/eth-json-rpc-provider@5.0.1(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/json-rpc-engine': 10.5.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/rpc-errors': 7.0.3(supports-color@10.2.2)
-      '@metamask/safe-event-emitter': 3.1.3
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      uuid: 11.1.1
-    transitivePeerDependencies:
-      - supports-color
-      - typescript
-
-  '@metamask/eth-json-rpc-provider@7.0.0(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/json-rpc-engine': 11.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/rpc-errors': 7.0.3(supports-color@10.2.2)
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      '@types/lodash': 4.17.27
-      lodash-es: 4.18.1
-      nanoid: 3.3.20
-    transitivePeerDependencies:
-      - supports-color
-      - typescript
-
-  '@metamask/eth-query@4.0.0':
-    dependencies:
-      json-rpc-random-id: 1.0.1
-      xtend: 4.0.2
 
   '@metamask/eth-sig-util@10.0.1(supports-color@10.2.2)':
     dependencies:
@@ -11584,890 +9840,18 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@metamask/eth-sig-util@9.0.0(supports-color@10.2.2)':
-    dependencies:
-      '@ethereumjs/rlp': 4.0.1
-      '@ethereumjs/util': 8.1.0
-      '@metamask/abi-utils': 3.0.0(supports-color@10.2.2)
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      '@scure/base': 1.1.9
-      ethereum-cryptography: 2.2.1
-      tweetnacl: 1.0.3
-    transitivePeerDependencies:
-      - supports-color
-
-  '@metamask/eth-simple-keyring@13.0.1(supports-color@10.2.2)':
-    dependencies:
-      '@ethereumjs/util': 9.1.0
-      '@metamask/eth-sig-util': 9.0.0(supports-color@10.2.2)
-      '@metamask/keyring-api': 24.3.0(supports-color@10.2.2)
-      '@metamask/keyring-sdk': 4.1.0(supports-color@10.2.2)
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      ethereum-cryptography: 2.2.1
-      randombytes: 2.1.0
-    transitivePeerDependencies:
-      - supports-color
-
-  '@metamask/eth-simple-keyring@13.0.3(supports-color@10.2.2)':
-    dependencies:
-      '@ethereumjs/tx': 5.4.0
-      '@ethereumjs/util': 9.1.0
-      '@metamask/eth-sig-util': 10.0.1(supports-color@10.2.2)
-      '@metamask/keyring-api': 24.3.0(supports-color@10.2.2)
-      '@metamask/keyring-sdk': 4.3.0(supports-color@10.2.2)
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      ethereum-cryptography: 2.2.1
-      randombytes: 2.1.0
-    transitivePeerDependencies:
-      - supports-color
-
-  '@metamask/eth-snap-keyring@24.1.1(@babel/runtime@7.29.10)(@metamask/keyring-api@24.3.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)':
-    dependencies:
-      '@ethereumjs/tx': 5.4.0
-      '@metamask/eth-sig-util': 9.0.0(supports-color@10.2.2)
-      '@metamask/keyring-api': 24.3.0(supports-color@10.2.2)
-      '@metamask/keyring-internal-api': 12.1.2(supports-color@10.2.2)
-      '@metamask/keyring-internal-snap-client': 11.1.1(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/keyring-sdk': 4.1.0(supports-color@10.2.2)
-      '@metamask/keyring-snap-sdk': 10.0.1(@metamask/keyring-api@24.3.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/keyring-utils': 5.0.0(supports-color@10.2.2)
-      '@metamask/messenger': 2.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/snaps-controllers': 19.0.1(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/snaps-sdk': 11.2.0(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/snaps-utils': 12.6.1(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      '@types/uuid': 9.0.8
-      async-mutex: 0.5.0
-      uuid: 11.1.1
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - '@metamask/providers'
-      - '@metamask/snaps-execution-environments'
-      - bare-abort-controller
-      - bare-buffer
-      - react-native-b4a
-      - supports-color
-      - typescript
-      - webextension-polyfill
-
-  '@metamask/ethjs-contract@0.4.1(@babel/runtime@7.29.10)':
-    dependencies:
-      '@babel/runtime': 7.29.10
-      '@metamask/ethjs-filter': 0.3.0(@babel/runtime@7.29.10)
-      '@metamask/ethjs-util': 0.3.0(@babel/runtime@7.29.10)
-      ethjs-abi: 0.2.1
-      js-sha3: 0.9.3
-      promise-to-callback: 1.0.0
-
-  '@metamask/ethjs-filter@0.3.0(@babel/runtime@7.29.10)':
-    dependencies:
-      '@babel/runtime': 7.29.10
-
-  '@metamask/ethjs-format@0.3.0(@babel/runtime@7.29.10)':
-    dependencies:
-      '@babel/runtime': 7.29.10
-      '@metamask/ethjs-util': 0.3.0(@babel/runtime@7.29.10)
-      '@metamask/number-to-bn': 1.7.1
-      bn.js: 5.2.5
-      ethjs-schema: 0.2.1
-      is-hex-prefixed: 1.0.0
-      strip-hex-prefix: 1.0.0
-
-  '@metamask/ethjs-query@0.7.1(@babel/runtime@7.29.10)':
-    dependencies:
-      '@babel/runtime': 7.29.10
-      '@metamask/ethjs-format': 0.3.0(@babel/runtime@7.29.10)
-      '@metamask/ethjs-rpc': 0.4.0(@babel/runtime@7.29.10)
-      promise-to-callback: 1.0.0
-
-  '@metamask/ethjs-rpc@0.4.0(@babel/runtime@7.29.10)':
-    dependencies:
-      '@babel/runtime': 7.29.10
-      promise-to-callback: 1.0.0
-
-  '@metamask/ethjs-unit@0.3.0(@babel/runtime@7.29.10)':
-    dependencies:
-      '@babel/runtime': 7.29.10
-      '@metamask/number-to-bn': 1.7.1
-      bn.js: 5.2.5
-
-  '@metamask/ethjs-util@0.3.0(@babel/runtime@7.29.10)':
-    dependencies:
-      '@babel/runtime': 7.29.10
-      is-hex-prefixed: 1.0.0
-      strip-hex-prefix: 1.0.0
-
-  '@metamask/gas-fee-controller@27.1.1(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@babel/runtime': 7.29.10
-      '@metamask/base-controller': 10.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/controller-utils': 13.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)
-      '@metamask/eth-query': 4.0.0
-      '@metamask/ethjs-unit': 0.3.0(@babel/runtime@7.29.10)
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/network-controller': 38.0.1(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/polling-controller': 17.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/utils': 12.1.0(supports-color@10.2.2)
-      '@types/bn.js': 5.2.0
-      bn.js: 5.2.5
-      uuid: 14.0.3
-    transitivePeerDependencies:
-      - supports-color
-      - typescript
-
-  '@metamask/geolocation-controller@2.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/base-controller': 10.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/controller-utils': 13.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - supports-color
-      - typescript
-
-  '@metamask/json-rpc-engine@10.5.0(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/messenger': 1.2.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/rpc-errors': 7.0.3(supports-color@10.2.2)
-      '@metamask/safe-event-emitter': 3.1.3
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      '@types/deep-freeze-strict': 1.1.2
-      deep-freeze-strict: 1.1.1
-      klona: 2.0.6
-    transitivePeerDependencies:
-      - supports-color
-      - typescript
-
-  '@metamask/json-rpc-engine@11.0.0(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/rpc-errors': 7.0.3(supports-color@10.2.2)
-      '@metamask/safe-event-emitter': 3.1.3
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      '@types/deep-freeze-strict': 1.1.2
-      deep-freeze-strict: 1.1.1
-      klona: 2.0.6
-    transitivePeerDependencies:
-      - supports-color
-      - typescript
-
-  '@metamask/json-rpc-middleware-stream@8.0.8(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/json-rpc-engine': 10.5.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/safe-event-emitter': 3.1.3
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      readable-stream: 3.6.2
-    transitivePeerDependencies:
-      - supports-color
-      - typescript
-
-  '@metamask/key-derivation-purposes@0.1.0': {}
-
-  '@metamask/key-tree@10.1.1(supports-color@10.2.2)':
-    dependencies:
-      '@metamask/scure-bip39': 2.1.1
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      '@noble/curves': 1.9.7
-      '@noble/hashes': 1.8.0
-      '@scure/base': 1.2.6
-    transitivePeerDependencies:
-      - supports-color
-
-  '@metamask/key-tree@11.0.0':
-    dependencies:
-      '@metamask/byte-utils': 0.1.0
-      '@metamask/cryptography': 1.1.2
-      '@metamask/scure-bip39': 2.1.1
-      '@metamask/type-utils': 0.1.0
-      '@noble/curves': 1.9.7
-      '@noble/hashes': 1.8.0
-      '@scure/base': 1.2.6
-
-  '@metamask/keyring-api@24.3.0(supports-color@10.2.2)':
-    dependencies:
-      '@metamask/keyring-utils': 5.0.0(supports-color@10.2.2)
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      bitcoin-address-validation: 2.2.3
-    transitivePeerDependencies:
-      - supports-color
-
-  '@metamask/keyring-controller@28.2.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@ethereumjs/util': 9.1.0
-      '@metamask/base-controller': 10.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/browser-passworder': 6.0.0(supports-color@10.2.2)
-      '@metamask/controller-utils': 13.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)
-      '@metamask/eth-hd-keyring': 15.0.1(supports-color@10.2.2)
-      '@metamask/eth-sig-util': 9.0.0(supports-color@10.2.2)
-      '@metamask/eth-simple-keyring': 13.0.1(supports-color@10.2.2)
-      '@metamask/keyring-api': 24.3.0(supports-color@10.2.2)
-      '@metamask/keyring-internal-api': 12.1.2(supports-color@10.2.2)
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/utils': 12.1.0(supports-color@10.2.2)
-      async-mutex: 0.5.0
-      ethereumjs-wallet: 1.0.2
-      immer: 11.2.9
-      lodash-es: 4.18.1
-      ulid: 2.4.0
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - supports-color
-      - typescript
-
-  '@metamask/keyring-controller@28.2.2(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@ethereumjs/util': 9.1.0
-      '@metamask/base-controller': 10.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/browser-passworder': 6.0.0(supports-color@10.2.2)
-      '@metamask/controller-utils': 13.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)
-      '@metamask/eth-hd-keyring': 16.0.0(supports-color@10.2.2)
-      '@metamask/eth-sig-util': 10.0.1(supports-color@10.2.2)
-      '@metamask/eth-simple-keyring': 13.0.3(supports-color@10.2.2)
-      '@metamask/keyring-api': 24.3.0(supports-color@10.2.2)
-      '@metamask/keyring-internal-api': 12.1.2(supports-color@10.2.2)
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/utils': 12.1.0(supports-color@10.2.2)
-      async-mutex: 0.5.0
-      ethereumjs-wallet: 1.0.2
-      immer: 11.2.9
-      lodash-es: 4.18.1
-      ulid: 2.4.0
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - supports-color
-      - typescript
-
-  '@metamask/keyring-internal-api@12.1.2(supports-color@10.2.2)':
-    dependencies:
-      '@metamask/keyring-api': 24.3.0(supports-color@10.2.2)
-      '@metamask/keyring-utils': 5.0.0(supports-color@10.2.2)
-      '@metamask/superstruct': 3.4.1
-    transitivePeerDependencies:
-      - supports-color
-
-  '@metamask/keyring-internal-snap-client@11.1.1(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/keyring-api': 24.3.0(supports-color@10.2.2)
-      '@metamask/keyring-internal-api': 12.1.2(supports-color@10.2.2)
-      '@metamask/keyring-snap-client': 10.0.1(supports-color@10.2.2)
-      '@metamask/keyring-utils': 5.0.0(supports-color@10.2.2)
-      '@metamask/messenger': 2.0.0(supports-color@10.2.2)(typescript@7.0.2)
-    transitivePeerDependencies:
-      - '@metamask/providers'
-      - supports-color
-      - typescript
-
-  '@metamask/keyring-sdk@4.1.0(supports-color@10.2.2)':
-    dependencies:
-      '@ethereumjs/tx': 5.4.0
-      '@metamask/eth-sig-util': 9.0.0(supports-color@10.2.2)
-      '@metamask/keyring-api': 24.3.0(supports-color@10.2.2)
-      '@metamask/keyring-utils': 5.0.0(supports-color@10.2.2)
-      '@metamask/scure-bip39': 2.1.1
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      '@noble/hashes': 1.8.0
-      async-mutex: 0.5.0
-      ethereum-cryptography: 2.2.1
-      uuid: 11.1.1
-    transitivePeerDependencies:
-      - supports-color
-
-  '@metamask/keyring-sdk@4.3.0(supports-color@10.2.2)':
-    dependencies:
-      '@ethereumjs/tx': 5.4.0
-      '@metamask/eth-sig-util': 10.0.1(supports-color@10.2.2)
-      '@metamask/key-derivation-purposes': 0.1.0
-      '@metamask/keyring-api': 24.3.0(supports-color@10.2.2)
-      '@metamask/keyring-utils': 5.0.0(supports-color@10.2.2)
-      '@metamask/scure-bip39': 2.1.1
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      '@noble/hashes': 1.8.0
-      async-mutex: 0.5.0
-      ethereum-cryptography: 2.2.1
-      uuid: 11.1.1
-    transitivePeerDependencies:
-      - supports-color
-
-  '@metamask/keyring-snap-client@10.0.1(supports-color@10.2.2)':
-    dependencies:
-      '@metamask/keyring-api': 24.3.0(supports-color@10.2.2)
-      '@metamask/keyring-utils': 5.0.0(supports-color@10.2.2)
-      '@metamask/superstruct': 3.4.1
-      '@types/uuid': 9.0.8
-      uuid: 11.1.1
-      webextension-polyfill: 0.12.0
-    transitivePeerDependencies:
-      - supports-color
-
-  '@metamask/keyring-snap-sdk@10.0.1(@metamask/keyring-api@24.3.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/keyring-api': 24.3.0(supports-color@10.2.2)
-      '@metamask/keyring-utils': 5.0.0(supports-color@10.2.2)
-      '@metamask/snaps-sdk': 11.2.0(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      webextension-polyfill: 0.12.0
-    transitivePeerDependencies:
-      - supports-color
-      - typescript
-
-  '@metamask/keyring-utils@5.0.0(supports-color@10.2.2)':
-    dependencies:
-      '@ethereumjs/tx': 5.4.0
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      bitcoin-address-validation: 2.2.3
-    transitivePeerDependencies:
-      - supports-color
-
-  '@metamask/message-manager@15.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/base-controller': 10.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/controller-utils': 13.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)
-      '@metamask/eth-sig-util': 9.0.0(supports-color@10.2.2)
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      '@types/uuid': 8.3.4
-      jsonschema: 1.5.0
-      uuid: 11.1.1
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - supports-color
-      - typescript
-
-  '@metamask/messenger@1.2.0(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      typescript: 7.0.2
-      yargs: 17.7.3
-    transitivePeerDependencies:
-      - supports-color
-
-  '@metamask/messenger@2.0.0(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      typescript: 7.0.2
-    transitivePeerDependencies:
-      - supports-color
-
-  '@metamask/messenger@3.0.0(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      typescript: 7.0.2
-    transitivePeerDependencies:
-      - supports-color
-
-  '@metamask/metamask-eth-abis@3.1.1': {}
-
-  '@metamask/multichain-account-service@14.1.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)':
-    dependencies:
-      '@ethereumjs/util': 9.1.0
-      '@metamask/account-api': 2.2.0(supports-color@10.2.2)
-      '@metamask/accounts-controller': 40.2.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/base-controller': 10.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/eth-snap-keyring': 24.1.1(@babel/runtime@7.29.10)(@metamask/keyring-api@24.3.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/key-tree': 10.1.1(supports-color@10.2.2)
-      '@metamask/keyring-api': 24.3.0(supports-color@10.2.2)
-      '@metamask/keyring-controller': 28.2.2(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/keyring-internal-api': 12.1.2(supports-color@10.2.2)
-      '@metamask/keyring-snap-client': 10.0.1(supports-color@10.2.2)
-      '@metamask/keyring-utils': 5.0.0(supports-color@10.2.2)
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/snap-account-service': 4.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/snaps-controllers': 19.0.1(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/snaps-sdk': 11.2.0(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/snaps-utils': 12.6.1(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 12.1.0(supports-color@10.2.2)
-      async-mutex: 0.5.0
-      lodash-es: 4.18.1
-      webextension-polyfill: 0.12.0
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - '@metamask/snaps-execution-environments'
-      - bare-abort-controller
-      - bare-buffer
-      - react-native-b4a
-      - supports-color
-      - typescript
-
-  '@metamask/network-controller@38.0.1(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/analytics-controller': 4.4.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/base-controller': 10.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/config-registry-controller': 6.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/connectivity-controller': 1.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/controller-utils': 13.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)
-      '@metamask/eth-block-tracker': 16.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/eth-json-rpc-infura': 10.3.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/eth-json-rpc-middleware': 26.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/eth-json-rpc-provider': 7.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/eth-query': 4.0.0
-      '@metamask/json-rpc-engine': 11.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/remote-feature-flag-controller': 7.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/rpc-errors': 7.0.3(supports-color@10.2.2)
-      '@metamask/superstruct': 3.4.1
-      '@metamask/swappable-obj-proxy': 2.3.0
-      '@metamask/utils': 12.1.0(supports-color@10.2.2)
-      fast-deep-equal: 3.1.3
-      immer: 11.2.9
-      loglevel: 1.9.2
-      reselect: 5.3.0
-      uri-js: 4.4.1
-      uuid: 14.0.3
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - supports-color
-      - typescript
-
   '@metamask/node-utils@0.1.0':
     dependencies:
       '@metamask/error-utils': 0.1.0
       '@metamask/type-utils': 0.1.0
       uuid: 11.1.1
 
-  '@metamask/nonce-tracker@6.1.0(bufferutil@4.0.8)':
-    dependencies:
-      '@ethersproject/providers': 5.8.0(bufferutil@4.0.8)
-      async-mutex: 0.5.0
-    transitivePeerDependencies:
-      - bufferutil
-      - utf-8-validate
-
-  '@metamask/number-to-bn@1.7.1':
-    dependencies:
-      bn.js: 5.2.5
-      strip-hex-prefix: 1.0.0
-
-  '@metamask/object-multiplex@2.1.0':
-    dependencies:
-      once: 1.4.0
-      readable-stream: 3.6.2
-
-  '@metamask/permission-controller@12.3.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/approval-controller': 9.0.2(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/base-controller': 9.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/controller-utils': 11.20.0(@babel/runtime@7.29.10)(supports-color@10.2.2)
-      '@metamask/json-rpc-engine': 10.5.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/messenger': 1.2.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/rpc-errors': 7.0.3(supports-color@10.2.2)
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      '@types/deep-freeze-strict': 1.1.2
-      deep-freeze-strict: 1.1.1
-      immer: 9.0.21
-      nanoid: 3.3.20
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - supports-color
-      - typescript
-
-  '@metamask/permission-controller@13.1.1(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/approval-controller': 9.0.2(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/base-controller': 9.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/controller-utils': 12.3.0(@babel/runtime@7.29.10)(supports-color@10.2.2)
-      '@metamask/json-rpc-engine': 10.5.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/messenger': 1.2.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/rpc-errors': 7.0.3(supports-color@10.2.2)
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      '@types/deep-freeze-strict': 1.1.2
-      deep-freeze-strict: 1.1.1
-      immer: 9.0.21
-      nanoid: 3.3.20
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - supports-color
-      - typescript
-
-  '@metamask/phishing-controller@18.3.2(@babel/runtime@7.29.10)(@metamask/eth-block-tracker@16.0.0(supports-color@10.2.2)(typescript@7.0.2))(bufferutil@4.0.8)(ethers@5.7.2(bufferutil@4.0.8))(supports-color@10.2.2)(typescript@7.0.2)(viem@2.58.8(bufferutil@4.0.8)(typescript@7.0.2)(zod@4.6.7))(webextension-polyfill@0.12.0)':
-    dependencies:
-      '@metamask/address-book-controller': 8.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/base-controller': 10.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/controller-utils': 13.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/transaction-controller': 74.5.1(@babel/runtime@7.29.10)(@metamask/eth-block-tracker@16.0.0(supports-color@10.2.2)(typescript@7.0.2))(bufferutil@4.0.8)(ethers@5.7.2(bufferutil@4.0.8))(supports-color@10.2.2)(typescript@7.0.2)(viem@2.58.8(bufferutil@4.0.8)(typescript@7.0.2)(zod@4.6.7))(webextension-polyfill@0.12.0)
-      '@noble/hashes': 1.8.0
-      '@types/punycode': 2.1.4
-      ethereum-cryptography: 3.2.0
-      fastest-levenshtein: 1.0.16
-      punycode: 2.3.1
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - '@metamask/eth-block-tracker'
-      - '@metamask/providers'
-      - '@metamask/snaps-execution-environments'
-      - bare-abort-controller
-      - bare-buffer
-      - bufferutil
-      - ethers
-      - react-native-b4a
-      - supports-color
-      - typescript
-      - utf-8-validate
-      - viem
-      - webextension-polyfill
-
-  '@metamask/polling-controller@17.0.0(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/base-controller': 10.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      '@types/uuid': 8.3.4
-      fast-json-stable-stringify: 2.1.0
-      uuid: 11.1.1
-    transitivePeerDependencies:
-      - supports-color
-      - typescript
-
-  '@metamask/post-message-stream@10.0.0(supports-color@10.2.2)':
-    dependencies:
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      readable-stream: 3.6.2
-    transitivePeerDependencies:
-      - supports-color
-
-  '@metamask/profile-sync-controller@36.1.3(@babel/runtime@7.29.10)(ethers@5.7.2(bufferutil@4.0.8))(supports-color@10.2.2)(typescript@7.0.2)(viem@2.58.8(bufferutil@4.0.8)(typescript@7.0.2)(zod@4.6.7))(webextension-polyfill@0.12.0)':
-    dependencies:
-      '@metamask/address-book-controller': 8.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/base-controller': 10.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/controller-utils': 13.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)
-      '@metamask/cryptography': 1.1.2
-      '@metamask/key-tree': 11.0.0
-      '@metamask/keyring-controller': 28.2.2(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/seedless-onboarding-controller': 13.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 12.1.0(supports-color@10.2.2)
-      '@noble/curves': 1.9.7
-      '@noble/hashes': 1.8.0
-      '@signinwithethereum/siwe': 4.2.1(ethers@5.7.2(bufferutil@4.0.8))(viem@2.58.8(bufferutil@4.0.8)(typescript@7.0.2)(zod@4.6.7))
-      immer: 11.2.13
-      loglevel: 1.9.2
-      webextension-polyfill: 0.12.0
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - ethers
-      - supports-color
-      - typescript
-      - viem
-
-  '@metamask/providers@22.1.1(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)':
-    dependencies:
-      '@metamask/json-rpc-engine': 10.5.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/json-rpc-middleware-stream': 8.0.8(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/object-multiplex': 2.1.0
-      '@metamask/rpc-errors': 7.0.3(supports-color@10.2.2)
-      '@metamask/safe-event-emitter': 3.1.3
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      detect-browser: 5.3.0
-      extension-port-stream: 4.2.0(webextension-polyfill@0.12.0)
-      fast-deep-equal: 3.1.3
-      is-stream: 2.0.1
-      readable-stream: 3.6.2
-      webextension-polyfill: 0.12.0
-    transitivePeerDependencies:
-      - supports-color
-      - typescript
-
-  '@metamask/remote-feature-flag-controller@7.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/base-controller': 10.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/controller-utils': 13.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      uuid: 11.1.1
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - supports-color
-      - typescript
-
-  '@metamask/rpc-errors@7.0.3(supports-color@10.2.2)':
-    dependencies:
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      fast-safe-stringify: 2.1.1
-    transitivePeerDependencies:
-      - supports-color
-
-  '@metamask/safe-event-emitter@3.1.3': {}
-
   '@metamask/scure-bip39@2.1.1':
     dependencies:
       '@noble/hashes': 1.3.3
       '@scure/base': 1.1.9
 
-  '@metamask/seedless-onboarding-controller@13.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/analytics-controller': 4.4.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/auth-network-utils': 0.5.0(@babel/runtime@7.29.10)
-      '@metamask/base-controller': 10.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/browser-passworder': 6.0.0(supports-color@10.2.2)
-      '@metamask/cryptography': 1.1.2
-      '@metamask/keyring-controller': 28.2.2(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/superstruct': 3.4.1
-      '@metamask/toprf-secure-backup': 2.0.0(@babel/runtime@7.29.10)
-      '@metamask/utils': 12.1.0(supports-color@10.2.2)
-      '@noble/curves': 1.9.7
-      '@noble/hashes': 1.8.0
-      async-mutex: 0.5.0
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - supports-color
-      - typescript
-
-  '@metamask/sentinel-api-service@2.3.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/base-data-service': 2.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/controller-utils': 13.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 12.1.0(supports-color@10.2.2)
-      '@tanstack/query-core': 5.105.1
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - supports-color
-      - typescript
-
-  '@metamask/slip44@4.5.0': {}
-
-  '@metamask/snap-account-service@4.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)':
-    dependencies:
-      '@metamask/account-api': 2.2.0(supports-color@10.2.2)
-      '@metamask/accounts-controller': 40.2.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/eth-snap-keyring': 24.1.1(@babel/runtime@7.29.10)(@metamask/keyring-api@24.3.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/keyring-api': 24.3.0(supports-color@10.2.2)
-      '@metamask/keyring-controller': 28.2.2(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/keyring-internal-snap-client': 11.1.1(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/keyring-snap-sdk': 10.0.1(@metamask/keyring-api@24.3.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/snaps-controllers': 19.0.1(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/snaps-sdk': 11.2.0(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/utils': 12.1.0(supports-color@10.2.2)
-      lodash-es: 4.18.1
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - '@metamask/providers'
-      - '@metamask/snaps-execution-environments'
-      - bare-abort-controller
-      - bare-buffer
-      - react-native-b4a
-      - supports-color
-      - typescript
-      - webextension-polyfill
-
-  '@metamask/snaps-controllers@19.0.1(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)':
-    dependencies:
-      '@metamask/approval-controller': 9.0.2(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/base-controller': 9.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/json-rpc-engine': 10.5.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/json-rpc-middleware-stream': 8.0.8(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/key-tree': 10.1.1(supports-color@10.2.2)
-      '@metamask/messenger': 1.2.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/object-multiplex': 2.1.0
-      '@metamask/permission-controller': 12.3.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/post-message-stream': 10.0.0(supports-color@10.2.2)
-      '@metamask/rpc-errors': 7.0.3(supports-color@10.2.2)
-      '@metamask/snaps-registry': 4.0.0(supports-color@10.2.2)
-      '@metamask/snaps-rpc-methods': 15.1.1(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/snaps-sdk': 11.2.0(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/snaps-utils': 12.6.1(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/storage-service': 1.0.2(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      '@xstate/fsm': 2.1.0
-      async-mutex: 0.5.0
-      concat-stream: 2.0.0
-      cron-parser: 4.9.0
-      fast-deep-equal: 3.1.3
-      get-npm-tarball-url: 2.1.0
-      immer: 9.0.21
-      luxon: 3.7.2
-      nanoid: 3.3.20
-      readable-stream: 3.6.2
-      readable-web-to-node-stream: 3.0.4
-      semver: 7.8.6
-      tar-stream: 3.2.2
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - bare-abort-controller
-      - bare-buffer
-      - react-native-b4a
-      - supports-color
-      - typescript
-      - webextension-polyfill
-
-  '@metamask/snaps-registry@4.0.0(supports-color@10.2.2)':
-    dependencies:
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      '@noble/curves': 1.9.7
-      '@noble/hashes': 1.8.0
-    transitivePeerDependencies:
-      - supports-color
-
-  '@metamask/snaps-rpc-methods@15.1.1(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)':
-    dependencies:
-      '@metamask/key-tree': 10.1.1(supports-color@10.2.2)
-      '@metamask/permission-controller': 12.3.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/rpc-errors': 7.0.3(supports-color@10.2.2)
-      '@metamask/snaps-sdk': 11.2.0(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/snaps-utils': 12.6.1(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      '@noble/hashes': 1.8.0
-      async-mutex: 0.5.0
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - supports-color
-      - typescript
-      - webextension-polyfill
-
-  '@metamask/snaps-sdk@11.2.0(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)':
-    dependencies:
-      '@metamask/key-tree': 10.1.1(supports-color@10.2.2)
-      '@metamask/messenger': 2.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/providers': 22.1.1(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/rpc-errors': 7.0.3(supports-color@10.2.2)
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      luxon: 3.7.2
-    transitivePeerDependencies:
-      - supports-color
-      - typescript
-      - webextension-polyfill
-
-  '@metamask/snaps-sdk@12.1.0(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)':
-    dependencies:
-      '@metamask/key-tree': 10.1.1(supports-color@10.2.2)
-      '@metamask/messenger': 2.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/providers': 22.1.1(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/rpc-errors': 7.0.3(supports-color@10.2.2)
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      luxon: 3.7.2
-    transitivePeerDependencies:
-      - supports-color
-      - typescript
-      - webextension-polyfill
-
-  '@metamask/snaps-utils@12.6.1(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)':
-    dependencies:
-      '@babel/core': 7.29.7(supports-color@10.2.2)
-      '@babel/types': 7.29.11
-      '@metamask/cryptography': 1.1.2
-      '@metamask/key-tree': 10.1.1(supports-color@10.2.2)
-      '@metamask/messenger': 2.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/permission-controller': 13.1.1(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/rpc-errors': 7.0.3(supports-color@10.2.2)
-      '@metamask/slip44': 4.5.0
-      '@metamask/snaps-registry': 4.0.0(supports-color@10.2.2)
-      '@metamask/snaps-sdk': 12.1.0(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 12.1.0(supports-color@10.2.2)
-      '@scure/base': 1.2.6
-      chalk: 4.1.2
-      cron-parser: 4.9.0
-      fast-deep-equal: 3.1.3
-      fast-json-stable-stringify: 2.1.0
-      fast-xml-parser: 5.12.1
-      luxon: 3.7.2
-      marked: 12.0.2
-      rfdc: 1.4.1
-      semver: 7.8.6
-      ses: 2.3.0
-      validate-npm-package-name: 5.0.1
-    transitivePeerDependencies:
-      - '@babel/runtime'
-      - supports-color
-      - typescript
-      - webextension-polyfill
-
-  '@metamask/storage-service@1.0.2(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/messenger': 1.2.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-    transitivePeerDependencies:
-      - supports-color
-      - typescript
-
-  '@metamask/storage-service@2.0.0(supports-color@10.2.2)(typescript@7.0.2)':
-    dependencies:
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-    transitivePeerDependencies:
-      - supports-color
-      - typescript
-
   '@metamask/superstruct@3.4.1': {}
-
-  '@metamask/swappable-obj-proxy@2.3.0': {}
-
-  '@metamask/toprf-secure-backup@2.0.0(@babel/runtime@7.29.10)':
-    dependencies:
-      '@metamask/auth-network-utils': 0.5.0(@babel/runtime@7.29.10)
-      '@noble/ciphers': 1.3.0
-      '@noble/curves': 1.9.7
-      '@noble/hashes': 1.8.0
-      '@sentry/core': 9.47.2
-      '@toruslabs/constants': 15.0.0(@babel/runtime@7.29.10)
-      '@toruslabs/eccrypto': 6.2.0
-      '@toruslabs/fetch-node-details': 15.0.0(@babel/runtime@7.29.10)(@sentry/core@9.47.2)
-      '@toruslabs/http-helpers': 8.1.1(@babel/runtime@7.29.10)(@sentry/core@9.47.2)
-      bn.js: 5.2.5
-    transitivePeerDependencies:
-      - '@babel/runtime'
-
-  '@metamask/transaction-controller@74.5.1(@babel/runtime@7.29.10)(@metamask/eth-block-tracker@16.0.0(supports-color@10.2.2)(typescript@7.0.2))(bufferutil@4.0.8)(ethers@5.7.2(bufferutil@4.0.8))(supports-color@10.2.2)(typescript@7.0.2)(viem@2.58.8(bufferutil@4.0.8)(typescript@7.0.2)(zod@4.6.7))(webextension-polyfill@0.12.0)':
-    dependencies:
-      '@babel/runtime': 7.29.10
-      '@ethereumjs/common': 4.4.0
-      '@ethereumjs/rlp': 5.0.2
-      '@ethereumjs/tx': 5.4.0
-      '@ethereumjs/util': 9.1.0
-      '@ethersproject/abi': 5.8.0
-      '@ethersproject/contracts': 5.8.0
-      '@ethersproject/wallet': 5.8.0
-      '@metamask/accounts-controller': 40.2.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)(webextension-polyfill@0.12.0)
-      '@metamask/approval-controller': 10.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/base-controller': 10.1.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/controller-utils': 13.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)
-      '@metamask/core-backend': 15.0.0(@babel/runtime@7.29.10)(ethers@5.7.2(bufferutil@4.0.8))(supports-color@10.2.2)(typescript@7.0.2)(viem@2.58.8(bufferutil@4.0.8)(typescript@7.0.2)(zod@4.6.7))(webextension-polyfill@0.12.0)
-      '@metamask/eth-block-tracker': 16.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/gas-fee-controller': 27.1.1(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/messenger': 3.0.0(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/metamask-eth-abis': 3.1.1
-      '@metamask/network-controller': 38.0.1(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/nonce-tracker': 6.1.0(bufferutil@4.0.8)
-      '@metamask/remote-feature-flag-controller': 7.0.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/rpc-errors': 7.0.3(supports-color@10.2.2)
-      '@metamask/sentinel-api-service': 2.3.0(@babel/runtime@7.29.10)(supports-color@10.2.2)(typescript@7.0.2)
-      '@metamask/utils': 12.1.0(supports-color@10.2.2)
-      async-mutex: 0.5.0
-      bignumber.js: 9.3.1
-      bn.js: 5.2.5
-      eth-method-registry: 4.0.0(@babel/runtime@7.29.10)
-      ethereum-cryptography: 3.2.0
-      fast-json-patch: 3.1.1
-      lodash-es: 4.18.1
-      uuid: 14.0.3
-    transitivePeerDependencies:
-      - '@metamask/providers'
-      - '@metamask/snaps-execution-environments'
-      - bare-abort-controller
-      - bare-buffer
-      - bufferutil
-      - ethers
-      - react-native-b4a
-      - supports-color
-      - typescript
-      - utf-8-validate
-      - viem
-      - webextension-polyfill
 
   '@metamask/type-utils@0.1.0': {}
 
@@ -12488,24 +9872,6 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@metamask/utils@12.0.1(supports-color@10.2.2)':
-    dependencies:
-      '@ethereumjs/tx': 5.4.0
-      '@metamask/byte-utils': 0.1.0
-      '@metamask/error-utils': 0.1.0
-      '@metamask/node-utils': 0.1.0
-      '@metamask/scure-bip39': 2.1.1
-      '@metamask/superstruct': 3.4.1
-      '@metamask/type-utils': 0.1.0
-      '@noble/hashes': 1.8.0
-      '@types/debug': 4.1.13
-      '@types/lodash': 4.17.27
-      debug: 4.4.3(supports-color@10.2.2)
-      lodash: 4.18.1
-      semver: 7.8.6
-    transitivePeerDependencies:
-      - supports-color
-
   '@metamask/utils@12.1.0(supports-color@10.2.2)':
     dependencies:
       '@ethereumjs/tx': 5.4.0
@@ -12521,17 +9887,6 @@ snapshots:
       debug: 4.4.3(supports-color@10.2.2)
       lodash: 4.18.1
       semver: 7.8.6
-    transitivePeerDependencies:
-      - supports-color
-
-  '@metamask/watch-only-keyring@0.1.1(supports-color@10.2.2)':
-    dependencies:
-      '@metamask/keyring-api': 24.3.0(supports-color@10.2.2)
-      '@metamask/keyring-sdk': 4.1.0(supports-color@10.2.2)
-      '@metamask/keyring-utils': 5.0.0(supports-color@10.2.2)
-      '@metamask/superstruct': 3.4.1
-      '@metamask/utils': 11.12.1(supports-color@10.2.2)
-      async-mutex: 0.5.0
     transitivePeerDependencies:
       - supports-color
 
@@ -12615,8 +9970,6 @@ snapshots:
   '@noble/hashes@1.8.0': {}
 
   '@noble/hashes@2.4.0': {}
-
-  '@nodable/entities@3.1.0': {}
 
   '@oxc-parser/binding-android-arm-eabi@0.156.0':
     optional: true
@@ -13201,20 +10554,6 @@ snapshots:
 
   '@sec-ant/readable-stream@0.4.1': {}
 
-  '@sentry/core@9.47.2': {}
-
-  '@signinwithethereum/siwe-parser@4.2.1':
-    dependencies:
-      '@noble/hashes': 1.8.0
-      apg-js: 4.4.0
-
-  '@signinwithethereum/siwe@4.2.1(ethers@5.7.2(bufferutil@4.0.8))(viem@2.58.8(bufferutil@4.0.8)(typescript@7.0.2)(zod@4.6.7))':
-    dependencies:
-      '@signinwithethereum/siwe-parser': 4.2.1
-    optionalDependencies:
-      ethers: 5.7.2(bufferutil@4.0.8)
-      viem: 2.58.8(bufferutil@4.0.8)(typescript@7.0.2)(zod@4.6.7)
-
   '@sindresorhus/merge-streams@4.0.0': {}
 
   '@sinonjs/commons@1.8.6':
@@ -13786,13 +11125,6 @@ snapshots:
       - fastestsmallesttextencoderdecoder
       - typescript
 
-  '@spruceid/siwe-parser@2.1.0':
-    dependencies:
-      '@noble/hashes': 1.8.0
-      apg-js: 4.4.0
-      uri-js: 4.4.1
-      valid-url: 1.0.9
-
   '@spruceid/siwe-parser@3.0.0':
     dependencies:
       '@noble/hashes': 1.8.0
@@ -14056,8 +11388,6 @@ snapshots:
 
   '@tanstack/pacer-lite@0.1.1': {}
 
-  '@tanstack/query-core@5.105.1': {}
-
   '@tanstack/query-core@5.108.4': {}
 
   '@tanstack/react-form@1.33.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
@@ -14115,41 +11445,6 @@ snapshots:
 
   '@topcli/prompts@4.0.0': {}
 
-  '@toruslabs/bs58@1.0.0(@babel/runtime@7.29.10)':
-    dependencies:
-      '@babel/runtime': 7.29.10
-
-  '@toruslabs/constants@15.0.0(@babel/runtime@7.29.10)':
-    dependencies:
-      '@babel/runtime': 7.29.10
-
-  '@toruslabs/eccrypto@6.2.0':
-    dependencies:
-      elliptic: 6.6.1
-
-  '@toruslabs/fetch-node-details@15.0.0(@babel/runtime@7.29.10)(@sentry/core@9.47.2)':
-    dependencies:
-      '@babel/runtime': 7.29.10
-      '@toruslabs/constants': 15.0.0(@babel/runtime@7.29.10)
-      '@toruslabs/fnd-base': 15.0.0(@babel/runtime@7.29.10)
-      '@toruslabs/http-helpers': 8.1.1(@babel/runtime@7.29.10)(@sentry/core@9.47.2)
-      loglevel: 1.9.2
-    transitivePeerDependencies:
-      - '@sentry/core'
-
-  '@toruslabs/fnd-base@15.0.0(@babel/runtime@7.29.10)':
-    dependencies:
-      '@babel/runtime': 7.29.10
-      '@toruslabs/constants': 15.0.0(@babel/runtime@7.29.10)
-
-  '@toruslabs/http-helpers@8.1.1(@babel/runtime@7.29.10)(@sentry/core@9.47.2)':
-    dependencies:
-      '@babel/runtime': 7.29.10
-      deepmerge: 4.3.1
-      loglevel: 1.9.2
-    optionalDependencies:
-      '@sentry/core': 9.47.2
-
   '@tybys/wasm-util@0.10.3':
     dependencies:
       tslib: 2.9.1
@@ -14158,10 +11453,6 @@ snapshots:
   '@types/aria-query@5.0.4': {}
 
   '@types/blueimp-md5@2.18.2': {}
-
-  '@types/bn.js@5.2.0':
-    dependencies:
-      '@types/node': 24.19.4
 
   '@types/chai@5.2.3':
     dependencies:
@@ -14178,8 +11469,6 @@ snapshots:
       '@types/ms': 2.1.0
 
   '@types/deep-eql@4.0.2': {}
-
-  '@types/deep-freeze-strict@1.1.2': {}
 
   '@types/estree@1.0.10': {}
 
@@ -14215,12 +11504,6 @@ snapshots:
 
   '@types/normalize-package-data@2.4.4': {}
 
-  '@types/pbkdf2@3.1.2':
-    dependencies:
-      '@types/node': 24.19.4
-
-  '@types/punycode@2.1.4': {}
-
   '@types/react-dom@19.3.0(@types/react@19.3.3)':
     dependencies:
       '@types/react': 19.3.3
@@ -14228,10 +11511,6 @@ snapshots:
   '@types/react@19.3.3':
     dependencies:
       csstype: 3.2.3
-
-  '@types/secp256k1@4.0.7':
-    dependencies:
-      '@types/node': 24.19.4
 
   '@types/semver@7.8.0': {}
 
@@ -14246,10 +11525,6 @@ snapshots:
 
   '@types/trusted-types@2.0.7':
     optional: true
-
-  '@types/uuid@8.3.4': {}
-
-  '@types/uuid@9.0.8': {}
 
   '@types/webextension-polyfill@0.12.6': {}
 
@@ -14397,8 +11672,6 @@ snapshots:
 
   '@xobotyi/scrollbar-width@1.9.5': {}
 
-  '@xstate/fsm@2.1.0': {}
-
   '@yieldxyz/sdk@0.0.7': {}
 
   '@yuku-toolchain/darwin-arm64@0.28.1':
@@ -14449,10 +11722,6 @@ snapshots:
     optionalDependencies:
       typescript: 7.0.2
       zod: 4.6.7
-
-  abort-controller@3.0.0:
-    dependencies:
-      event-target-shim: 5.0.1
 
   acorn-jsx@5.3.2(acorn@8.19.0):
     dependencies:
@@ -14506,10 +11775,6 @@ snapshots:
 
   adm-zip@0.6.1: {}
 
-  aes-js@3.0.0: {}
-
-  aes-js@3.1.2: {}
-
   agent-base@6.0.2(supports-color@10.2.2):
     dependencies:
       debug: 4.4.3(supports-color@10.2.2)
@@ -14557,8 +11822,6 @@ snapshots:
 
   anylogger@1.0.11: {}
 
-  anynum@1.0.1: {}
-
   apg-js@4.4.0: {}
 
   argparse@2.0.1: {}
@@ -14601,10 +11864,6 @@ snapshots:
       estree-walker: 3.0.3
       js-tokens: 10.0.0
 
-  async-mutex@0.5.0:
-    dependencies:
-      tslib: 2.9.1
-
   async@3.2.6: {}
 
   asynckit@0.4.0: {}
@@ -14642,8 +11901,6 @@ snapshots:
       - debug
       - supports-color
 
-  b4a@1.9.0: {}
-
   babel-plugin-polyfill-corejs2@0.4.17(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2):
     dependencies:
       '@babel/compat-data': 7.29.7
@@ -14672,42 +11929,7 @@ snapshots:
 
   balanced-match@4.0.4: {}
 
-  bare-events@2.9.2: {}
-
-  bare-fs@4.8.4:
-    dependencies:
-      bare-events: 2.9.2
-      bare-path: 3.1.2
-      bare-stream: 2.13.4(bare-events@2.9.2)
-      bare-url: 2.5.5
-      fast-fifo: 1.3.2
-    transitivePeerDependencies:
-      - bare-abort-controller
-      - react-native-b4a
-
-  bare-path@3.1.2: {}
-
-  bare-stream@2.13.4(bare-events@2.9.2):
-    dependencies:
-      b4a: 1.9.0
-      streamx: 2.28.1
-      teex: 1.0.1
-    optionalDependencies:
-      bare-events: 2.9.2
-    transitivePeerDependencies:
-      - react-native-b4a
-
-  bare-url@2.5.5:
-    dependencies:
-      bare-path: 3.1.2
-
-  base-x@3.0.11:
-    dependencies:
-      safe-buffer: 5.2.1
-
   base-x@5.0.1: {}
-
-  base58-js@1.0.5: {}
 
   base64-js@1.5.1: {}
 
@@ -14723,8 +11945,6 @@ snapshots:
 
   bcryptjs@3.0.3: {}
 
-  bech32@1.1.4: {}
-
   bech32@2.0.0: {}
 
   bignumber.js@11.1.5: {}
@@ -14732,14 +11952,6 @@ snapshots:
   bignumber.js@9.3.1: {}
 
   bip32-path@0.4.2: {}
-
-  bitcoin-address-validation@2.2.3:
-    dependencies:
-      base58-js: 1.0.5
-      bech32: 2.0.0
-      sha256-uint8array: 0.10.7
-
-  blakejs@1.2.1: {}
 
   bluebird@3.7.2: {}
 
@@ -14833,19 +12045,9 @@ snapshots:
       node-releases: 2.0.63
       update-browserslist-db: 1.3.4(browserslist@4.29.5)
 
-  bs58@4.0.1:
-    dependencies:
-      base-x: 3.0.11
-
   bs58@6.0.0:
     dependencies:
       base-x: 5.0.1
-
-  bs58check@2.1.2:
-    dependencies:
-      bs58: 4.0.1
-      create-hash: 1.2.0
-      safe-buffer: 5.2.1
 
   bs58check@4.0.0:
     dependencies:
@@ -15008,8 +12210,6 @@ snapshots:
 
   cn@0.5.2: {}
 
-  cockatiel@3.2.1: {}
-
   color-convert@2.0.1:
     dependencies:
       color-name: 1.1.4
@@ -15058,13 +12258,6 @@ snapshots:
   common-tags@1.8.2: {}
 
   concat-map@0.0.1: {}
-
-  concat-stream@2.0.0:
-    dependencies:
-      buffer-from: 1.1.2
-      inherits: 2.0.4
-      readable-stream: 3.6.2
-      typedarray: 0.0.6
 
   confbox@0.1.8: {}
 
@@ -15140,10 +12333,6 @@ snapshots:
       sha.js: 2.4.12
 
   create-require@1.1.1: {}
-
-  cron-parser@4.9.0:
-    dependencies:
-      luxon: 3.7.2
 
   cross-spawn@7.0.6:
     dependencies:
@@ -15247,8 +12436,6 @@ snapshots:
 
   deep-extend@0.6.0: {}
 
-  deep-freeze-strict@1.1.1: {}
-
   deep-is@0.1.4: {}
 
   deepmerge-ts@8.0.2: {}
@@ -15294,8 +12481,6 @@ snapshots:
       minimalistic-assert: 1.0.1
 
   destr@2.0.5: {}
-
-  detect-browser@5.3.0: {}
 
   detect-indent@7.0.2: {}
 
@@ -15583,35 +12768,6 @@ snapshots:
 
   esutils@2.0.3: {}
 
-  eth-ens-namehash@2.0.8:
-    dependencies:
-      idna-uts46-hx: 2.3.1
-      js-sha3: 0.5.7
-
-  eth-method-registry@4.0.0(@babel/runtime@7.29.10):
-    dependencies:
-      '@babel/runtime': 7.29.10
-      '@metamask/ethjs-contract': 0.4.1(@babel/runtime@7.29.10)
-      '@metamask/ethjs-query': 0.7.1(@babel/runtime@7.29.10)
-
-  ethereum-cryptography@0.1.3:
-    dependencies:
-      '@types/pbkdf2': 3.1.2
-      '@types/secp256k1': 4.0.7
-      blakejs: 1.2.1
-      browserify-aes: 1.2.0
-      bs58check: 2.1.2
-      create-hash: 1.2.0
-      create-hmac: 1.1.7
-      hash.js: 1.1.7
-      keccak: 3.0.4
-      pbkdf2: 3.1.7
-      randombytes: 2.1.0
-      safe-buffer: 5.2.1
-      scrypt-js: 3.0.1
-      secp256k1: 4.0.5
-      setimmediate: 1.0.5
-
   ethereum-cryptography@2.2.1:
     dependencies:
       '@noble/curves': 1.4.2
@@ -15627,81 +12783,9 @@ snapshots:
       '@scure/bip32': 1.7.0
       '@scure/bip39': 1.6.0
 
-  ethereumjs-util@7.1.5:
-    dependencies:
-      '@types/bn.js': 5.2.0
-      bn.js: 5.2.5
-      create-hash: 1.2.0
-      ethereum-cryptography: 0.1.3
-      rlp: 2.2.7
-
-  ethereumjs-wallet@1.0.2:
-    dependencies:
-      aes-js: 3.1.2
-      bs58check: 2.1.2
-      ethereum-cryptography: 0.1.3
-      ethereumjs-util: 7.1.5
-      randombytes: 2.1.0
-      scrypt-js: 3.0.1
-      utf8: 3.0.0
-      uuid: 11.1.1
-
-  ethers@5.7.2(bufferutil@4.0.8):
-    dependencies:
-      '@ethersproject/abi': 5.7.0
-      '@ethersproject/abstract-provider': 5.7.0
-      '@ethersproject/abstract-signer': 5.7.0
-      '@ethersproject/address': 5.7.0
-      '@ethersproject/base64': 5.7.0
-      '@ethersproject/basex': 5.7.0
-      '@ethersproject/bignumber': 5.7.0
-      '@ethersproject/bytes': 5.7.0
-      '@ethersproject/constants': 5.7.0
-      '@ethersproject/contracts': 5.7.0
-      '@ethersproject/hash': 5.7.0
-      '@ethersproject/hdnode': 5.7.0
-      '@ethersproject/json-wallets': 5.7.0
-      '@ethersproject/keccak256': 5.7.0
-      '@ethersproject/logger': 5.7.0
-      '@ethersproject/networks': 5.7.1
-      '@ethersproject/pbkdf2': 5.7.0
-      '@ethersproject/properties': 5.7.0
-      '@ethersproject/providers': 5.7.2(bufferutil@4.0.8)
-      '@ethersproject/random': 5.7.0
-      '@ethersproject/rlp': 5.7.0
-      '@ethersproject/sha2': 5.7.0
-      '@ethersproject/signing-key': 5.7.0
-      '@ethersproject/solidity': 5.7.0
-      '@ethersproject/strings': 5.7.0
-      '@ethersproject/transactions': 5.7.0
-      '@ethersproject/units': 5.7.0
-      '@ethersproject/wallet': 5.7.0
-      '@ethersproject/web': 5.7.1
-      '@ethersproject/wordlists': 5.7.0
-    transitivePeerDependencies:
-      - bufferutil
-      - utf-8-validate
-    optional: true
-
-  ethjs-abi@0.2.1:
-    dependencies:
-      bn.js: 5.2.5
-      js-sha3: 0.5.5
-      number-to-bn: 1.7.0
-
-  ethjs-schema@0.2.1: {}
-
-  event-target-shim@5.0.1: {}
-
   eventemitter3@5.0.1: {}
 
   eventemitter3@5.0.4: {}
-
-  events-universal@1.0.1:
-    dependencies:
-      bare-events: 2.9.2
-    transitivePeerDependencies:
-      - bare-abort-controller
 
   events@3.3.0: {}
 
@@ -15729,26 +12813,17 @@ snapshots:
 
   exsolve@1.2.0: {}
 
-  extension-port-stream@4.2.0(webextension-polyfill@0.12.0):
-    dependencies:
-      readable-stream: 3.6.2
-      webextension-polyfill: 0.12.0
-
   fake-indexeddb@6.2.8: {}
 
   fancy-canvas@2.1.0: {}
 
   fast-deep-equal@3.1.3: {}
 
-  fast-fifo@1.3.2: {}
-
   fast-json-patch@3.1.1: {}
 
   fast-json-stable-stringify@2.1.0: {}
 
   fast-levenshtein@2.0.6: {}
-
-  fast-safe-stringify@2.1.1: {}
 
   fast-shallow-equal@1.0.0: {}
 
@@ -15763,20 +12838,6 @@ snapshots:
   fast-wrap-ansi@0.2.2:
     dependencies:
       fast-string-width: 3.0.2
-
-  fast-xml-builder@1.3.2:
-    dependencies:
-      path-expression-matcher: 1.6.2
-      xml-naming: 0.3.0
-
-  fast-xml-parser@5.12.1:
-    dependencies:
-      '@nodable/entities': 3.1.0
-      fast-xml-builder: 1.3.2
-      is-unsafe: 2.0.3
-      path-expression-matcher: 1.6.2
-      strnum: 2.5.1
-      xml-naming: 0.3.0
 
   fastest-levenshtein@1.0.16: {}
 
@@ -15899,8 +12960,6 @@ snapshots:
       has-symbols: 1.1.0
       hasown: 2.0.4
       math-intrinsics: 1.1.0
-
-  get-npm-tarball-url@2.1.0: {}
 
   get-proto@1.0.1:
     dependencies:
@@ -16116,10 +13175,6 @@ snapshots:
     dependencies:
       safer-buffer: 2.1.2
 
-  idna-uts46-hx@2.3.1:
-    dependencies:
-      punycode: 2.1.0
-
   ieee754@1.2.1: {}
 
   ignore@5.3.2: {}
@@ -16127,12 +13182,6 @@ snapshots:
   image-size@2.0.4: {}
 
   immediate@3.0.6: {}
-
-  immer@11.2.13: {}
-
-  immer@11.2.9: {}
-
-  immer@9.0.21: {}
 
   import-fresh@3.3.1:
     dependencies:
@@ -16189,8 +13238,6 @@ snapshots:
 
   is-extglob@2.1.1: {}
 
-  is-fn@1.0.0: {}
-
   is-fullwidth-code-point@3.0.0: {}
 
   is-generator-function@1.1.2:
@@ -16204,8 +13251,6 @@ snapshots:
   is-glob@4.0.3:
     dependencies:
       is-extglob: 2.1.1
-
-  is-hex-prefixed@1.0.0: {}
 
   is-in-ci@1.0.0: {}
 
@@ -16242,8 +13287,6 @@ snapshots:
       has-tostringtag: 1.0.2
       hasown: 2.0.4
 
-  is-stream@2.0.1: {}
-
   is-stream@4.0.1: {}
 
   is-typed-array@1.1.15:
@@ -16251,8 +13294,6 @@ snapshots:
       which-typed-array: 1.1.24
 
   is-unicode-supported@2.1.0: {}
-
-  is-unsafe@2.0.3: {}
 
   is-utf8@0.2.1: {}
 
@@ -16290,13 +13331,7 @@ snapshots:
 
   js-levenshtein@1.1.6: {}
 
-  js-sha3@0.5.5: {}
-
-  js-sha3@0.5.7: {}
-
   js-sha3@0.8.0: {}
-
-  js-sha3@0.9.3: {}
 
   js-tokens@10.0.0: {}
 
@@ -16343,8 +13378,6 @@ snapshots:
 
   json-parse-even-better-errors@2.3.1: {}
 
-  json-rpc-random-id@1.0.1: {}
-
   json-schema-traverse@0.4.1: {}
 
   json-schema-traverse@1.0.0: {}
@@ -16360,8 +13393,6 @@ snapshots:
       universalify: 2.0.1
     optionalDependencies:
       graceful-fs: 4.2.11
-
-  jsonschema@1.5.0: {}
 
   jsonwebtoken@9.0.3:
     dependencies:
@@ -16405,8 +13436,6 @@ snapshots:
   keyv@4.5.4:
     dependencies:
       json-buffer: 3.0.1
-
-  klona@2.0.6: {}
 
   knip@6.48.0:
     dependencies:
@@ -16577,8 +13606,6 @@ snapshots:
     dependencies:
       yallist: 3.1.1
 
-  luxon@3.7.2: {}
-
   lz-string@1.5.0: {}
 
   magic-string@0.30.21:
@@ -16598,8 +13625,6 @@ snapshots:
   make-error@1.3.6: {}
 
   many-keys-map@3.0.3: {}
-
-  marked@12.0.2: {}
 
   marked@18.3.0: {}
 
@@ -16736,8 +13761,6 @@ snapshots:
 
   node-addon-api@2.0.2: {}
 
-  node-addon-api@5.1.0: {}
-
   node-forge@1.4.4: {}
 
   node-gyp-build@4.8.4: {}
@@ -16799,11 +13822,6 @@ snapshots:
     dependencies:
       boolbase: 2.0.0
 
-  number-to-bn@1.7.0:
-    dependencies:
-      bn.js: 5.2.5
-      strip-hex-prefix: 1.0.0
-
   nypm@0.6.12:
     dependencies:
       citty: 0.2.2
@@ -16833,10 +13851,6 @@ snapshots:
   ohash@2.0.12: {}
 
   on-exit-leak-free@2.1.2: {}
-
-  once@1.4.0:
-    dependencies:
-      wrappy: 1.0.2
 
   onetime@7.0.0:
     dependencies:
@@ -17036,8 +14050,6 @@ snapshots:
 
   path-exists@4.0.0: {}
 
-  path-expression-matcher@1.6.2: {}
-
   path-key@3.1.1: {}
 
   path-key@4.0.0: {}
@@ -17193,11 +14205,6 @@ snapshots:
 
   process@0.11.10: {}
 
-  promise-to-callback@1.0.0:
-    dependencies:
-      is-fn: 1.0.0
-      set-immediate-shim: 1.0.1
-
   promise-toolbox@0.21.0:
     dependencies:
       make-error: 1.3.6
@@ -17224,8 +14231,6 @@ snapshots:
       tasuku: 2.3.0
 
   punycode@1.4.1: {}
-
-  punycode@2.1.0: {}
 
   punycode@2.3.1: {}
 
@@ -17426,18 +14431,6 @@ snapshots:
       string_decoder: 1.3.0
       util-deprecate: 1.0.2
 
-  readable-stream@4.8.0:
-    dependencies:
-      abort-controller: 3.0.0
-      buffer: 6.0.3
-      events: 3.3.0
-      process: 0.11.10
-      string_decoder: 1.3.0
-
-  readable-web-to-node-stream@3.0.4:
-    dependencies:
-      readable-stream: 4.8.0
-
   readdirp@5.1.1: {}
 
   real-require@0.2.0: {}
@@ -17477,8 +14470,6 @@ snapshots:
 
   require-from-string@2.0.2: {}
 
-  reselect@5.3.0: {}
-
   resize-observer-polyfill@1.5.1: {}
 
   resolve-from@4.0.0: {}
@@ -17497,16 +14488,10 @@ snapshots:
       onetime: 7.0.0
       signal-exit: 4.1.0
 
-  rfdc@1.4.1: {}
-
   ripemd160@2.0.3:
     dependencies:
       hash-base: 3.1.2
       inherits: 2.0.4
-
-  rlp@2.2.7:
-    dependencies:
-      bn.js: 5.2.5
 
   rolldown-plugin-dts@0.30.2(oxc-resolver@11.24.2)(rolldown@1.3.4)(typescript@7.0.2):
     dependencies:
@@ -17623,25 +14608,11 @@ snapshots:
 
   screenfull@5.2.0: {}
 
-  scrypt-js@3.0.1: {}
-
   scule@1.3.0: {}
-
-  secp256k1@4.0.5:
-    dependencies:
-      elliptic: 6.6.1
-      node-addon-api: 5.1.0
-      node-gyp-build: 4.8.4
 
   semver@6.3.2: {}
 
   semver@7.8.6: {}
-
-  ses@2.3.0:
-    dependencies:
-      '@endo/cache-map': 1.1.0
-      '@endo/env-options': 1.1.11
-      '@endo/immutable-arraybuffer': 2.0.0
 
   set-cookie-parser@2.7.3: {}
 
@@ -17656,8 +14627,6 @@ snapshots:
 
   set-harmonic-interval@1.0.1: {}
 
-  set-immediate-shim@1.0.1: {}
-
   setimmediate@1.0.5: {}
 
   sha.js@2.4.12:
@@ -17665,8 +14634,6 @@ snapshots:
       inherits: 2.0.4
       safe-buffer: 5.2.1
       to-buffer: 1.2.2
-
-  sha256-uint8array@0.10.7: {}
 
   shebang-command@2.0.0:
     dependencies:
@@ -17824,15 +14791,6 @@ snapshots:
       readable-stream: 3.6.2
       xtend: 4.0.2
 
-  streamx@2.28.1:
-    dependencies:
-      events-universal: 1.0.1
-      fast-fifo: 1.3.2
-      text-decoder: 1.2.7
-    transitivePeerDependencies:
-      - bare-abort-controller
-      - react-native-b4a
-
   string-width@4.2.3:
     dependencies:
       emoji-regex: 8.0.0
@@ -17879,10 +14837,6 @@ snapshots:
 
   strip-final-newline@4.0.0: {}
 
-  strip-hex-prefix@1.0.0:
-    dependencies:
-      is-hex-prefixed: 1.0.0
-
   strip-json-comments@2.0.1: {}
 
   strip-json-comments@3.1.1: {}
@@ -17892,10 +14846,6 @@ snapshots:
   strip-literal@4.0.0:
     dependencies:
       js-tokens: 10.0.0
-
-  strnum@2.5.1:
-    dependencies:
-      anynum: 1.0.1
 
   stubborn-fs@2.0.0:
     dependencies:
@@ -17947,25 +14897,7 @@ snapshots:
 
   tapable@2.3.3: {}
 
-  tar-stream@3.2.2:
-    dependencies:
-      b4a: 1.9.0
-      bare-fs: 4.8.4
-      fast-fifo: 1.3.2
-      streamx: 2.28.1
-    transitivePeerDependencies:
-      - bare-abort-controller
-      - bare-buffer
-      - react-native-b4a
-
   tasuku@2.3.0: {}
-
-  teex@1.0.1:
-    dependencies:
-      streamx: 2.28.1
-    transitivePeerDependencies:
-      - bare-abort-controller
-      - react-native-b4a
 
   terser@5.44.0:
     dependencies:
@@ -17974,12 +14906,6 @@ snapshots:
       commander: 2.20.3
       source-map-support: 0.5.21
     optional: true
-
-  text-decoder@1.2.7:
-    dependencies:
-      b4a: 1.9.0
-    transitivePeerDependencies:
-      - react-native-b4a
 
   thread-stream@4.2.0:
     dependencies:
@@ -18085,8 +15011,6 @@ snapshots:
 
   tty-browserify@0.0.1: {}
 
-  tweetnacl@1.0.3: {}
-
   type-check@0.4.0:
     dependencies:
       prelude-ls: 1.2.1
@@ -18106,8 +15030,6 @@ snapshots:
       call-bound: 1.0.4
       es-errors: 1.3.0
       is-typed-array: 1.1.15
-
-  typedarray@0.0.6: {}
 
   typescript@6.0.3: {}
 
@@ -18137,8 +15059,6 @@ snapshots:
   ufo@1.6.4: {}
 
   uhyphen@0.2.0: {}
-
-  ulid@2.4.0: {}
 
   unbash@6.0.5: {}
 
@@ -18268,8 +15188,6 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  utf8@3.0.0: {}
-
   util-deprecate@1.0.2: {}
 
   util@0.12.5:
@@ -18284,14 +15202,10 @@ snapshots:
 
   uuid@14.0.3: {}
 
-  valid-url@1.0.9: {}
-
   validate-npm-package-license@3.0.4:
     dependencies:
       spdx-correct: 3.2.0
       spdx-expression-parse: 3.0.1
-
-  validate-npm-package-name@5.0.1: {}
 
   verkit@0.5.0: {}
 
@@ -18490,8 +15404,6 @@ snapshots:
       string-width: 7.2.0
       strip-ansi: 7.2.0
 
-  wrappy@1.0.2: {}
-
   write-file-atomic@5.0.1:
     dependencies:
       imurmurhash: 0.1.4
@@ -18511,11 +15423,6 @@ snapshots:
       sort-keys: 5.1.0
       type-fest: 4.41.0
       write-json-file: 6.0.0
-
-  ws@7.5.13(bufferutil@4.0.8):
-    optionalDependencies:
-      bufferutil: 4.0.8
-    optional: true
 
   ws@8.21.0(bufferutil@4.0.8):
     optionalDependencies:
@@ -18581,8 +15488,6 @@ snapshots:
   xdg-basedir@5.1.0: {}
 
   xml-name-validator@5.0.0: {}
-
-  xml-naming@0.3.0: {}
 
   xml2js@0.6.2:
     dependencies:
