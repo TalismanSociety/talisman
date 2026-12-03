@@ -16,8 +16,9 @@ export type MnemonicOption = {
 export const AccountAddMnemonicDropdown: FC<{
   label?: string
   value: string | null // null means "generate new"
+  newPhraseWords?: 24 | null
   onChange: (mnemonicId: string | null) => void
-}> = ({ label, value, onChange }) => {
+}> = ({ label, value, newPhraseWords, onChange }) => {
   const { t } = useTranslation()
 
   const allAccounts = useAccounts()
@@ -25,10 +26,13 @@ export const AccountAddMnemonicDropdown: FC<{
   const newMmnemonicOption = useMemo(
     () => ({
       value: "new",
-      label: t("Generate new recovery phrase"),
+      label:
+        newPhraseWords === 24
+          ? t("Generate a new 24-word recovery phrase")
+          : t("Generate new recovery phrase"),
       accounts: [],
     }),
-    [t]
+    [newPhraseWords, t]
   )
 
   const mnemonics = useMnemonics()

@@ -1,9 +1,13 @@
 import { IS_FIREFOX } from "@common/constants"
+import { isBittensorNetworkId } from "@core/domains/bittensor/constants"
 import { isAccountPlatformCompatibleWithNetwork } from "@talismn/chaindata-provider"
 import type { AccountPlatform } from "@talismn/crypto"
 import { ChainIcon, EyePlusIcon, FilePlusIcon, InfoIcon, PlusIcon } from "@talismn/icons"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/components/Tooltip"
-import { AccountTypeNetworkSearch } from "@ui/domains/Account/AccountTypeNetworkSearch"
+import {
+  AccountTypeNetworkSearch,
+  type AccountTypeNetworkSelection,
+} from "@ui/domains/Account/AccountTypeNetworkSearch"
 import { AllNetworksLogoStack } from "@ui/domains/Account/AllNetworksLogoStack"
 import { NetworkLogo } from "@ui/domains/Networks/NetworkLogo"
 import { useNetworks } from "@ui/state/chaindata"
@@ -119,12 +123,13 @@ function MethodTypeTab({
 
 function NewAccountMethodButtons() {
   const { t } = useTranslation()
-  const [platform, setPlatform] = useState<AccountPlatform>()
+  const [network, setNetwork] = useState<AccountTypeNetworkSelection>()
+  const platform = network?.platform
 
   return (
     <>
       <SelectAccountTypeSectionHeader />
-      <AccountTypeNetworkSearch setAccountPlatform={setPlatform} />
+      <AccountTypeNetworkSearch onSelect={setNetwork} />
       <AccountTypeMethodButton
         disabled={platform === "polkadot"}
         title={
@@ -162,6 +167,25 @@ function NewAccountMethodButtons() {
           </div>
         }
         to={`/accounts/add/derived?platform=solana`}
+      />
+      <AccountTypeMethodButton
+        disabled={!!network && !isBittensorNetworkId(network.networkId)}
+        title={
+          <SelectAccountTypeButtonHeader
+            title={t("New Quantum-Resistant Account")}
+            tooltip={t(
+              "Pick this option for a Bittensor account that signs with ML-DSA, a quantum-resistant algorithm. Fees are higher, and dapps can't connect to it yet."
+            )}
+          />
+        }
+        platform="polkadot"
+        supportedNetworks={
+          <div className="flex items-center gap-2">
+            <NetworkLogo networkId="bittensor" className="text-md" />
+            <div>{t("Bittensor only")}</div>
+          </div>
+        }
+        to={`/accounts/add/derived?platform=polkadot&curve=bittensor-mldsa65`}
       />
     </>
   )
@@ -230,12 +254,13 @@ function ConnectAccountMethodButtons() {
 
 function WatchedAccountMethodButtons() {
   const { t } = useTranslation()
-  const [platform, setPlatform] = useState<AccountPlatform>()
+  const [network, setNetwork] = useState<AccountTypeNetworkSelection>()
+  const platform = network?.platform
 
   return (
     <>
       <SelectAccountTypeSectionHeader />
-      <AccountTypeNetworkSearch setAccountPlatform={setPlatform} />
+      <AccountTypeNetworkSearch onSelect={setNetwork} />
       <AccountTypeMethodButton
         disabled={!!platform && platform !== "ethereum"}
         title={

@@ -1,12 +1,8 @@
 import { log } from "@common/log"
-import {
-  getDefaultCurveForAccountPlatform,
-  getDerivationPathForCurve,
-  SUPPORTED_ACCOUNT_PLATFORMS,
-} from "@core/domains/accounts/helpers"
+import { getDerivationPathForCurve } from "@core/domains/accounts/helpers"
 import type { RequestAddAccountDerive } from "@core/domains/accounts/types"
 import { yupResolver } from "@hookform/resolvers/yup"
-import { type AccountPlatform, isValidDerivationPath, type KeypairCurve } from "@talismn/crypto"
+import { isValidDerivationPath, type KeypairCurve } from "@talismn/crypto"
 import { ArrowRightIcon } from "@talismn/icons"
 import { getErrorMessage } from "@talismn/util"
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -21,10 +17,19 @@ import { Button } from "@ui/components/Button"
 import { Checkbox } from "@ui/components/Checkbox"
 import { FormFieldContainer } from "@ui/components/FormFieldContainer"
 import { FormFieldInputText } from "@ui/components/FormFieldInputText"
+import { HeaderBlock } from "@ui/components/HeaderBlock"
 import { notify, notifyUpdate } from "@ui/components/Notifications"
+import { Spacer } from "@ui/components/Spacer"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/components/Tooltip"
 import { AccountIcon } from "@ui/domains/Account/AccountIcon"
-import { AccountPlatformSelector } from "@ui/domains/Account/AccountPlatformSelector"
+import { AccountKindSelector } from "@ui/domains/Account/AccountKindSelector"
+import {
+  ACCOUNT_KIND_CURVES,
+  type AccountKind,
+  getAccountKindFromCurve,
+  getAccountKindFromSearchParams,
+  useAccountKindText,
+} from "@ui/domains/Account/accountKinds"
 import { flows } from "@ui/hooks/analytics/flows"
 import { useDebouncedValue } from "@ui/hooks/useDebouncedValue"
 import { useOpenClose } from "@ui/hooks/useOpenClose"
@@ -43,14 +48,14 @@ import { AccountAddMnemonicDropdown } from "./AccountAddMnemonicDropdown"
 
 const useNextAvailableDerivationPath = (
   mnemonicId: string | null,
-  curve: KeypairCurve | undefined
+  kind: AccountKind | undefined
 ) => {
   return useQuery({
-    queryKey: ["useNextAvailableDerivationPath", mnemonicId, curve],
+    queryKey: ["useNextAvailableDerivationPath", mnemonicId, kind?.curve],
     queryFn: () => {
-      if (!curve) return null
-      if (!mnemonicId) return getDerivationPathForCurve(curve)
-      return api.getNextDerivationPath(mnemonicId, curve)
+      if (!kind) return null
+      if (!mnemonicId || !kind.hasDerivationPath) return getDerivationPathForCurve(kind.curve)
+      return api.getNextDerivationPath(mnemonicId, kind.curve)
     },
     refetchInterval: false,
     retry: false,
@@ -135,12 +140,7 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
   const { t } = useTranslation()
   // get type paramter from url
   const [params] = useSearchParams()
-  const defaultPlatform = useMemo(() => {
-    // type is for legacy compatibility
-    return (params.get("platform") ?? params.get("type") ?? undefined) as
-      | AccountPlatform
-      | undefined
-  }, [params])
+  const urlKind = useMemo(() => getAccountKindFromSearchParams(params), [params])
 
   const mnemonics = useMnemonics()
   const allAccounts = useAccounts()
@@ -152,22 +152,43 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
       yup
         .object({
           name: yup.string().required(" ").notOneOf(accountNames, t("Name already in use")),
-          platform: yup.mixed<AccountPlatform>().oneOf(SUPPORTED_ACCOUNT_PLATFORMS).defined(),
+          curve: yup.mixed<KeypairCurve>().oneOf(ACCOUNT_KIND_CURVES).defined(),
           derivationPath: yup.string().defined(""),
           isCustomDerivationPath: yup.boolean(),
           mnemonicId: yup.string().defined().nullable(),
         })
         .required()
         .test("validateDerivationPath", t("Invalid derivation path"), async (val, ctx) => {
-          const { isCustomDerivationPath, derivationPath, mnemonicId, platform } = val as FormData
-          if (!isCustomDerivationPath) return true
-          // platform is not selected yet (form opened without a ?platform= url param)
-          if (!platform) return true
+          const { isCustomDerivationPath, derivationPath, mnemonicId, curve } = val as FormData
+          const kind = getAccountKindFromCurve(curve)
+          if (!kind) return true
 
-          const curve = getDefaultCurveForAccountPlatform(platform)
+          if (!kind.hasDerivationPath) {
+            if (!mnemonicId) return true
+            try {
+              const address = await queryClient.fetchQuery(
+                lookupAddressQueryOptions(mnemonicId, curve, derivationPath)
+              )
+              if (allAccounts.some((a) => a.address === address))
+                return ctx.createError({
+                  path: "mnemonicId",
+                  message: t("This recovery phrase already has a quantum-resistant account."),
+                })
+              return true
+            } catch {
+              return ctx.createError({
+                path: "mnemonicId",
+                message: t(
+                  "This recovery phrase has 12 words. Quantum-resistant accounts need a 24-word phrase."
+                ),
+              })
+            }
+          }
+
+          if (!isCustomDerivationPath) return true
 
           // the polkadot-js password syntax, which @talismn/crypto rejects
-          if (platform === "polkadot" && derivationPath.includes("///"))
+          if (kind.platform === "polkadot" && derivationPath.includes("///"))
             return ctx.createError({
               path: "derivationPath",
               message: t("Passwords (///) aren't supported in derivation paths"),
@@ -208,8 +229,8 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
     mode: "onChange",
     resolver: yupResolver(schema),
     defaultValues: {
-      platform: defaultPlatform,
-      mnemonicId: mnemonics[0]?.id ?? null,
+      curve: urlKind?.curve,
+      mnemonicId: urlKind?.recoveryPhraseWords ? null : (mnemonics[0]?.id ?? null),
       derivationPath: "",
     },
   })
@@ -219,11 +240,11 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
   useAddAccountStep(isNewPhraseStep ? "new_phrase" : null)
 
   const submit = useCallback(
-    async ({ name, platform, mnemonicId, derivationPath }: FormData) => {
-      const curve = getDefaultCurveForAccountPlatform(platform)
+    async ({ name, curve, mnemonicId, derivationPath }: FormData) => {
+      const wordsCount = getAccountKindFromCurve(curve)?.recoveryPhraseWords ?? undefined
 
       if (mnemonicId === null) setIsNewPhraseStep(true)
-      const mnemonicOptions = mnemonicId === null ? await generateMnemonic() : null
+      const mnemonicOptions = mnemonicId === null ? await generateMnemonic({ wordsCount }) : null
       if (mnemonicId === null && mnemonicOptions === null) {
         setIsNewPhraseStep(false)
         return // user cancelled the wizard
@@ -283,9 +304,11 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
     [generateMnemonic, onSuccess, t]
   )
 
-  const handlePlatformChange = useCallback(
-    (platform: AccountPlatform) => {
-      setValue("platform", platform, { shouldValidate: true })
+  const handleKindChange = useCallback(
+    (kind: AccountKind) => {
+      setValue("curve", kind.curve, { shouldValidate: true })
+      if (kind.recoveryPhraseWords) setValue("mnemonicId", null, { shouldValidate: true })
+      if (!kind.hasDerivationPath) setValue("isCustomDerivationPath", false)
       setFocus("name")
     },
     [setFocus, setValue]
@@ -298,15 +321,11 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
     [setValue]
   )
 
-  const { platform, mnemonicId, isCustomDerivationPath, derivationPath } = watch()
-  // platform is unset until the user picks one (the route can be opened without a
-  // ?platform= url param, e.g. from the breadcrumb) — and the helper throws on undefined
-  const curve = useMemo(
-    () => (platform ? getDefaultCurveForAccountPlatform(platform) : undefined),
-    [platform]
-  )
+  const { curve, mnemonicId, isCustomDerivationPath, derivationPath } = watch()
+  const kind = getAccountKindFromCurve(curve)
+  const text = useAccountKindText(kind)
 
-  const { data: nextDerivationPath } = useNextAvailableDerivationPath(mnemonicId, curve)
+  const { data: nextDerivationPath } = useNextAvailableDerivationPath(mnemonicId, kind)
   // debounced so the address preview doesn't trigger a background derive on every keystroke
   const lookupDerivationPath = useDebouncedValue(
     isCustomDerivationPath ? derivationPath : nextDerivationPath,
@@ -322,25 +341,36 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
   }, [isCustomDerivationPath, nextDerivationPath, setValue])
 
   useEffect(() => {
-    // if we have a type in the url, set it
-    if (defaultPlatform) handlePlatformChange(defaultPlatform)
-  }, [defaultPlatform, handlePlatformChange])
+    if (urlKind) handleKindChange(urlKind)
+  }, [urlKind, handleKindChange])
 
   return (
     <form onSubmit={handleSubmit(submit)}>
+      <HeaderBlock
+        title={text.createTitle}
+        text={text.restriction ?? (!urlKind && t("What type of account would you like to create?"))}
+      />
+      <Spacer small />
       <div className="flex flex-col gap-16">
-        {!defaultPlatform && (
-          <AccountPlatformSelector defaultValue={defaultPlatform} onChange={handlePlatformChange} />
-        )}
+        {!urlKind && <AccountKindSelector onChange={handleKindChange} />}
 
         <div
           className={cn(
             "flex flex-col gap-8 transition-opacity",
-            platform ? "opacity-100" : "opacity-0"
+            kind ? "opacity-100" : "opacity-0"
           )}
         >
           {!!mnemonics.length && (
-            <AccountAddMnemonicDropdown value={mnemonicId} onChange={handleMnemonicChange} />
+            <div className="flex flex-col gap-2">
+              <AccountAddMnemonicDropdown
+                value={mnemonicId}
+                newPhraseWords={kind?.recoveryPhraseWords ?? null}
+                onChange={handleMnemonicChange}
+              />
+              {errors.mnemonicId?.message && (
+                <div className="text-alert-warn text-xs">{errors.mnemonicId.message}</div>
+              )}
+            </div>
           )}
           <FormFieldContainer label={t("Account name")} error={errors.name?.message}>
             <FormFieldInputText
@@ -364,30 +394,32 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
             />
           </FormFieldContainer>
 
-          <AdvancedSettings>
-            <Checkbox
-              {...register("isCustomDerivationPath")}
-              className="text-body-secondary hover:text-body-secondary"
-            >
-              {t("Custom derivation path")}
-            </Checkbox>
-            <FormFieldContainer
-              className={cn(
-                !isCustomDerivationPath && "block cursor-not-allowed select-none opacity-50"
-              )}
-              error={errors.derivationPath?.message}
-            >
-              <FormFieldInputText
-                {...register("derivationPath")}
-                placeholder={curve === "ethereum" ? "m/44'/60'/0'/0/0" : "//0"}
-                spellCheck={false}
-                disabled={!isCustomDerivationPath}
-                autoComplete="off"
-                className="font-mono disabled:cursor-not-allowed disabled:select-none"
-                data-lpignore
-              />
-            </FormFieldContainer>
-          </AdvancedSettings>
+          {kind?.hasDerivationPath && (
+            <AdvancedSettings>
+              <Checkbox
+                {...register("isCustomDerivationPath")}
+                className="text-body-secondary hover:text-body-secondary"
+              >
+                {t("Custom derivation path")}
+              </Checkbox>
+              <FormFieldContainer
+                className={cn(
+                  !isCustomDerivationPath && "block cursor-not-allowed select-none opacity-50"
+                )}
+                error={errors.derivationPath?.message}
+              >
+                <FormFieldInputText
+                  {...register("derivationPath")}
+                  placeholder={curve === "ethereum" ? "m/44'/60'/0'/0/0" : "//0"}
+                  spellCheck={false}
+                  disabled={!isCustomDerivationPath}
+                  autoComplete="off"
+                  className="font-mono disabled:cursor-not-allowed disabled:select-none"
+                  data-lpignore
+                />
+              </FormFieldContainer>
+            </AdvancedSettings>
+          )}
         </div>
 
         <div className="flex w-full items-center justify-between">

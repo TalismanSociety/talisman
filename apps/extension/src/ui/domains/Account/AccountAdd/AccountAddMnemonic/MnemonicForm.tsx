@@ -1,12 +1,7 @@
 import { DEBUG } from "@common/constants"
-import {
-  getDefaultCurveForAccountPlatform,
-  getDerivationPathForCurve,
-  SUPPORTED_ACCOUNT_PLATFORMS,
-} from "@core/domains/accounts/helpers"
-import { getEthDerivationPath } from "@core/domains/ethereum/helpers"
+import { getDerivationPathForCurve } from "@core/domains/accounts/helpers"
 import { yupResolver } from "@hookform/resolvers/yup"
-import { type AccountPlatform, isAddressEqual } from "@talismn/crypto"
+import { isAddressEqual, type KeypairCurve } from "@talismn/crypto"
 import { getErrorMessage, isTruthy } from "@talismn/util"
 import { api } from "@ui/api"
 import { Button } from "@ui/components/Button"
@@ -18,7 +13,14 @@ import { notify, notifyUpdate } from "@ui/components/Notifications"
 import { Spacer } from "@ui/components/Spacer"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/components/Tooltip"
 import { AccountIcon } from "@ui/domains/Account/AccountIcon"
-import { AccountPlatformSelector } from "@ui/domains/Account/AccountPlatformSelector"
+import { AccountKindSelector } from "@ui/domains/Account/AccountKindSelector"
+import {
+  ACCOUNT_KIND_CURVES,
+  type AccountKind,
+  type AccountKindId,
+  getAccountKindFromCurve,
+  useAccountKindText,
+} from "@ui/domains/Account/accountKinds"
 import { flows } from "@ui/hooks/analytics/flows"
 import { useAccounts } from "@ui/state/accounts"
 import { cn } from "@ui/util/cn"
@@ -40,9 +42,18 @@ const cleanupMnemonic = (input = "") =>
     .filter(isTruthy) //remove empty strings
     .join(" ")
 
+const countWords = (mnemonic = "") => cleanupMnemonic(mnemonic).split(" ").filter(isTruthy).length
+
+const IMPORTABLE_KINDS: readonly AccountKindId[] = [
+  "ethereum",
+  "substrate",
+  "solana",
+  "quantum-resistant",
+]
+
 type FormData = {
   name: string
-  platform: AccountPlatform
+  curve: KeypairCurve
   mnemonic: string
   mode: AccountAddDerivationMode
   derivationPath: string
@@ -62,7 +73,7 @@ export const AccountAddMnemonicForm = () => {
       yup
         .object({
           name: yup.string().trim().required(" "),
-          platform: yup.mixed<AccountPlatform>().oneOf(SUPPORTED_ACCOUNT_PLATFORMS).defined(),
+          curve: yup.mixed<KeypairCurve>().oneOf(ACCOUNT_KIND_CURVES).defined(),
           mode: yup
             .mixed<AccountAddDerivationMode>((v): v is AccountAddDerivationMode =>
               ["first", "custom", "multi"].includes(v)
@@ -80,12 +91,16 @@ export const AccountAddMnemonicForm = () => {
         })
         .required()
         .test("account-exists", t("Account exists"), async (val, ctx) => {
-          const { mnemonic, platform, derivationPath, mode } = val as FormData
-          if (!platform || !mnemonic) return false
+          const { mnemonic, curve, derivationPath, mode } = val as FormData
+          const kind = getAccountKindFromCurve(curve)
+          if (!kind || !mnemonic) return false
           if (mode === "multi") return true
 
-          const curve = getDefaultCurveForAccountPlatform(platform)
-          if (!curve) return false
+          if (kind.recoveryPhraseWords && countWords(mnemonic) !== kind.recoveryPhraseWords)
+            return ctx.createError({
+              path: "mnemonic",
+              message: t("Quantum-resistant accounts need a 24-word recovery phrase"),
+            })
 
           let address: string
           try {
@@ -95,7 +110,7 @@ export const AccountAddMnemonicForm = () => {
               path: "derivationPath",
               // `///` is the polkadot-js password syntax, which @talismn/crypto rejects
               message:
-                platform === "polkadot" && derivationPath.includes("///")
+                kind.platform === "polkadot" && derivationPath.includes("///")
                   ? t("Passwords (///) aren't supported in derivation paths")
                   : t("Invalid derivation path"),
             })
@@ -125,16 +140,11 @@ export const AccountAddMnemonicForm = () => {
     resolver: yupResolver(schema),
   })
 
-  const { platform, mnemonic, mode, derivationPath } = watch()
-  const curve = useMemo(
-    () => (platform ? getDefaultCurveForAccountPlatform(platform) : null),
-    [platform]
-  )
+  const { curve, mnemonic, mode, derivationPath } = watch()
+  const kind = getAccountKindFromCurve(curve)
+  const text = useAccountKindText(kind)
 
-  const words = useMemo(
-    () => cleanupMnemonic(mnemonic).split(" ").filter(isTruthy).length ?? 0,
-    [mnemonic]
-  )
+  const words = useMemo(() => countWords(mnemonic), [mnemonic])
 
   const [targetAddress, setTargetAddress] = useState<string>()
 
@@ -161,10 +171,7 @@ export const AccountAddMnemonicForm = () => {
   }, [derivationPath, isValid, mnemonic, curve])
 
   const submit = useCallback(
-    async ({ platform, name, mnemonic, mode, derivationPath }: FormData) => {
-      const curve = getDefaultCurveForAccountPlatform(platform)
-      if (!curve) return
-
+    async ({ curve, name, mnemonic, mode, derivationPath }: FormData) => {
       updateData({ name, mnemonic, mode, derivationPath, curve })
 
       if (mode === "multi") navigate("multiple")
@@ -212,18 +219,11 @@ export const AccountAddMnemonicForm = () => {
     [updateData, navigate, t, onSuccess]
   )
 
-  const handleTypeChange = useCallback(
-    (platform: AccountPlatform) => {
-      setValue("platform", platform, { shouldValidate: true })
-      setValue(
-        "derivationPath",
-        platform === "ethereum"
-          ? getEthDerivationPath()
-          : getDerivationPathForCurve(getDefaultCurveForAccountPlatform(platform)),
-        {
-          shouldValidate: true,
-        }
-      )
+  const handleKindChange = useCallback(
+    (kind: AccountKind) => {
+      setValue("curve", kind.curve, { shouldValidate: true })
+      if (!kind.hasDerivationPath) setValue("mode", "first", { shouldValidate: true })
+      setValue("derivationPath", getDerivationPathForCurve(kind.curve), { shouldValidate: true })
     },
     [setValue]
   )
@@ -231,18 +231,10 @@ export const AccountAddMnemonicForm = () => {
   const handleModeChange = useCallback(
     (mode: AccountAddDerivationMode) => {
       setValue("mode", mode, { shouldValidate: true })
-      if (mode === "first")
-        setValue(
-          "derivationPath",
-          platform === "ethereum"
-            ? getEthDerivationPath()
-            : getDerivationPathForCurve(getDefaultCurveForAccountPlatform(platform)),
-          {
-            shouldValidate: true,
-          }
-        )
+      if (mode === "first" && kind)
+        setValue("derivationPath", getDerivationPathForCurve(kind.curve), { shouldValidate: true })
     },
-    [setValue, platform]
+    [setValue, kind]
   )
 
   useEffect(() => {
@@ -258,10 +250,16 @@ export const AccountAddMnemonicForm = () => {
         text={t("What type of account would you like to import?")}
       />
 
-      <AccountPlatformSelector defaultValue={platform} onChange={handleTypeChange} />
+      <AccountKindSelector
+        kinds={IMPORTABLE_KINDS}
+        defaultValue={kind}
+        onChange={handleKindChange}
+      />
+
+      {text.restriction && <p className="text-body-secondary text-sm">{text.restriction}</p>}
 
       <form onSubmit={handleSubmit(submit)}>
-        <div className={cn(!platform && "invisible")}>
+        <div className={cn(!kind && "invisible")}>
           <FormFieldContainer error={errors.name?.message}>
             <FormFieldInputText
               {...register("name")}
@@ -283,9 +281,16 @@ export const AccountAddMnemonicForm = () => {
               }
             />
           </FormFieldContainer>
+          {targetAddress && text.addressHint && (
+            <p className="-mt-4 mb-4 text-body-secondary text-xs">{text.addressHint}</p>
+          )}
           <FormFieldTextarea
             {...register("mnemonic")}
-            placeholder={t("Enter your 12 or 24 word recovery phrase")}
+            placeholder={
+              kind?.recoveryPhraseWords === 24
+                ? t("Enter your 24 word recovery phrase")
+                : t("Enter your 12 or 24 word recovery phrase")
+            }
             rows={5}
             data-lpignore
             spellCheck={false}
@@ -301,21 +306,25 @@ export const AccountAddMnemonicForm = () => {
             </div>
           </div>
           <Spacer small />
-          <DerivationModeDropdown value={mode} onChange={handleModeChange} />
-          <FormFieldContainer
-            className={cn("mt-2", mode !== "custom" && "invisible")}
-            error={errors.derivationPath?.message}
-          >
-            <FormFieldInputText
-              {...register("derivationPath")}
-              placeholder={platform === "ethereum" ? "m/44'/60'/0'/0/0" : "//0"}
-              spellCheck={false}
-              autoComplete="off"
-              className="font-mono"
-              data-lpignore
-            />
-          </FormFieldContainer>
-          <Spacer small />
+          {kind?.hasDerivationPath !== false && (
+            <>
+              <DerivationModeDropdown value={mode} onChange={handleModeChange} />
+              <FormFieldContainer
+                className={cn("mt-2", mode !== "custom" && "invisible")}
+                error={errors.derivationPath?.message}
+              >
+                <FormFieldInputText
+                  {...register("derivationPath")}
+                  placeholder={kind?.platform === "ethereum" ? "m/44'/60'/0'/0/0" : "//0"}
+                  spellCheck={false}
+                  autoComplete="off"
+                  className="font-mono"
+                  data-lpignore
+                />
+              </FormFieldContainer>
+              <Spacer small />
+            </>
+          )}
         </div>
         <div className="mt-1 flex w-full justify-between">
           <BackToAddAccountButton methodType="import" />
