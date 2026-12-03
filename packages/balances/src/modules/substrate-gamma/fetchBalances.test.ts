@@ -218,6 +218,12 @@ describe("substrate-gamma fetchBalances", () => {
       ["u64-owners:substrate-gamma:25", [deposit(SINGLE_HOTKEY, "154770370")]],
     ])
     expect(result.errors).toEqual([])
+    expect(vi.mocked(log.warn).mock.calls).toEqual([
+      [
+        "Failed to read gamma API key owners on u64-owners: no deposit shows as lent",
+        { err: new Error(`SubtensorModule.Owner of ${SINGLE_HOTKEY} is not an address`) },
+      ],
+    ])
   })
 
   it.each([
