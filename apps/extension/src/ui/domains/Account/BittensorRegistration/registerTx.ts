@@ -5,7 +5,7 @@ export const getRegistrationDeposit = async (sapi: ScaleApi) =>
     "HashedAccounts",
     "HashedAccountRegistrationDeposit",
     []
-  )) ?? sapi.getConstant<bigint>("HashedAccounts", "MlDsaRegistrationDeposit")
+  )) ?? sapi.getConstant<bigint>("HashedAccounts", "RegistrationDeposit")
 
 export const getRegisterPayload = ({
   sapi,
