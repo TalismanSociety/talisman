@@ -21,7 +21,11 @@ import {
 } from "../../domains/assetDiscovery/migrations"
 import { migrateToChaindataV4 } from "../../domains/chaindata/migrations/migrateToChaindataV4"
 import { migrateToNewDefaultEvmNetworks } from "../../domains/ethereum/migrations"
-import { migrateFromPjsKeyring, migrateLedgerPolkadotCurve } from "../../domains/keyring/migrations"
+import {
+  migrateCleanupLegacyKeyring,
+  migrateFromPjsKeyring,
+  migrateLedgerPolkadotCurve,
+} from "../../domains/keyring/migrations"
 import { migrateSeedStoreToMultiple } from "../../domains/mnemonics/migrations"
 import { migrateNftsV2 } from "../../domains/nfts/migrations/migrateNftsV2"
 import { migrateNftsV3 } from "../../domains/nfts/migrations/migrateNftsV3"
@@ -55,6 +59,7 @@ export const migrations: Migrations = [
   repairAutoLockMinutes,
   migrateRemoveLegacyAnalytics,
   migrateNftsV3,
+  migrateCleanupLegacyKeyring,
 ]
 
 // @dev snippet to use in dev console of background worker to remove a migration:
