@@ -80,6 +80,7 @@ const PIN = [["chain_getBlockHash"], ["state_getRuntimeVersion"], ["chain_getHea
 const stage1 = (addresses: string[]) => [
   ...addresses.map((address) => `funded keys 51 ${address}`),
   ...addresses.map((address) => `deposit 51 ${address}`),
+  ...addresses.map((address) => `held 51 ${address}`),
 ]
 const owners = (...keys: string[]) => keys.map((key) => `owner ${key}`)
 const STAGE_2 = [`deposit 51 ${apiKey}`, ...owners(f0, b0, f1, apiKey, f2, f3, f4)]
@@ -286,6 +287,33 @@ describe("substrate-gamma subscribeBalances", () => {
       [b0, [], 7n],
       [b1, [], 7n],
       [b0, [], 7n],
+    ])
+    expect(chain.takeRequests()).toEqual([])
+    subscription.unsubscribe()
+  })
+
+  it("emits held gamma when it arrives and when it is spent, without a request", async () => {
+    const chain = fakeGammaChain({ deposits })
+    const { emits, subscription } = subscribe(chain)
+    await settle()
+    chain.takeRequests()
+
+    chain.set({ held: { [`51:${f2}`]: 400000000n, [`51:${accounts[14]}`]: 100000000n } })
+    await settle()
+    chain.set({ held: { [`51:${f2}`]: 150000000n } })
+    await settle()
+
+    const heldOf = ({ success }: FetchBalanceResults) =>
+      success.flatMap(({ address, values }) =>
+        (values ?? []).flatMap(({ type, amount }) => (type === "free" ? [[address, amount]] : []))
+      )
+    expect(emits.map(heldOf)).toEqual([
+      [],
+      [
+        [f2, "400000000"],
+        [accounts[14], "100000000"],
+      ],
+      [[f2, "150000000"]],
     ])
     expect(chain.takeRequests()).toEqual([])
     subscription.unsubscribe()

@@ -24,21 +24,29 @@ export const anyRefills = ({ deposits }: GammaStorage, now: bigint) =>
 
 export const toGammaResults = (
   balanceDefs: BalanceDef<typeof MODULE_TYPE>[],
-  { fundedKeys, deposits, owners }: GammaStorage,
+  { fundedKeys, deposits, owners, held }: GammaStorage,
   now: bigint
 ): FetchBalanceResults => ({
   success: balanceDefs.flatMap(({ token, address }) => {
     const { netuid } = token
-    const funded = (fundedKeys.get(gammaSlotId(netuid, address)) ?? []).flatMap((hotkey) => {
+    const slot = gammaSlotId(netuid, address)
+    const funded = (fundedKeys.get(slot) ?? []).flatMap((hotkey) => {
       const stored = deposits.get(gammaSlotId(netuid, hotkey))
       return stored && stored.balance > 0n ? [toGammaDeposit(netuid, hotkey, stored, now)] : []
     })
-    const own = deposits.get(gammaSlotId(netuid, address))
+    const own = deposits.get(slot)
     const borrowed =
       own && own.balance > 0n && !isAddressEqual(own.coldkey, address)
         ? toGammaDeposit(netuid, address, own, now)
         : null
-    const balance = toGammaBalance(address, token.id, funded, ownersOf(owners, funded), borrowed)
+    const balance = toGammaBalance(
+      address,
+      token.id,
+      funded,
+      ownersOf(owners, funded),
+      borrowed,
+      held.get(slot)
+    )
     return balance ? [balance] : []
   }),
   errors: [],

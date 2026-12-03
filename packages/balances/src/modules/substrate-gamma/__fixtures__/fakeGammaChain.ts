@@ -30,10 +30,12 @@ const { builder } = parseMetadataRpc(fixtureHex("metadata-498.scale.gz"))
 const depositStorage = builder.buildStorage(PALLET, "GammaDeposits")
 const fundedKeysStorage = builder.buildStorage(PALLET, "ColdkeyGammaHotkeys")
 const ownerStorage = builder.buildStorage(PALLET, "Owner")
+const heldStorage = builder.buildStorage(PALLET, "GammaBalances")
 
 const DEPOSIT_PREFIX = getStorageKeyPrefix(PALLET, "GammaDeposits")
 const FUNDED_KEYS_PREFIX = getStorageKeyPrefix(PALLET, "ColdkeyGammaHotkeys")
 const OWNER_PREFIX = getStorageKeyPrefix(PALLET, "Owner")
+const HELD_PREFIX = getStorageKeyPrefix(PALLET, "GammaBalances")
 
 const recordedCall = parseMetadataRpc(fixtureHex("metadata-497.scale.gz")).builder.buildRuntimeCall(
   "GammaRuntimeApi",
@@ -116,7 +118,7 @@ type Subscription = {
 }
 
 /**
- * A chain that holds gamma deposits and key owners at a block number, behind a connector that
+ * A chain that holds gamma deposits, key owners and held gamma at a block number, behind a connector that
  * records every request in words. It answers storage reads, storage subscriptions and block
  * headers. It pushes a subscription's every value first, then only the values a `set` changes. A
  * read that is not pinned to `AT` throws.
@@ -124,6 +126,7 @@ type Subscription = {
 export const fakeGammaChain = ({
   deposits = [],
   owners = {},
+  held = {},
   specVersion = 498,
   blockNumber = 1000n,
   metadata = (): string => {
@@ -132,6 +135,8 @@ export const fakeGammaChain = ({
 }: {
   deposits?: ChainDeposit[]
   owners?: Record<string, string>
+  /** by `${netuid}:${account}` */
+  held?: Record<string, bigint>
   specVersion?: number
   blockNumber?: bigint
   metadata?: () => string
@@ -139,10 +144,11 @@ export const fakeGammaChain = ({
   type State = {
     deposits: ChainDeposit[]
     owners: Record<string, string>
+    held: Record<string, bigint>
     specVersion: number
     blockNumber: bigint
   }
-  const state: State = { deposits, owners, specVersion, blockNumber }
+  const state: State = { deposits, owners, held, specVersion, blockNumber }
   const requests: unknown[][] = []
   const subscriptions = new Set<Subscription>()
   let isFailing = (_request: unknown[]): boolean => false
@@ -185,6 +191,16 @@ export const fakeGammaChain = ({
         value: (from) => {
           const owner = from.owners[hotkey]
           return owner ? toHex(ownerStorage.value.enc(owner)) : null
+        },
+      }
+    }
+    if (key.startsWith(HELD_PREFIX)) {
+      const [netuid, account] = heldStorage.keys.dec(key) as [number, string]
+      return {
+        words: `held ${netuid} ${account}`,
+        value: (from) => {
+          const amount = from.held[`${netuid}:${account}`]
+          return amount ? toHex(heldStorage.value.enc(amount)) : null
         },
       }
     }

@@ -40,12 +40,13 @@ const METADATA = getMiniMetadata({
   metadataRpc: fixtureHex("metadata-498.scale.gz"),
 }).data as `0x${string}`
 
-const view = ({ fundedKeys, deposits, owners }: GammaStorage) => ({
+const view = ({ fundedKeys, deposits, owners, held }: GammaStorage) => ({
   fundedKeys: Object.fromEntries(fundedKeys),
   deposits: Object.fromEntries(
     [...deposits].map(([slot, deposit]) => [slot, deposit && [deposit.coldkey, deposit.balance]])
   ),
   owners: owners && Object.fromEntries(owners),
+  held: Object.fromEntries(held),
 })
 
 const STAGE_1 = [
@@ -61,6 +62,12 @@ const STAGE_1 = [
   `deposit 51 ${BORROWER}`,
   `deposit 25 ${IDLE}`,
   `deposit 51 ${IDLE}`,
+  `held 25 ${LENDER}`,
+  `held 51 ${LENDER}`,
+  `held 25 ${BORROWER}`,
+  `held 51 ${BORROWER}`,
+  `held 25 ${IDLE}`,
+  `held 51 ${IDLE}`,
 ]
 const STAGE_2 = [
   `deposit 51 ${API_KEY}`,
@@ -87,6 +94,14 @@ const LENT_STORAGE = {
     [`51:${API_KEY}`]: [LENDER, 198302656n],
   },
   owners: { [LENDER]: null, [BORROWER]: null, [API_KEY]: SINGLE },
+  held: {
+    [`25:${LENDER}`]: 0n,
+    [`51:${LENDER}`]: 0n,
+    [`25:${BORROWER}`]: 0n,
+    [`51:${BORROWER}`]: 0n,
+    [`25:${IDLE}`]: 0n,
+    [`51:${IDLE}`]: 0n,
+  },
 }
 
 const read = (

@@ -1,10 +1,10 @@
-import { parseSubGammaTokenId, SubGammaTokenSchema } from "@talismn/chaindata-provider"
+import { parseSubGammaTokenId } from "@talismn/chaindata-provider"
 import { isAddressEqual } from "@talismn/crypto"
 
 import type { AmountWithLabel, IBalance } from "../../types"
 import type { GammaDeposit } from "./chain"
+import { MODULE_TYPE } from "./config"
 
-const MODULE_TYPE = SubGammaTokenSchema.shape.type.value
 const DEPOSIT_LABEL_PREFIX = "gamma-deposit:"
 const BORROWED_LABEL_PREFIX = "gamma-borrowed:"
 
@@ -78,7 +78,9 @@ export const toGammaBalance = (
   tokenId: string,
   funded: GammaDeposit[],
   hotkeyOwners: ReadonlyMap<string, string> | null,
-  borrowed: GammaDeposit | null
+  borrowed: GammaDeposit | null,
+  /** gamma the account holds at no key: its own, with no cap */
+  held = 0n
 ): (IBalance & { values: AmountWithLabel<string>[] }) | null => {
   const values = funded
     .filter(({ balance }) => balance > 0n)
@@ -107,6 +109,7 @@ export const toGammaBalance = (
         ...toAmountMeta(borrowed),
       } satisfies GammaBorrowedMeta,
     })
+  if (held > 0n) values.push({ type: "free", label: "free", amount: held.toString() })
   if (!values.length) return null
 
   return {

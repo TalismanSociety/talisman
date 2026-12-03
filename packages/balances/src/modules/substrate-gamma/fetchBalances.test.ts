@@ -110,6 +110,7 @@ const stage1 = (netuids: number[], addresses: string[]) => [
   "state_queryStorageAt",
   ...netuids.flatMap((netuid) => addresses.map((address) => `funded keys ${netuid} ${address}`)),
   ...netuids.flatMap((netuid) => addresses.map((address) => `deposit ${netuid} ${address}`)),
+  ...netuids.flatMap((netuid) => addresses.map((address) => `held ${netuid} ${address}`)),
 ]
 const SINGLE_READ = [
   stage1([25, 28], [SINGLE]),
@@ -486,6 +487,28 @@ describe("substrate-gamma fetchBalances borrowed gamma", () => {
         `owner ${SN51_BORROWER}`,
         `owner ${SN51_BORROWER_B}`,
       ],
+    ])
+  })
+
+  it("emits held gamma as the account's free amount, alone or beside its deposits", async () => {
+    const chain = fakeGammaChain({
+      deposits: SN51_DEPOSITS,
+      held: { [`51:${SN51_LENDER}`]: 300000000n, [`51:${ALICE}`]: 250000000n },
+    })
+
+    const { success } = await run(chain, [SN51_LENDER, ALICE], { netuids: [51] })
+
+    expect(success.map(({ address, values }) => [address, values])).toEqual([
+      [
+        SN51_LENDER,
+        [
+          deposit(SN51_LENDER, "204530599", null),
+          deposit(SN51_BORROWER, "198130878", null),
+          deposit(SN51_BORROWER_B, "198302656", null),
+          { type: "free", label: "free", amount: "300000000" },
+        ],
+      ],
+      [ALICE, [{ type: "free", label: "free", amount: "250000000" }]],
     ])
   })
 

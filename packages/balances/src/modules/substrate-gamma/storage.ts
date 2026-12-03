@@ -17,6 +17,7 @@ import { fetchRpcQueryPack, getRpcQueryPack$, type RpcQueryPack } from "../share
 import { parseMetadataRpcCached } from "../shared/parseMetadataRpcCached"
 import {
   COLDKEY_GAMMA_HOTKEYS,
+  GAMMA_BALANCES,
   GAMMA_DEPOSITS,
   OWNER,
   PALLET,
@@ -37,6 +38,8 @@ export type GammaStorage = {
   deposits: ReadonlyMap<string, StoredGammaDeposit | null>
   /** The coldkey each funded key is linked to, `null` when linked to none. `null`: not readable. */
   owners: ReadonlyMap<string, string | null> | null
+  /** The gamma each pair holds at no key */
+  held: ReadonlyMap<string, bigint>
 }
 
 type Connection = { connector: IChainConnectorDot; networkId: string; metadataRpc: `0x${string}` }
@@ -106,20 +109,23 @@ const ownersQuery = (
   }
 }
 
-type Stage1 = Pick<GammaStorage, "fundedKeys" | "deposits">
+type Stage1 = Pick<GammaStorage, "fundedKeys" | "deposits" | "held">
 type Stage2 = Pick<GammaStorage, "deposits" | "owners">
 
-/** The funder index and the own-address deposit of every pair */
+/** The funder index, the own-address deposit and the held gamma of every pair */
 const stage1Query = ({ metadataRpc }: Connection, pairs: GammaPair[]): RpcQueryPack<Stage1> => {
   const query = joinQueries(
-    pairsQuery(metadataRpc, COLDKEY_GAMMA_HOTKEYS, pairs, FundedKeysSchema.parse, []),
-    pairsQuery(metadataRpc, GAMMA_DEPOSITS, pairs, toStoredGammaDeposit, null)
+    joinQueries(
+      pairsQuery(metadataRpc, COLDKEY_GAMMA_HOTKEYS, pairs, FundedKeysSchema.parse, []),
+      pairsQuery(metadataRpc, GAMMA_DEPOSITS, pairs, toStoredGammaDeposit, null)
+    ),
+    pairsQuery(metadataRpc, GAMMA_BALANCES, pairs, z.bigint().parse, 0n)
   )
   return {
     ...query,
     decodeResult: (values) => {
-      const [fundedKeys, deposits] = query.decodeResult(values)
-      return { fundedKeys, deposits }
+      const [[fundedKeys, deposits], held] = query.decodeResult(values)
+      return { fundedKeys, deposits, held }
     },
   }
 }

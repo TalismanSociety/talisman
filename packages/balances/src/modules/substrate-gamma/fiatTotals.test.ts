@@ -140,4 +140,37 @@ describe("gamma credits in fiat totals", () => {
     expect(sumOf(borrower)).toEqual({ total: 0, unavailable: 0, transferable: 0 })
     expect(borrower.values.map(({ type }) => type)).toEqual(["extra"])
   })
+
+  it("count held gamma in the total and the available sum, beside a deposit", () => {
+    const json = toGammaBalance(
+      COLDKEY,
+      gamma.id,
+      [
+        {
+          netuid: 25,
+          hotkey: HOTKEY,
+          coldkey: COLDKEY,
+          balance: 2_000_000_000n,
+          spendable: 2_000_000_000n,
+          dailySpendCap: null,
+        },
+      ],
+      null,
+      null,
+      500_000_000n
+    )
+    if (!json) throw new Error("expected a balance")
+    const tokenRates: TokenRatesList = { [gamma.id]: { usd: { price: 2 } } as TokenRates }
+
+    const { total, unavailable, transferable } = new Balances([new Balance(json)], {
+      tokens: { [gamma.id]: gamma },
+      tokenRates,
+    }).sum.fiat("usd")
+
+    expect({ total, unavailable, transferable }).toEqual({
+      total: 5,
+      unavailable: 4,
+      transferable: 1,
+    })
+  })
 })
