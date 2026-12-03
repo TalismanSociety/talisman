@@ -177,21 +177,28 @@ export default class SigningHandler extends ExtensionHandler {
       const genesisHash = validateHexString(payload.genesisHash)
       const chain = await chaindataProvider.getNetworkByGenesisHash(genesisHash)
 
-      const assembled = await assembleSubstrateTransaction(payload, signature)
-      if (
+      const returnsSignedTransaction =
         request.method === "createTransaction" ||
         (chain &&
           payload.withSignedTransaction &&
           isPayloadModified(originalPayload, modifiedPayload))
-      )
-        signedTransaction = assembled.signedTransaction
 
-      if (chain) {
+      const assembled =
+        returnsSignedTransaction || chain
+          ? await assembleSubstrateTransaction(payload, signature).catch((cause) => {
+              if (returnsSignedTransaction) throw cause
+              log.warn("Unable to assemble the signed transaction to watch it", { cause })
+              return null
+            })
+          : null
+      if (returnsSignedTransaction) signedTransaction = assembled?.signedTransaction
+
+      if (chain && assembled) {
         await watchSubstrateTransaction(chain, payload, assembled.signedTransactionBytes, {
           siteUrl: url,
           notifications: true,
         })
-      } else if (!TEST) {
+      } else if (!chain && !TEST) {
         log.warn(
           "Unable to find chain for genesis hash, transaction will not be watched",
           payload.genesisHash
