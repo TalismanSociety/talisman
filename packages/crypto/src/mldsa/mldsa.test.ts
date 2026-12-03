@@ -7,6 +7,7 @@ import { entropyToSeed, mnemonicToEntropy } from "../mnemonic"
 import {
   deriveMlDsaKeySeed,
   findFixedMlDsaKeyIndex,
+  getFixedMlDsaAccountId,
   getFixedMlDsaKey,
   getMlDsaDescriptor,
   isMlDsaMnemonic,
@@ -61,6 +62,11 @@ describe("fixed ML-DSA-65 accounts", () => {
 
     expect(deriveKeypair(seed, "", CURVE).address).toBe(address)
     expect(() => deriveKeypair(seed, "//0", CURVE)).toThrow("derivation path")
+  })
+
+  it("rejects a master seed that is not 32 bytes", () => {
+    for (const length of [0, 16, 64])
+      expect(() => getFixedMlDsaAccountId(new Uint8Array(length))).toThrow("32 bytes")
   })
 
   it("accepts 24-word phrases only", async () => {

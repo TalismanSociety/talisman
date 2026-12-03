@@ -25,6 +25,7 @@ const MLDSA65_ALGORITHM = 4
 const ROLE_TRANSACTION = 0
 const FIXED_KEY_SEARCH_LIMIT = 256
 const MNEMONIC_WORD_COUNT = 24
+const MLDSA_MASTER_LENGTH = 32
 
 const ascii = (text: string) => new TextEncoder().encode(text)
 const DOMAIN = {
@@ -49,6 +50,8 @@ export const isMlDsaMnemonic = (mnemonic: string) =>
   isValidMnemonic(mnemonic) && mnemonic.trim().split(/\s+/).length === MNEMONIC_WORD_COUNT
 
 export const deriveMlDsaKeySeed = (master: Uint8Array, profile: MlDsaProfile, index: number) => {
+  if (master.length !== MLDSA_MASTER_LENGTH)
+    throw new Error(`A quantum-resistant master seed is ${MLDSA_MASTER_LENGTH} bytes`)
   const info = concat(
     Uint8Array.of(DESCRIPTOR_VERSION, profile, ROLE_TRANSACTION),
     u64.enc(BigInt(index))
@@ -92,8 +95,9 @@ export type MlDsaKey = {
 export const findFixedMlDsaKeyIndex = (master: Uint8Array) => {
   for (let index = 0; index < FIXED_KEY_SEARCH_LIMIT; index++) {
     const keySeed = deriveMlDsaKeySeed(master, MLDSA_FIXED_PROFILE, index)
-    const { publicKey } = ml_dsa65.keygen(keySeed)
+    const { publicKey, secretKey } = ml_dsa65.keygen(keySeed)
     keySeed.fill(0)
+    secretKey.fill(0)
     const accountId = getMlDsaAccountId(
       getMlDsaDescriptor(MLDSA_FIXED_PROFILE, getMlDsaCommitment(publicKey))
     )
