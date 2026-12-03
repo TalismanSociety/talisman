@@ -487,6 +487,7 @@ export const SwapConfirmActions: FC<{ containerId: string; children?: ReactNode 
             },
           ]
         : firstLeg.fees.filter((fee) => fee.gas)
+    if (!firstLegGas.length) return null
     return [
       ...firstLegGas,
       ...(built?.leg.fees ?? firstLeg.fees).filter((fee) => fee.additional && !fee.gas),
