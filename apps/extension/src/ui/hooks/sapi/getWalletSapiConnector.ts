@@ -1,11 +1,9 @@
 import { isAccountBittensorMlDsa } from "@core/domains/keyring/exports"
-import { normalizeAddress } from "@talismn/crypto"
+import { MLDSA_FIXED_PROFILE, normalizeAddress } from "@talismn/crypto"
 import type { SapiConnectorProps } from "@talismn/sapi"
 import { api } from "@ui/api"
 import { accountsMap$ } from "@ui/state/accounts"
 import { firstValueFrom } from "rxjs"
-
-const MLDSA_FIXED_PROFILE = 5
 
 export const getWalletSapiConnector = (chainId: string): SapiConnectorProps => ({
   chainId,
