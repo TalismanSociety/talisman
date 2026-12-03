@@ -1,7 +1,7 @@
+import { existsSync } from "node:fs"
 import { defineConfig, devices } from "@playwright/test"
-import dotenv from "dotenv"
 
-dotenv.config({ path: "apps/extension/.env", quiet: true })
+if (existsSync("apps/extension/.env")) process.loadEnvFile("apps/extension/.env")
 
 /**
  * See https://playwright.dev/docs/test-configuration.
