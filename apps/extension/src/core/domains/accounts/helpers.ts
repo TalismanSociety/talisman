@@ -93,7 +93,6 @@ export const filterAccountsByAddresses =
   (accounts: Account[]) => {
     return accounts
       .filter((acc) => isAccountPlatformEthereum(acc) || isAccountPlatformPolkadot(acc))
-      .filter((acc) => !isAccountBittensorMlDsa(acc))
       .filter(({ address }) => addresses.some((a) => isAddressEqual(a, address)))
       .filter((acc) => {
         if (anyType) return true
@@ -118,7 +117,6 @@ export const getPublicAccounts = (
 ) =>
   filterFn(accounts)
     .filter((a) => isAccountPlatformEthereum(a) || isAccountPlatformPolkadot(a))
-    .filter((a) => !isAccountBittensorMlDsa(a))
     .filter((a) => {
       if (options.developerMode) return true
       if (options.includePortalOnlyInfo) return a.type !== "contact"
