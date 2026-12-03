@@ -1,6 +1,5 @@
 import { log } from "@common/log"
 import type { SignerPayloadJSON } from "@core/domains/signing/types"
-import { Enum } from "@polkadot-api/substrate-bindings"
 import { BALANCE_MODULES, type BalanceTransferType } from "@talismn/balances"
 import type { ChainConnectorDot } from "@talismn/chain-connectors"
 import { type DotNetwork, isTokenDot, type Token } from "@talismn/chaindata-provider"
@@ -13,6 +12,7 @@ import { useLockedValue } from "@ui/hooks/useLockedValue"
 import { useBalance } from "@ui/state/balances"
 import { useNetworkById, useToken } from "@ui/state/chaindata"
 import { useEffect, useMemo } from "react"
+import { useTranslation } from "react-i18next"
 import {
   type RecipientRegistration,
   useRecipientRegistration,
@@ -45,30 +45,68 @@ export const useSendFundsTransactionDot = ({
   const qSapi = useScaleApi(token?.networkId)
 
   const qRegistration = useRecipientRegistration(qSapi?.data, receivingRecipient)
-  const registrationDeposit =
+  const liveRegistrationDeposit =
     qRegistration.data?.status === "unregistered" ? qRegistration.data.deposit : null
+  const isRegistering = liveRegistrationDeposit !== null
 
-  const qPayload = usePayload({
-    sapi: qSapi?.data,
+  const tipPlanck = tipToken?.id === token?.id ? BigInt(qTip.data ?? "0") : 0n
+  const getMaxAmount = (fee: string | undefined) => {
+    if (!balance || !isTokenDot(token) || qTip.isLoading) return null
+    if (token.type !== "substrate-native")
+      // dtao conviction-locked stake is intentionally NOT subtracted here: the chain allows
+      // transferring it (the lock follows the stake) — the send flow warns instead of blocking
+      return balance.transferable.planck?.toString() ?? "0"
+    if (!fee) return null
+
+    const registrationReserve = isRegistering
+      ? liveRegistrationDeposit + BigInt(token.existentialDeposit ?? "0")
+      : 0n
+    const val = balance.transferable.planck - BigInt(fee) - tipPlanck - registrationReserve
+    return String(val > 0n ? val : 0n)
+  }
+
+  const payloadInputs = {
     token: token as Token,
     network: network as DotNetwork,
     from: from as string,
     to: to as string,
-    value,
-    method: sendMax
-      ? "all"
-      : allowReap && registrationDeposit === null
-        ? "allow-death"
-        : "keep-alive",
     tip: qTip.data ?? "0",
     receivingRecipient,
     registration: qRegistration.data,
+  }
+
+  const qRegistrationFeePayload = usePayload({
+    ...payloadInputs,
+    sapi: isRegistering ? qSapi?.data : null,
+    value: balance?.transferable.planck.toString(),
+    method: "keep-alive",
+  })
+  const qRegistrationFee = useEstimateFee({
+    sapi: qSapi?.data,
+    payload: qRegistrationFeePayload.data?.payload,
   })
 
-  const qEstimateFee = useEstimateFee({
+  const qPayload = usePayload({
+    ...payloadInputs,
     sapi: qSapi?.data,
-    payload: qPayload.data?.payload,
+    value:
+      isRegistering && sendMax
+        ? (getMaxAmount(qRegistrationFee.data?.partialFee) ?? undefined)
+        : value,
+    method: isRegistering
+      ? "keep-alive"
+      : sendMax
+        ? "all"
+        : allowReap
+          ? "allow-death"
+          : "keep-alive",
   })
+
+  const qTransferFee = useEstimateFee({
+    sapi: qSapi?.data,
+    payload: isRegistering ? undefined : qPayload.data?.payload,
+  })
+  const qEstimateFee = isRegistering ? qRegistrationFee : qTransferFee
 
   const qDryRun = useSubstrateDryRun(qPayload.data?.payload)
 
@@ -77,32 +115,7 @@ export const useSendFundsTransactionDot = ({
     if (qDryRun.error) log.error("Dry run error", qDryRun.error)
   }, [qDryRun.data, qDryRun.error])
 
-  const liveMaxAmount = useMemo(() => {
-    if (!balance || !isTokenDot(token) || qTip.isLoading) return null
-
-    const tipPlanck = tipToken?.id === token.id ? BigInt(qTip.data ?? "0") : 0n
-
-    switch (token.type) {
-      case "substrate-native": {
-        if (!qEstimateFee.data) return null
-        const registrationReserve =
-          registrationDeposit === null
-            ? 0n
-            : registrationDeposit + BigInt(token.existentialDeposit ?? "0")
-        const val =
-          balance.transferable.planck -
-          BigInt(qEstimateFee.data.partialFee) -
-          tipPlanck -
-          registrationReserve
-        return String(val > 0n ? val : 0n)
-      }
-      default:
-        // dtao conviction-locked stake is intentionally NOT subtracted here: the chain allows
-        // transferring it (the lock follows the stake) — the send flow warns instead of blocking
-        return balance.transferable.planck?.toString() ?? "0"
-    }
-  }, [balance, qEstimateFee.data, qTip, tipToken?.id, token, registrationDeposit])
-
+  const liveMaxAmount = getMaxAmount(qEstimateFee.data?.partialFee)
   const maxAmount = useLockedValue(liveMaxAmount, isLocked)
 
   const liveEstimatedFee = useMemo(
@@ -110,16 +123,25 @@ export const useSendFundsTransactionDot = ({
     [qEstimateFee.data]
   )
   const estimatedFee = useLockedValue(liveEstimatedFee, isLocked)
+  const registrationDeposit = useLockedValue(liveRegistrationDeposit, isLocked)
 
   const [isLoading, isRefetching, error] = useMemo(() => {
-    const queries = [qSapi, qTip, qRegistration, qPayload, qEstimateFee, qDryRun]
+    const queries = [
+      qSapi,
+      qTip,
+      qRegistration,
+      qRegistrationFeePayload,
+      qPayload,
+      qEstimateFee,
+      qDryRun,
+    ]
 
     const isLoading = queries.some((q) => q.isLoading)
     const isRefetching = queries.some((q) => q.isRefetching)
     const error = queries.map((q) => q.error).find((err) => !!err)
 
     return [isLoading, isRefetching, error]
-  }, [qTip, qSapi, qRegistration, qPayload, qEstimateFee, qDryRun])
+  }, [qTip, qSapi, qRegistration, qRegistrationFeePayload, qPayload, qEstimateFee, qDryRun])
 
   if (!isTokenDot(token)) return null
 
@@ -170,6 +192,8 @@ const usePayload = ({
   receivingRecipient: ReceivingRecipient | null | undefined
   registration: RecipientRegistration | null | undefined
 }) => {
+  const { t } = useTranslation()
+
   return useSignerPayloadQuery({
     sapi,
     queryKey: [
@@ -190,7 +214,11 @@ const usePayload = ({
       if (!token?.networkId || network?.platform !== "polkadot" || !from || !to || !sapi || !method)
         return null
       if (receivingRecipient && token.type !== "substrate-native")
-        throw new Error("Only the network's native token can be sent to a receiving address")
+        throw new Error(
+          t("Only {{symbol}} can be sent to a receiving address", {
+            symbol: network.nativeCurrency?.symbol ?? "TAO",
+          })
+        )
       if (receivingRecipient && !registration) return null
 
       const mod = BALANCE_MODULES.find((mod) => mod.type === token.type)
@@ -230,13 +258,7 @@ const usePayload = ({
               }),
               sapi.getDecodedCall("HashedAccounts", "register", { descriptor }),
             ]
-      const transfer =
-        registration.status === "unregistered" && method === "all"
-          ? sapi.getDecodedCall("Balances", "transfer_all", {
-              dest: Enum("Id", to),
-              keep_alive: true,
-            })
-          : sapi.getDecodedCall(decodedCall.pallet, decodedCall.method, decodedCall.args)
+      const transfer = sapi.getDecodedCall(decodedCall.pallet, decodedCall.method, decodedCall.args)
 
       return sapi.getExtrinsicPayload(
         "Utility",
