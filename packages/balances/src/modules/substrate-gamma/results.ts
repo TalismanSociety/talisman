@@ -26,7 +26,14 @@ export const toGammaResults = (
     const own = deposits.get(slot)
     const borrowed =
       own && !isAddressEqual(own.coldkey, address) ? toGammaDeposit(address, own, now) : null
-    const balance = toGammaBalance(address, token.id, funded, owners, borrowed, held.get(slot))
+    const balance = toGammaBalance({
+      address,
+      tokenId: token.id,
+      funded,
+      owners,
+      borrowed,
+      held: held.get(slot),
+    })
     return balance ? [balance] : []
   }),
   errors: [],

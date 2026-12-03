@@ -73,15 +73,22 @@ const toAmountMeta = ({ spendable, dailySpendCap }: GammaDeposit) => ({
   dailySpendCap: dailySpendCap?.toString() ?? null,
 })
 
-export const toGammaBalance = (
-  address: string,
-  tokenId: string,
-  funded: GammaDeposit[],
-  hotkeyOwners: ReadonlyMap<string, string | null> | null,
-  borrowed: GammaDeposit | null,
+export const toGammaBalance = ({
+  address,
+  tokenId,
+  funded,
+  owners,
+  borrowed,
+  held = 0n,
+}: {
+  address: string
+  tokenId: string
+  funded: GammaDeposit[]
+  owners: ReadonlyMap<string, string | null> | null
+  borrowed: GammaDeposit | null
   /** gamma the account holds at no key: its own, with no cap */
-  held = 0n
-): (IBalance & { values: AmountWithLabel<string>[] }) | null => {
+  held?: bigint
+}): (IBalance & { values: AmountWithLabel<string>[] }) | null => {
   const values = funded
     .filter(({ balance }) => balance > 0n)
     .map((deposit): AmountWithLabel<string> => {
@@ -94,7 +101,7 @@ export const toGammaBalance = (
           type: "gamma-deposit",
           hotkey,
           ...toAmountMeta(deposit),
-          ...(hotkeyOwners ? { hotkeyOwner: hotkeyOwners.get(hotkey) ?? null } : {}),
+          ...(owners ? { hotkeyOwner: owners.get(hotkey) ?? null } : {}),
         } satisfies GammaDepositMeta,
       }
     })

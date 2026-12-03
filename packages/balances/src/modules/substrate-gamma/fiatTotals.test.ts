@@ -50,10 +50,10 @@ describe("gamma credits in fiat totals", () => {
     const tokens = { [tao.id]: tao, [gamma.id]: gamma }
     const tokenRates = await fetchTokenRates(tokens, ["usd"], { apiUrl: "https://rates.test" })
 
-    const gammaJson = toGammaBalance(
-      COLDKEY,
-      gamma.id,
-      [
+    const gammaJson = toGammaBalance({
+      address: COLDKEY,
+      tokenId: gamma.id,
+      funded: [
         {
           hotkey: HOTKEY,
           coldkey: COLDKEY,
@@ -62,9 +62,9 @@ describe("gamma credits in fiat totals", () => {
           dailySpendCap: 0n,
         },
       ],
-      null,
-      null
-    )
+      owners: null,
+      borrowed: null,
+    })
     if (!gammaJson) throw new Error("expected a balance")
     const taoJson = {
       source: "substrate-native",
@@ -102,24 +102,24 @@ describe("gamma credits in fiat totals", () => {
     const tokens = { [gamma.id]: gamma }
     const tokenRates: TokenRatesList = { [gamma.id]: { usd: { price: 1 } } as TokenRates }
 
-    const lender = toGammaBalance(
-      LENDER,
-      gamma.id,
-      [
+    const lender = toGammaBalance({
+      address: LENDER,
+      tokenId: gamma.id,
+      funded: [
         deposit(LENDER, 204530599n),
         deposit(BORROWER_A, 198130878n),
         deposit(BORROWER_B, 198302656n),
       ],
-      new Map(),
-      null
-    )
-    const borrower = toGammaBalance(
-      BORROWER_A,
-      gamma.id,
-      [],
-      new Map(),
-      deposit(BORROWER_A, 198130878n)
-    )
+      owners: new Map(),
+      borrowed: null,
+    })
+    const borrower = toGammaBalance({
+      address: BORROWER_A,
+      tokenId: gamma.id,
+      funded: [],
+      owners: new Map(),
+      borrowed: deposit(BORROWER_A, 198130878n),
+    })
     if (!lender || !borrower) throw new Error("expected balances")
 
     const sumOf = (json: BalanceJson) => {
@@ -140,10 +140,10 @@ describe("gamma credits in fiat totals", () => {
   })
 
   it("count held gamma in the total and the available sum, beside a deposit", () => {
-    const json = toGammaBalance(
-      COLDKEY,
-      gamma.id,
-      [
+    const json = toGammaBalance({
+      address: COLDKEY,
+      tokenId: gamma.id,
+      funded: [
         {
           hotkey: HOTKEY,
           coldkey: COLDKEY,
@@ -152,10 +152,10 @@ describe("gamma credits in fiat totals", () => {
           dailySpendCap: null,
         },
       ],
-      null,
-      null,
-      500_000_000n
-    )
+      owners: null,
+      borrowed: null,
+      held: 500_000_000n,
+    })
     if (!json) throw new Error("expected a balance")
     const tokenRates: TokenRatesList = { [gamma.id]: { usd: { price: 2 } } as TokenRates }
 
