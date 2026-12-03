@@ -33,6 +33,11 @@ import {
 import { TxSubmitButton } from "../Sign/TxSubmitButton/TxSubmitButton"
 import type { TxSubmitButtonTransaction } from "../Sign/TxSubmitButton/types"
 import { AddressDisplay } from "./AddressDisplay"
+import {
+  ReceivingAddressDisplay,
+  RegistrationDepositRow,
+  RegistrationNotice,
+} from "./RegistrationDeposit"
 import { SendFundsFeeTooltip } from "./SendFundsFeeTooltip"
 import {
   ExternalAddressWarningProvider,
@@ -200,6 +205,7 @@ const SendButton = () => {
     dtaoRootStakeHoldGate,
     isLocked,
     setIsLocked,
+    registrationDeposit,
   } = useSendFunds()
   const { canConfirm, saveConfirmation } = useExternalAddressWarning()
 
@@ -271,13 +277,14 @@ const SendButton = () => {
     <Suspense fallback={<SuspenseTracker name="SendButton" />}>
       <div className="flex w-full flex-col gap-6" data-testid="send-funds-confirm-button">
         <ExternalRecipientWarning />
+        <RegistrationNotice />
         {/* (spec 441) a hold can start or surface after the amount screen was validated:
             re-gate here or the transfer would revert with RootStakeLocked */}
         {dtaoRootStakeHoldGate.message && (
           <div className="text-center text-alert-warn text-xs">{dtaoRootStakeHoldGate.message}</div>
         )}
         <TxSubmitButton
-          label={t("Confirm")}
+          label={registrationDeposit === null ? t("Confirm") : t("Register and send")}
           onSubmit={handleSubmit}
           onError={onSubmitFailed}
           onPayloadLockChange={setIsLocked}
@@ -408,7 +415,7 @@ const Token2022TransferFeeRow: FC = () => {
 
 export const SendFundsConfirmForm = () => {
   const { t } = useTranslation()
-  const { from, to, network, transaction } = useSendFunds()
+  const { from, to, receivingRecipient, network, transaction } = useSendFunds()
 
   const riskAnalysis = useMemo(() => {
     switch (transaction?.platform) {
@@ -441,7 +448,11 @@ export const SendFundsConfirmForm = () => {
                 </div>
                 <div className="flex h-16 items-center justify-between gap-8">
                   <div className="whitespace-nowrap text-body-secondary">{t("To")}</div>
-                  <AddressDisplay className="h-16" address={to} networkId={network?.id} />
+                  {receivingRecipient ? (
+                    <ReceivingAddressDisplay address={receivingRecipient.receivingAddress} />
+                  ) : (
+                    <AddressDisplay className="h-16" address={to} networkId={network?.id} />
+                  )}
                 </div>
                 <div className="py-8">
                   <hr className="text-grey-800" />
@@ -451,6 +462,7 @@ export const SendFundsConfirmForm = () => {
                   <SummaryRow label={t("Network")}>
                     <NetworkDisplay />
                   </SummaryRow>
+                  <RegistrationDepositRow />
                   <FeeSummary />
                   <RiskAssessmentRow />
                   <Token2022TransferFeeRow />

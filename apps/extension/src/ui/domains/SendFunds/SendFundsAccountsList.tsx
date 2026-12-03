@@ -12,6 +12,7 @@ export type SendFundsAccount = {
   genesisHash?: `0x${string}` | null
   balance?: Balance
   disabledReason?: string
+  subtitle?: string
 }
 
 type SendFundsAccountsListProps = {
