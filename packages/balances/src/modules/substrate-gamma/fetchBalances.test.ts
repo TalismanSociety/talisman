@@ -10,9 +10,7 @@ import {
   gammaMetadataWith,
   metadataAtVersion,
   metadataWithU64Owner,
-  RECORDED_BLOCK,
-  recordedDeposits,
-  recordedOwnerLinks,
+  recordedChain as recorded,
 } from "./__fixtures__/fakeGammaChain"
 import { getGammaDeposits } from "./deposits"
 import { fetchBalances } from "./fetchBalances"
@@ -44,14 +42,9 @@ const spec497MiniMetadata = {
   data: gammaMetadataWith(["GammaDeposits", "ColdkeyGammaHotkeys", "Owner"]),
 }
 
-/** the chain as recorded at block 9597631 for SINGLE and PAUSED */
+/** the chain as recorded at block 9597631, which keeps every deposit SINGLE and PAUSED fund */
 const recordedChain = (options: Parameters<typeof fakeGammaChain>[0] = {}) =>
-  fakeGammaChain({
-    deposits: [...recordedDeposits(SINGLE), ...recordedDeposits(PAUSED)],
-    owners: recordedOwnerLinks([SINGLE, PAUSED]),
-    blockNumber: RECORDED_BLOCK,
-    ...options,
-  })
+  fakeGammaChain({ ...recorded("gamma.497.9597631.json.gz"), ...options })
 
 const gammaToken = (networkId: string, netuid: number) =>
   ({
@@ -145,8 +138,8 @@ describe("substrate-gamma fetchBalances", () => {
           tokenId: "bittensor:substrate-gamma:28",
           networkId: "bittensor",
           values: [
-            deposit(PAUSED_UNLINKED_KEY, "9966901290", null),
             deposit(PAUSED_OWN_KEY, "250035491412", PAUSED),
+            deposit(PAUSED_UNLINKED_KEY, "9966901290", null),
           ],
         },
       ],
@@ -158,11 +151,11 @@ describe("substrate-gamma fetchBalances", () => {
       [
         "state_queryStorageAt",
         `deposit 25 ${SINGLE_HOTKEY}`,
-        `deposit 28 ${PAUSED_UNLINKED_KEY}`,
         `deposit 28 ${PAUSED_OWN_KEY}`,
+        `deposit 28 ${PAUSED_UNLINKED_KEY}`,
         `owner ${SINGLE_HOTKEY}`,
-        `owner ${PAUSED_UNLINKED_KEY}`,
         `owner ${PAUSED_OWN_KEY}`,
+        `owner ${PAUSED_UNLINKED_KEY}`,
       ],
     ])
   })
@@ -393,12 +386,12 @@ describe("substrate-gamma fetchBalances", () => {
 
 describe("substrate-gamma fetchBalances on recorded API key owners", () => {
   const LENT_KEY_FUNDER = "5CcGQCrAR5ktztYHRcj5izk5jmxSVdxbTdTxAva428iC83Qp"
-  const ownerships = async (coldkey: string, netuids: number[]) => {
-    const chain = fakeGammaChain({
-      deposits: recordedDeposits(coldkey),
-      owners: recordedOwnerLinks([coldkey]),
-      blockNumber: RECORDED_BLOCK,
-    })
+  const ownerships = async (
+    coldkey: string,
+    netuids: number[],
+    recording: Parameters<typeof recorded>[0]
+  ) => {
+    const chain = fakeGammaChain(recorded(recording))
     const { success } = await run(chain, [coldkey], { netuids })
     return success.map((balance) => [
       balance.tokenId,
@@ -407,7 +400,7 @@ describe("substrate-gamma fetchBalances on recorded API key owners", () => {
   }
 
   it("classifies a deposit on an API key linked to another coldkey as lent", async () => {
-    expect(await ownerships(LENT_KEY_FUNDER, [117])).toEqual([
+    expect(await ownerships(LENT_KEY_FUNDER, [117], "gamma.497.9606570.json.gz")).toEqual([
       [
         "bittensor:substrate-gamma:117",
         [["5CPkt5tjuFfQDENcm2PCWz9vc5KesW9b4oRfg8zVNX9vC51F", "lent", "open"]],
@@ -416,19 +409,19 @@ describe("substrate-gamma fetchBalances on recorded API key owners", () => {
   })
 
   it("keeps deposits on keys linked to the funder as balance, lends the unlinked ones and pauses a zero cap", async () => {
-    expect(await ownerships(PAUSED, [28, 53])).toEqual([
+    expect(await ownerships(PAUSED, [28, 53], "gamma.497.9597631.json.gz")).toEqual([
       [
         "bittensor:substrate-gamma:28",
         [
-          [PAUSED_UNLINKED_KEY, "lent", "open"],
           [PAUSED_OWN_KEY, "balance", "open"],
+          [PAUSED_UNLINKED_KEY, "lent", "open"],
         ],
       ],
       [
         "bittensor:substrate-gamma:53",
         [
-          ["5Co2v4ET4pZ4ikB7s5CDDSxjhaGuTf2rUqRhrjt8H8WTTQ1A", "lent", "open"],
           [PAUSED_OWN_KEY, "balance", "paused"],
+          ["5Co2v4ET4pZ4ikB7s5CDDSxjhaGuTf2rUqRhrjt8H8WTTQ1A", "lent", "open"],
         ],
       ],
     ])

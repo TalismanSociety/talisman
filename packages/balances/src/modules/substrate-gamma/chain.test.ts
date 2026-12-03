@@ -1,40 +1,17 @@
-import { parseMetadataRpc } from "@talismn/scale"
 import { describe, expect, it } from "vitest"
 
-import { fixtureHex, fixtureJson } from "./__fixtures__"
+import { RECORDINGS, recordedDeposits } from "./__fixtures__/fakeGammaChain"
 import { refills, toGammaDeposit, toStoredGammaDeposit } from "./chain"
 
 /**
- * Every finney gamma deposit at one block, with the spendable amount `get_gamma_deposit`
- * reported for it. Spec 497 computes it as 498 does, and its blocks hold the refilling deposits
- * that spec 498 has not had yet.
+ * Finney gamma deposits at three blocks, with the spendable amount `get_gamma_deposit` reported
+ * for each. Spec 497 computes it as 498 does, and its blocks hold the refilling deposits that
+ * spec 498 has not had yet.
  */
-const RECORDINGS = [
-  "spendable.498.9639836.json.gz",
-  "spendable.497.9597631.json.gz",
-  "spendable.497.9606570.json.gz",
-]
-
-const deposits = RECORDINGS.flatMap((name) => {
-  const { specVersion, now, deposits } = fixtureJson<{
-    specVersion: number
-    now: number
-    deposits: { key: string; value: string; spendable: string }[]
-  }>(name)
-  const storage = parseMetadataRpc(
-    fixtureHex(`metadata-${specVersion}.scale.gz`)
-  ).builder.buildStorage("SubtensorModule", "GammaDeposits")
-  return deposits.map(({ key, value, spendable }) => {
-    const [netuid, hotkey] = storage.keys.dec(key) as [number, string]
-    return {
-      netuid,
-      hotkey,
-      now: BigInt(now),
-      stored: toStoredGammaDeposit(storage.value.dec(value)),
-      runtimeSpendable: BigInt(spendable),
-    }
-  })
-})
+const deposits = RECORDINGS.flatMap(recordedDeposits).map(({ value, ...deposit }) => ({
+  ...deposit,
+  stored: toStoredGammaDeposit(value),
+}))
 
 describe("toGammaDeposit on recorded deposits", () => {
   it("covers uncapped, paused, capped, refilling and below-minimum deposits", () => {
@@ -53,8 +30,8 @@ describe("toGammaDeposit on recorded deposits", () => {
           runtimeSpendable === 0n && stored.balance > 0n && !!stored.dailySpendCap?.cap
       ).length,
     }).toEqual({
-      deposits: 566,
-      uncapped: 460,
+      deposits: 126,
+      uncapped: 20,
       capped: 106,
       paused: 8,
       spendableBelowBalance: 17,

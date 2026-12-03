@@ -10,7 +10,7 @@ import {
 } from "@talismn/scale"
 import { Bytes, Option } from "scale-ts"
 
-import { fixtureHex, fixtureJson, type StorageChangeSet } from "./index"
+import { fixtureHex, fixtureJson } from "./index"
 
 export const AT = "0x2222222222222222222222222222222222222222222222222222222222222222"
 
@@ -37,52 +37,64 @@ const FUNDED_KEYS_PREFIX = getStorageKeyPrefix(PALLET, "ColdkeyGammaHotkeys")
 const OWNER_PREFIX = getStorageKeyPrefix(PALLET, "Owner")
 const HELD_PREFIX = getStorageKeyPrefix(PALLET, "GammaBalances")
 
-const recordedCall = parseMetadataRpc(fixtureHex("metadata-497.scale.gz")).builder.buildRuntimeCall(
-  "GammaRuntimeApi",
-  "get_gamma_deposits_for_coldkey"
-)
+/** Finney gamma recorded at three blocks by `apps/balances-bench/src/gammaFixtures.ts` */
+export const RECORDINGS = [
+  "gamma.497.9597631.json.gz",
+  "gamma.497.9606570.json.gz",
+  "gamma.498.9639836.json.gz",
+] as const
 
-/** The block the spec 497 responses were recorded at */
-export const RECORDED_BLOCK = 9597631n
+type Recording = {
+  now: number
+  deposits: { key: string; value: string; spendable: string }[]
+  owners: [string, string | null][]
+}
 
-/** The deposits in a recorded `get_gamma_deposits_for_coldkey` response of spec 497 */
-export const recordedDeposits = (coldkey: string): ChainDeposit[] =>
-  (
-    recordedCall.value.dec(fixtureHex(`497.${coldkey}.bin.gz`)) as {
-      netuid: number
-      hotkey: string
-      deposit: {
-        coldkey: string
-        balance: bigint
-        daily_spend_cap?: { cap: bigint; bucket: [bigint, bigint] }
-      }
-    }[]
-  ).map(({ netuid, hotkey, deposit }) => ({
-    netuid,
-    hotkey,
-    coldkey: deposit.coldkey,
-    balance: deposit.balance,
-    cap: deposit.daily_spend_cap?.cap,
-    bucket: deposit.daily_spend_cap?.bucket,
-  }))
+type StoredValue = {
+  coldkey: string
+  balance: bigint
+  daily_spend_cap?: { cap: bigint; bucket: [bigint, bigint] }
+}
 
-/** The key owners recorded with the deposits of these coldkeys, by key */
-export const recordedOwnerLinks = (coldkeys: string[]): Record<string, string> =>
-  Object.fromEntries(
-    coldkeys.flatMap((coldkey) =>
-      fixtureJson<StorageChangeSet[]>(`497.${coldkey}.owners.json.gz`)[0].changes.flatMap(
-        ([key, value]) =>
-          value
-            ? [
-                [
-                  (ownerStorage.keys.dec(key) as [string])[0],
-                  ownerStorage.value.dec(value) as string,
-                ],
-              ]
-            : []
+/** The deposits a recording kept, each with the spendable amount the runtime reported for it */
+export const recordedDeposits = (name: (typeof RECORDINGS)[number]) => {
+  const { now, deposits } = fixtureJson<Recording>(name)
+  return deposits.map(({ key, value, spendable }) => {
+    const [netuid, hotkey] = depositStorage.keys.dec(key) as [number, string]
+    return {
+      netuid,
+      hotkey,
+      now: BigInt(now),
+      value: depositStorage.value.dec(value) as StoredValue,
+      runtimeSpendable: BigInt(spendable),
+    }
+  })
+}
+
+/** The chain as a recording holds it: its deposits, its key owners and its block number */
+export const recordedChain = (name: (typeof RECORDINGS)[number]) => {
+  const { now, owners } = fixtureJson<Recording>(name)
+  return {
+    deposits: recordedDeposits(name).map(
+      ({ netuid, hotkey, value: { coldkey, balance, daily_spend_cap } }): ChainDeposit => ({
+        netuid,
+        hotkey,
+        coldkey,
+        balance,
+        cap: daily_spend_cap?.cap,
+        bucket: daily_spend_cap?.bucket,
+      })
+    ),
+    owners: Object.fromEntries(
+      owners.flatMap(([key, value]) =>
+        value
+          ? [[(ownerStorage.keys.dec(key) as [string])[0], ownerStorage.value.dec(value) as string]]
+          : []
       )
-    )
-  )
+    ),
+    blockNumber: BigInt(now),
+  }
+}
 
 export const metadataAtVersion = (name: string) =>
   toHex(Option(Bytes()).enc(fromHex(fixtureHex(name))))
