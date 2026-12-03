@@ -145,7 +145,11 @@ const getLegSpend = (
       getAdditionalFeePlanck(leg.fees, holding.tokenId, holding.decimals)
     )
   if (leg.fromTokenId === holding.tokenId) return 0n
-  return sumPlanck(leg.fees.filter(isPaidOnTop), holding.tokenId, holding.decimals)
+  return sumPlanck(
+    leg.fees.filter(isPaidOnTop).map((fee) => ({ ...fee, amount: fee.reserve ?? fee.amount })),
+    holding.tokenId,
+    holding.decimals
+  )
 }
 
 /** The first holding, in the given order, that cannot pay what the route spends from it */

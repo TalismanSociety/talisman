@@ -543,21 +543,49 @@ const getAdditionalNativeFeeWei = (
 /** The live gas price of each EVM network a set of routes pays gas on, keyed by LI.FI chain id */
 type GasPrices = ReadonlyMap<number, bigint>
 
+const GAS_PRICE_TIMEOUT_MS = 2_000
+
+const isPricedInGasUnits = (gas: lifiSdk.GasCost) =>
+  gas.token.address === zeroAddress && BigInt(gas.estimate || 0) > 0n
+
+const readGasPrice = async (env: SwapEnv, chainId: number, signal?: AbortSignal) => {
+  const client = await env.findEvmClient(String(chainId))
+  if (!client) return null
+  return new Promise<bigint | null>((resolve, reject) => {
+    const giveUp = () => resolve(null)
+    const timer = setTimeout(giveUp, GAS_PRICE_TIMEOUT_MS)
+    signal?.addEventListener("abort", giveUp, { once: true })
+    client
+      .getGasPrice()
+      .then(resolve, reject)
+      .finally(() => {
+        clearTimeout(timer)
+        signal?.removeEventListener("abort", giveUp)
+      })
+  })
+}
+
 /**
  * LI.FI prices gas on Ethereum well above the network's own price (35 gwei when the network asked 7),
  * which overstates the gas of every route there and lets it outweigh their outputs.
  */
-const getLiveGasPrices = async (env: SwapEnv, routes: lifiSdk.Route[]): Promise<GasPrices> => {
+const getLiveGasPrices = async (
+  env: SwapEnv,
+  routes: lifiSdk.Route[],
+  signal?: AbortSignal
+): Promise<GasPrices> => {
   const chainIds = new Set(
     routes.flatMap((route) =>
-      route.steps.flatMap((step) => (step.estimate.gasCosts ?? []).map((gas) => gas.token.chainId))
+      route.steps.flatMap((step) =>
+        (step.estimate.gasCosts ?? []).filter(isPricedInGasUnits).map((gas) => gas.token.chainId)
+      )
     )
   )
   const prices = await Promise.all(
     [...chainIds].map(async (chainId) => {
       try {
-        const client = await env.findEvmClient(String(chainId))
-        return client ? ([chainId, await client.getGasPrice()] as const) : null
+        const price = await readGasPrice(env, chainId, signal)
+        return price === null ? null : ([chainId, price] as const)
       } catch (err) {
         log.warn(`Could not read the gas price of network ${chainId}`, err)
         return null
@@ -569,7 +597,9 @@ const getLiveGasPrices = async (env: SwapEnv, routes: lifiSdk.Route[]): Promise<
 
 const gasCostAtLivePrice = (gas: lifiSdk.GasCost, gasPrices: GasPrices) => {
   const price = gasPrices.get(gas.token.chainId)
-  return price !== undefined && gas.estimate ? (BigInt(gas.estimate) * price).toString() : undefined
+  return price !== undefined && isPricedInGasUnits(gas)
+    ? (BigInt(gas.estimate) * price).toString()
+    : undefined
 }
 
 /**
@@ -593,10 +623,12 @@ const stepFees = async (
     })) ?? []
   )
   for (const gas of step.estimate.gasCosts ?? []) {
+    const quoted = BigNumber(gas.amount).times(10 ** -gas.token.decimals)
+    const live = gasCostAtLivePrice(gas, gasPrices)
+    const amount = live === undefined ? quoted : BigNumber(live).times(10 ** -gas.token.decimals)
     fees.push({
-      amount: BigNumber(gasCostAtLivePrice(gas, gasPrices) ?? gas.amount).times(
-        10 ** -gas.token.decimals
-      ),
+      amount,
+      reserve: BigNumber.max(amount, quoted),
       name: "Gas",
       gas: true,
       tokenId: await feeTokenId(env, gas.token),
@@ -711,7 +743,7 @@ const quoteRoutes = async (
   const routes = await getRoutes(env, params, slippage, talismanFee ?? 0, request, signal)
   if (!routes || signal?.aborted) return null
 
-  const gasPrices = await getLiveGasPrices(env, routes.routes)
+  const gasPrices = await getLiveGasPrices(env, routes.routes, signal)
   if (signal?.aborted) return null
 
   const quotes = await Promise.allSettled(

@@ -1,4 +1,4 @@
-import type { LiFiStep, Route, RoutesResponse, Token } from "@lifi/types"
+import type { GasCost, LiFiStep, Route, RoutesResponse, Token } from "@lifi/types"
 import { of } from "rxjs"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { getShortfall } from "../../hooks/quote-sorting"
@@ -575,7 +575,7 @@ describe("LI.FI gas", () => {
 
   it("keeps LI.FI's gas cost when it is not a native amount of gas units", async () => {
     mockGetGasPrice.mockResolvedValue(6_842_300_000n)
-    const withGas = (gas: Partial<LiFiStep["estimate"]["gasCosts"][number]>) => {
+    const withGas = (gas: Partial<GasCost>) => {
       const quoted = relayGas()
       const [cost] = quoted.steps[0].estimate.gasCosts ?? []
       quoted.steps[0].estimate.gasCosts = [{ ...cost, ...gas }]
