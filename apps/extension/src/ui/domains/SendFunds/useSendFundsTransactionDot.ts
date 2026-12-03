@@ -183,7 +183,8 @@ const usePayload = ({
       method,
       tip,
       receivingRecipient?.receivingAddress,
-      registration,
+      registration?.status,
+      registration?.status === "unregistered" ? String(registration.deposit) : null,
     ],
     queryFn: async () => {
       if (!token?.networkId || network?.platform !== "polkadot" || !from || !to || !sapi || !method)
