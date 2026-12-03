@@ -72,13 +72,13 @@ export const useSendFundsTransactionDot = ({
     to: to as string,
     tip: qTip.data ?? "0",
     receivingRecipient,
-    registration: qRegistration.data,
+    registration: qRegistration.error ? null : qRegistration.data,
   }
 
   const qRegistrationFeePayload = usePayload({
     ...payloadInputs,
     sapi: isRegistering ? qSapi?.data : null,
-    value: balance?.transferable.planck.toString(),
+    value: isRegistering ? balance?.transferable.planck.toString() : undefined,
     method: "keep-alive",
   })
   const qRegistrationFee = useEstimateFee({
