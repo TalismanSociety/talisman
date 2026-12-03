@@ -546,7 +546,7 @@ type GasPrices = ReadonlyMap<number, bigint>
 const GAS_PRICE_TIMEOUT_MS = 2_000
 
 const isPricedInGasUnits = (gas: lifiSdk.GasCost) =>
-  gas.token.address === zeroAddress && BigInt(gas.estimate || 0) > 0n
+  gas.token.address === zeroAddress && /^\d+$/.test(gas.estimate) && BigInt(gas.estimate) > 0n
 
 const readGasPrice = async (env: SwapEnv, chainId: number, signal?: AbortSignal) => {
   const client = await env.findEvmClient(String(chainId))
