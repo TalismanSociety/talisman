@@ -11,6 +11,10 @@ export type RecipientRegistration =
 
 type StoredRegistration = { descriptor: Parameters<typeof isSameDescriptor>[0] }
 
+class RecipientRefusedError extends Error {}
+
+const MAX_RETRIES = 3
+
 export const useRecipientRegistration = (
   sapi: ScaleApi | null | undefined,
   recipient: ReceivingRecipient | null | undefined
@@ -22,18 +26,8 @@ export const useRecipientRegistration = (
     queryFn: async (): Promise<RecipientRegistration | null> => {
       if (!sapi || !recipient) return null
 
-      const record = await sapi.getStorage<StoredRegistration | null>(
-        "HashedAccounts",
-        recipient.kind === "hashed" ? "Accounts" : "MlDsaAccounts",
-        [recipient.address]
-      )
-      if (record) {
-        if (!isSameDescriptor(record.descriptor, recipient))
-          throw new Error(
-            t("This receiving address doesn't match the account registered on the network")
-          )
-        return { status: "registered" }
-      }
+      if (!sapi.hasConstant("HashedAccounts", "RegistrationDeposit"))
+        throw new RecipientRefusedError(t("This network doesn't support receiving addresses"))
 
       const enabled = await sapi.getStorage<boolean | null>(
         "AdminUtils",
@@ -41,11 +35,26 @@ export const useRecipientRegistration = (
         []
       )
       if (!enabled)
-        throw new Error(t("This network doesn't accept new account registrations right now"))
+        throw new RecipientRefusedError(
+          t("This network doesn't accept transfers to receiving addresses right now")
+        )
 
-      return { status: "unregistered", deposit: await getRegistrationDeposit(sapi) }
+      const record = await sapi.getStorage<StoredRegistration | null>(
+        "HashedAccounts",
+        recipient.kind === "hashed" ? "Accounts" : "MlDsaAccounts",
+        [recipient.address]
+      )
+      if (!record) return { status: "unregistered", deposit: await getRegistrationDeposit(sapi) }
+
+      if (!isSameDescriptor(record.descriptor, recipient))
+        throw new RecipientRefusedError(
+          t("This receiving address doesn't match the account registered on the network")
+        )
+      return { status: "registered" }
     },
     enabled: !!sapi && !!recipient,
     refetchInterval: 12_000,
+    retry: (failureCount, error) =>
+      !(error instanceof RecipientRefusedError) && failureCount < MAX_RETRIES,
   })
 }
