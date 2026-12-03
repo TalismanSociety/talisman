@@ -175,12 +175,10 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
                   message: t("This recovery phrase already has a quantum-resistant account."),
                 })
               return true
-            } catch {
+            } catch (err) {
               return ctx.createError({
                 path: "mnemonicId",
-                message: t(
-                  "This recovery phrase has 12 words. Quantum-resistant accounts need a 24-word phrase."
-                ),
+                message: getErrorMessage(err, t("Unable to check this recovery phrase")),
               })
             }
           }

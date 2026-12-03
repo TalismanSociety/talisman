@@ -1,5 +1,5 @@
 import { IS_FIREFOX } from "@common/constants"
-import { isBittensorNetworkId } from "@core/domains/bittensor/constants"
+import { isBittensorNetworkId } from "@core/domains/bittensor/exports"
 import { isAccountPlatformCompatibleWithNetwork } from "@talismn/chaindata-provider"
 import type { AccountPlatform } from "@talismn/crypto"
 import { ChainIcon, EyePlusIcon, FilePlusIcon, InfoIcon, PlusIcon } from "@talismn/icons"
