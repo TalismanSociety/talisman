@@ -248,7 +248,7 @@ describe("requestAccessToken", () => {
         new Response(JSON.stringify({ accessToken: "jwt-999", expiresIn: 300 }), { status: 200 })
       )
 
-    const result = await requestAccessToken("inst-1", privHex)
+    const result = await requestAccessToken("inst-1", privHex, Date.now())
 
     expect(result).toEqual({ accessToken: "jwt-999", expiresIn: 300 })
 
@@ -275,7 +275,7 @@ describe("requestAccessToken", () => {
         new Response(JSON.stringify({ accessToken: "jwt", expiresIn: 60 }), { status: 200 })
       )
 
-    await requestAccessToken("inst-verify", privHex)
+    await requestAccessToken("inst-verify", privHex, Date.now())
 
     const body = JSON.parse(
       ((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0][1] as RequestInit)
@@ -306,7 +306,7 @@ describe("requestAccessToken", () => {
         new Response(JSON.stringify({ message: "invalid signature" }), { status: 401 })
       )
 
-    await expect(requestAccessToken("inst-1", bytesToHex(priv))).rejects.toThrow(
+    await expect(requestAccessToken("inst-1", bytesToHex(priv), Date.now())).rejects.toThrow(
       "Gandalf token request failed (401): invalid signature"
     )
   })
@@ -321,7 +321,7 @@ describe("requestAccessToken", () => {
       .mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }))
 
     await expect(
-      requestAccessToken("inst-1", bytesToHex(ed25519.utils.randomSecretKey()))
+      requestAccessToken("inst-1", bytesToHex(ed25519.utils.randomSecretKey()), Date.now())
     ).rejects.toThrow(ZodError)
   })
 
@@ -329,7 +329,11 @@ describe("requestAccessToken", () => {
     globalThis.fetch = vi
       .fn()
       .mockResolvedValue(new Response(JSON.stringify(body), { status, headers }))
-    return requestAccessToken("inst-1", bytesToHex(ed25519.utils.randomSecretKey())).then(
+    return requestAccessToken(
+      "inst-1",
+      bytesToHex(ed25519.utils.randomSecretKey()),
+      Date.now()
+    ).then(
       () => {
         throw new Error("expected the token request to fail")
       },
@@ -354,6 +358,55 @@ describe("requestAccessToken", () => {
     const error = await failWith(429, { retryAfter: 60 }, { "Retry-After": " " })
 
     expect(error).toMatchObject({ status: 429, retryAfter: 60 })
+  })
+
+  it.each([
+    [
+      "names a lost install by its message alone, as today's server does",
+      { error: "unauthorized", message: "Install not found" },
+      { code: "install_not_found" },
+    ],
+    [
+      "names a lost install by its code",
+      { error: "unauthorized", code: "install_not_found", message: "Install not found" },
+      { code: "install_not_found" },
+    ],
+    [
+      "carries the server's clock with a timestamp rejection",
+      {
+        error: "unauthorized",
+        code: "timestamp_out_of_range",
+        message: "x",
+        serverTime: 1_800_000_000,
+      },
+      { code: "timestamp_out_of_range", serverTimeMs: 1_800_000_000_000 },
+    ],
+  ])("%s", async (_, body, rejection) => {
+    const error = await failWith(401, body)
+
+    expect(error.rejection).toEqual(rejection)
+  })
+
+  it.each([
+    ["a timestamp rejection without the server's clock", 401, { code: "timestamp_out_of_range" }],
+    [
+      "a timestamp rejection with a clock it cannot read",
+      401,
+      { code: "timestamp_out_of_range", serverTime: "soon" },
+    ],
+    [
+      "an invalid signature",
+      401,
+      { code: "invalid_signature", message: "Invalid signature or timestamp" },
+    ],
+    ["a reused nonce", 401, { code: "nonce_reused", message: "Nonce already used" }],
+    ["a lost install outside a 401", 404, { message: "Install not found" }],
+    ["a body that is not an object", 401, "Install not found"],
+  ])("gives no way to recover from %s", async (_, status, body) => {
+    const error = await failWith(status, body)
+
+    expect(error).toMatchObject({ status })
+    expect(error.rejection).toBeUndefined()
   })
 
   it("ignores a Retry-After it cannot use", async () => {

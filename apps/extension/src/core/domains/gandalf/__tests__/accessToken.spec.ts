@@ -4,19 +4,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { ExtensionStore } from "../../../handlers/stores"
 import { bytesToHex } from "../client"
+import type { GandalfStoreData } from "../store"
 
 const mocks = vi.hoisted(() => ({
   store: { get: vi.fn(), set: vi.fn() },
   registerInstall: vi.fn(),
   requestAccessToken: vi.fn(),
+  realClient: null as typeof import("../client") | null,
 }))
 
 vi.mock("../store", () => ({ gandalfStore: mocks.store }))
-vi.mock("../client", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../client")>()),
-  registerInstall: mocks.registerInstall,
-  requestAccessToken: mocks.requestAccessToken,
-}))
+vi.mock("../client", async (importOriginal) => {
+  mocks.realClient = await importOriginal<typeof import("../client")>()
+  return {
+    ...mocks.realClient,
+    registerInstall: mocks.registerInstall,
+    requestAccessToken: mocks.requestAccessToken,
+  }
+})
 vi.mock("@common/log", () => ({ log: { debug: vi.fn(), error: vi.fn(), warn: vi.fn() } }))
 
 const TTL_S = 300
@@ -40,10 +45,10 @@ let sent: { token: string; atMs: number }[]
 async function importFresh() {
   vi.resetModules()
   const { getAccessToken } = await import("../accessToken")
-  const { proofOfWorkSolves$ } = await import("../registration")
+  const { registrations$ } = await import("../registration")
   const { GandalfRequestError } = await import("../client")
   const { GandalfHandler } = await import("../handler")
-  return { getAccessToken, proofOfWorkSolves$, GandalfRequestError, GandalfHandler }
+  return { getAccessToken, registrations$, GandalfRequestError, GandalfHandler }
 }
 
 beforeEach(() => {
@@ -460,16 +465,18 @@ describe("registration", () => {
       privateKeyHex: "ccdd",
       proofOfWork: { durationMs: 1234, difficulty: 18 },
     })
-    const { getAccessToken, proofOfWorkSolves$ } = await importFresh()
-    const solves: unknown[] = []
-    proofOfWorkSolves$.subscribe((solve) => solves.push(solve))
+    const { getAccessToken, registrations$ } = await importFresh()
+    const registrations: unknown[] = []
+    registrations$.subscribe((registration) => registrations.push(registration))
 
     await expect(getAccessToken()).resolves.toBe("jwt-1")
 
     expect(mocks.registerInstall).toHaveBeenCalledTimes(1)
     expect(mocks.store.set).toHaveBeenCalledWith({ installId: "new-inst", privateKeyHex: "ccdd" })
-    expect(mocks.requestAccessToken).toHaveBeenCalledWith("new-inst", "ccdd")
-    expect(solves).toEqual([{ durationMs: 1234, difficulty: 18 }])
+    expect(mocks.requestAccessToken).toHaveBeenCalledWith("new-inst", "ccdd", Date.now())
+    expect(registrations).toEqual([
+      { proofOfWork: { durationMs: 1234, difficulty: 18 }, replacesLostInstall: false },
+    ])
   })
 
   it("keeps credentials that appeared while registration was in flight", async () => {
@@ -486,7 +493,7 @@ describe("registration", () => {
     await expect(getAccessToken()).resolves.toBe("jwt-1")
 
     expect(mocks.store.set).not.toHaveBeenCalled()
-    expect(mocks.requestAccessToken).toHaveBeenCalledWith("seeded-inst", "1122")
+    expect(mocks.requestAccessToken).toHaveBeenCalledWith("seeded-inst", "1122", Date.now())
   })
 
   it("does not register when credentials exist", async () => {
@@ -495,5 +502,172 @@ describe("registration", () => {
     await expect(getAccessToken()).resolves.toBe("jwt-1")
 
     expect(mocks.registerInstall).not.toHaveBeenCalled()
+  })
+})
+
+describe("recovery from a rejected token request", () => {
+  const MAX_SKEW_S = 240
+
+  let gandalf: {
+    sendsCodes: boolean
+    knownInstalls: Set<string>
+    forgetsNewInstalls: boolean
+    misreportsServerTimeS: number
+    rejectsAll: { code: string; message: string } | null
+    registrations: number
+    tokenRequests: { installId: string; timestamp: number }[]
+  }
+  let stored: GandalfStoreData
+
+  const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
+
+  const unauthorised = (code: string, message: string, extra: object = {}) =>
+    reply(401, { error: "unauthorized", message, ...(gandalf.sendsCodes && { code, ...extra }) })
+
+  const fakeGandalf = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input)).pathname
+    if (path === "/v1/challenge") return reply(200, { challenge: "c", difficulty: 0, expiresAt: 0 })
+    if (path === "/v1/install/register") {
+      const installId = `inst-${++gandalf.registrations + 1}`
+      if (!gandalf.forgetsNewInstalls) gandalf.knownInstalls.add(installId)
+      return reply(200, { installId })
+    }
+    const { installId, timestamp } = JSON.parse(String(init?.body))
+    gandalf.tokenRequests.push({ installId, timestamp: Number(timestamp) })
+    const serverTime = Math.floor(trueNow() / SECOND)
+    if (!gandalf.knownInstalls.has(installId))
+      return unauthorised("install_not_found", "Install not found")
+    if (Math.abs(Number(timestamp) - serverTime) > MAX_SKEW_S)
+      return unauthorised("timestamp_out_of_range", "Invalid signature or timestamp", {
+        serverTime: serverTime + gandalf.misreportsServerTimeS,
+      })
+    if (gandalf.rejectsAll) return unauthorised(gandalf.rejectsAll.code, gandalf.rejectsAll.message)
+    return reply(200, { accessToken: `jwt-${gandalf.tokenRequests.length}`, expiresIn: TTL_S })
+  }
+
+  const skewClientClock = (ms: number) => {
+    vi.setSystemTime(Date.now() + ms)
+    trueOffsetMs -= ms
+  }
+
+  const tokenRequestInstalls = () => gandalf.tokenRequests.map(({ installId }) => installId)
+
+  beforeEach(() => {
+    gandalf = {
+      sendsCodes: true,
+      knownInstalls: new Set(["inst-1"]),
+      forgetsNewInstalls: false,
+      misreportsServerTimeS: 0,
+      rejectsAll: null,
+      registrations: 0,
+      tokenRequests: [],
+    }
+    stored = { installId: "inst-1", privateKeyHex: bytesToHex(ed25519.utils.randomSecretKey()) }
+    mocks.store.get.mockImplementation(async () => stored)
+    mocks.store.set.mockImplementation(async (data: Partial<GandalfStoreData>) => {
+      stored = { ...stored, ...data }
+    })
+    mocks.registerInstall.mockImplementation(() => mocks.realClient?.registerInstall())
+    mocks.requestAccessToken.mockImplementation(
+      (...args: Parameters<typeof import("../client").requestAccessToken>) =>
+        mocks.realClient?.requestAccessToken(...args)
+    )
+    vi.stubGlobal("fetch", vi.fn(fakeGandalf))
+  })
+
+  it.each([
+    ["today's server, which says so only in its message", false],
+    ["a server that sends a code", true],
+  ])("registers again when %s that it lost the install", async (_, sendsCodes) => {
+    gandalf.sendsCodes = sendsCodes
+    gandalf.knownInstalls.clear()
+    const { getAccessToken, registrations$ } = await importFresh()
+    const registrations: { replacesLostInstall: boolean }[] = []
+    registrations$.subscribe((registration) => registrations.push(registration))
+
+    await expect(read(getAccessToken)).resolves.toBe("jwt-2")
+    expect(registrations).toMatchObject([{ replacesLostInstall: true }])
+
+    expect(tokenRequestInstalls()).toEqual(["inst-1", "inst-2"])
+    expect(stored.installId).toBe("inst-2")
+    await vi.advanceTimersByTimeAsync(5 * MINUTE)
+    await expect(read(getAccessToken)).resolves.toBe("jwt-3")
+    expect(gandalf.registrations).toBe(1)
+  })
+
+  it("registers again at most once per acquisition, then backs off", async () => {
+    gandalf.knownInstalls.clear()
+    gandalf.forgetsNewInstalls = true
+    const { getAccessToken } = await importFresh()
+
+    const results = await readEverySecond(getAccessToken, 5 * 60)
+
+    expect(results.every((result) => result instanceof Error)).toBe(true)
+    expect(gandalf.registrations).toBe(10)
+    expect(gandalf.tokenRequests).toHaveLength(20)
+  })
+
+  it("signs with the server's clock after a timestamp rejection and keeps it", async () => {
+    skewClientClock(-60 * MINUTE)
+    const { getAccessToken } = await importFresh()
+
+    await expect(read(getAccessToken)).resolves.toBe("jwt-2")
+    await vi.advanceTimersByTimeAsync(5 * MINUTE)
+    await expect(read(getAccessToken)).resolves.toBe("jwt-3")
+
+    expect(gandalf.tokenRequests).toHaveLength(3)
+    const lastSignedAt = gandalf.tokenRequests[2].timestamp * SECOND
+    expect(Math.abs(lastSignedAt - trueNow())).toBeLessThan(2 * SECOND)
+    expect(gandalf.registrations).toBe(0)
+  })
+
+  it("follows the server's clock when it moves in either direction", async () => {
+    skewClientClock(30 * MINUTE)
+    const { getAccessToken } = await importFresh()
+    await expect(read(getAccessToken)).resolves.toBe("jwt-2")
+
+    await vi.advanceTimersByTimeAsync(5 * MINUTE)
+    skewClientClock(-90 * MINUTE)
+    await expect(read(getAccessToken)).resolves.toBe("jwt-4")
+    expect(gandalf.tokenRequests).toHaveLength(4)
+  })
+
+  it("retries a timestamp rejection once per acquisition, then backs off", async () => {
+    skewClientClock(-60 * MINUTE)
+    gandalf.misreportsServerTimeS = 3600
+    const { getAccessToken } = await importFresh()
+
+    const results = await readEverySecond(getAccessToken, 5 * 60)
+
+    expect(results.every((result) => result instanceof Error)).toBe(true)
+    expect(gandalf.tokenRequests).toHaveLength(20)
+  })
+
+  it("backs off without a retry when today's server rejects a skewed clock", async () => {
+    gandalf.sendsCodes = false
+    skewClientClock(-60 * MINUTE)
+    const { getAccessToken } = await importFresh()
+
+    const results = await readEverySecond(getAccessToken, 5 * 60)
+
+    expect(results.every((result) => result instanceof Error)).toBe(true)
+    expect(gandalf.tokenRequests).toHaveLength(10)
+    expect(gandalf.registrations).toBe(0)
+  })
+
+  it.each([
+    { code: "invalid_signature", message: "Invalid signature or timestamp" },
+    { code: "nonce_reused", message: "Nonce already used" },
+    { code: "a_code_we_do_not_know", message: "Something else" },
+  ])("backs off without a retry on $code", async (rejection) => {
+    gandalf.rejectsAll = rejection
+    const { getAccessToken } = await importFresh()
+
+    const results = await readEverySecond(getAccessToken, 5 * 60)
+
+    expect(results.every((result) => result instanceof Error)).toBe(true)
+    expect(gandalf.tokenRequests).toHaveLength(10)
+    expect(gandalf.registrations).toBe(0)
+    expect(stored.installId).toBe("inst-1")
   })
 })
