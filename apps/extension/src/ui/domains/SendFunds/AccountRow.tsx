@@ -1,4 +1,3 @@
-import type { AccountType } from "@core/domains/keyring/exports"
 import type { Balance } from "@talismn/balances"
 import type { Token } from "@talismn/chaindata-provider"
 import { XIcon } from "@talismn/icons"
@@ -16,7 +15,6 @@ import { Tokens } from "../Asset/Tokens"
 
 type AccountRowAccount = {
   address: string
-  type?: AccountType
   name?: string
   genesisHash?: `0x${string}` | null
   balance?: Balance | undefined

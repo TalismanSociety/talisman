@@ -1,4 +1,3 @@
-import type { AccountType } from "@core/domains/keyring/exports"
 import type { Balance } from "@talismn/balances"
 import type { Token } from "@talismn/chaindata-provider"
 import { CheckCircleIcon } from "@talismn/icons"
@@ -19,7 +18,6 @@ import { Tokens } from "../../Asset/Tokens"
 
 export type NomPoolBondAccount = {
   address: string
-  type?: AccountType
   name?: string
   genesisHash?: `0x${string}` | null
   balance?: Balance
