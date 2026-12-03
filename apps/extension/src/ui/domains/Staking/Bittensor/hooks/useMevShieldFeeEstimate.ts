@@ -7,9 +7,6 @@ import { useGetFeeEstimate } from "@ui/domains/Staking/shared/useGetFeeEstimate"
 // 16 (keyHash) + 2 (kemLen) + 1088 (kemCt) + 24 (nonce) + 16 (AEAD tag)
 const MEV_SHIELD_ENCRYPTION_OVERHEAD = 1146
 
-// Approximate overhead for a signed extrinsic (version, address, signature, era, nonce, tip, mode)
-const SIGNED_EXTRINSIC_OVERHEAD = 110
-
 /**
  * The outer MEV Shield wrapper transaction (`MevShield.submit_encrypted`) of an inner payload,
  * with a dummy ciphertext of the size the inner one encrypts to, so the on-chain weight
@@ -20,9 +17,8 @@ const getMevShieldOuterPayload = async (
   address: string,
   innerPayload: SignerPayloadJSON
 ) => {
-  const innerMethodBytes = (innerPayload.method.length - 2) / 2
   const ciphertextSize =
-    MEV_SHIELD_ENCRYPTION_OVERHEAD + innerMethodBytes + SIGNED_EXTRINSIC_OVERHEAD
+    MEV_SHIELD_ENCRYPTION_OVERHEAD + (await sapi.getSignedTransactionLength(innerPayload))
 
   const { payload } = await sapi.getExtrinsicPayload(
     "MevShield",

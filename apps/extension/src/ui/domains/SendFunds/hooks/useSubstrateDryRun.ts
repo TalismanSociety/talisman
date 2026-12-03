@@ -4,6 +4,7 @@ import type { polkadot, polkadotAssetHub } from "@polkadot-api/descriptors"
 import { getScaleApi } from "@talismn/sapi"
 import { useQuery } from "@tanstack/react-query"
 import { api } from "@ui/api"
+import { getWalletSapiConnector } from "@ui/hooks/sapi/getWalletSapiConnector"
 import { getNetworkByGenesisHash$, getToken$ } from "@ui/state/chaindata"
 import { firstValueFrom } from "rxjs"
 
@@ -45,12 +46,7 @@ const getSapiFromSignerPayloadJSON = async (jsonPayload: SignerPayloadJSON | nul
   if (!metadataRpc) return null
 
   return getScaleApi(
-    {
-      chainId: chain.id,
-      send: (...args) => api.subSend(chain.id, ...args),
-      submit: api.subSubmit,
-      submitWithBittensorMevShield: api.subSubmitWithBittensorMevShield,
-    },
+    getWalletSapiConnector(chain.id),
     metadataRpc,
     token,
     chain.hasCheckMetadataHash,
