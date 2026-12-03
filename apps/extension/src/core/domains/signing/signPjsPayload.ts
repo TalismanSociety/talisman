@@ -100,7 +100,6 @@ export const signPjsPayload = async (
   options?: {
     /** chaindata override forcing the signature type prefix on/off (LAOS signing quirk) */
     hasExtrinsicSignatureTypePrefix?: boolean
-    /** the key generation a rotating quantum-resistant account signs with */
     mlDsaGeneration?: bigint
   }
 ): Promise<SignPjsPayloadResult> => {

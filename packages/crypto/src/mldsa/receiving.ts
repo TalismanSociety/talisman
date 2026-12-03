@@ -22,14 +22,12 @@ const isRotatingMlDsaDescriptor = (descriptor: Uint8Array) =>
   descriptor[1] === MLDSA_ROTATING_PROFILE &&
   descriptor.subarray(2).some((byte) => byte !== 0)
 
-/** The `tao_` address a rotating quantum-resistant account receives with */
 export const encodeMlDsaReceivingAddress = (descriptor: Uint8Array) => {
   if (!isRotatingMlDsaDescriptor(descriptor))
     throw new Error("Not a rotating quantum-resistant account descriptor")
   return `${PREFIX}${base64urlnopad.encode(Uint8Array.from([...descriptor, ...checksum(descriptor)]))}`
 }
 
-/** The descriptor of a rotating quantum-resistant account from its `tao_` address */
 export const decodeMlDsaReceivingAddress = (address: string) => {
   if (!address.startsWith(PREFIX)) throw new Error("Not a quantum-resistant receiving address")
   const encoded = address.slice(PREFIX.length)

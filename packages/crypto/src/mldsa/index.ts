@@ -126,7 +126,6 @@ export const getFixedMlDsaKey = (master: Uint8Array, index: number): MlDsaKey =>
   }
 }
 
-/** The key that signs at `generation`, committing to the key of the next generation */
 export const getRotatingMlDsaKey = (master: Uint8Array, generation: bigint): MlDsaKey => {
   const keySeed = deriveMlDsaKeySeed(master, MLDSA_ROTATING_PROFILE, generation)
   const { publicKey, secretKey } = ml_dsa65.keygen(keySeed)
