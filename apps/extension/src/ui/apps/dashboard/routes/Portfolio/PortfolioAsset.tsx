@@ -19,6 +19,7 @@ import { useDisplayBalances } from "@ui/domains/Portfolio/useDisplayBalances"
 import { usePortfolioNavigation } from "@ui/domains/Portfolio/usePortfolioNavigation"
 import {
   type BalanceSummary,
+  showsAvailable,
   useTokenBalancesSummary,
 } from "@ui/domains/Portfolio/useTokenBalancesSummary"
 import { useNavigateWithQuery } from "@ui/hooks/useNavigateWithQuery"
@@ -64,9 +65,7 @@ const HeaderRow: FC<{
               showTokens
               align="right"
             />
-            {isGammaCredit ? (
-              <div></div>
-            ) : (
+            {showsAvailable(token, summary) ? (
               <Statistics
                 className="h-auto w-auto items-end p-0"
                 title={t("Available")}
@@ -76,6 +75,8 @@ const HeaderRow: FC<{
                 showTokens
                 align="right"
               />
+            ) : (
+              <div></div>
             )}
           </>
         ) : (

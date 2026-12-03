@@ -13,7 +13,7 @@ import type BigNumber from "bignumber.js"
 import { type ReactNode, Suspense } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { BalanceSummary } from "../../useTokenBalancesSummary"
+import { type BalanceSummary, showsAvailable } from "../../useTokenBalancesSummary"
 import { BittensorUnstakeButton } from "../BittensorUnstakeButton"
 import { CopyAddressButton } from "../CopyAddressButton"
 import { GammaSubtotals } from "../GammaDepositSummary"
@@ -124,7 +124,7 @@ export const TokenBalancesList = ({
             <BondButton balances={balances} />
           </div>
           <AssetBalanceCellValue
-            render={!isGammaCredit}
+            render={showsAvailable(token, summary)}
             tokens={summary.availableTokens}
             fiat={summary.availableFiat}
             symbol={symbol}

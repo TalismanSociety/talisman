@@ -63,7 +63,12 @@ const borrowed = (lender: string, balance: string) => ({
 // 1 gamma is 1 USD: in AUD it takes TAO's AUD/USD cross rate
 const GAMMA_RATES = { aud: { price: 1.5 } } as TokenRates
 
-const toBalances = (values: (ReturnType<typeof deposit> | ReturnType<typeof borrowed>)[]) =>
+/** gamma the account holds at no key */
+const held = (amount: string) => ({ type: "free", label: "free", amount })
+
+const toBalances = (
+  values: (ReturnType<typeof deposit> | ReturnType<typeof borrowed> | ReturnType<typeof held>)[]
+) =>
   new Balances([
     new Balance(
       {
@@ -260,5 +265,32 @@ describe("dashboard TokenBalancesDetailRow", () => {
 
     const tag = screen.getByText("5ExmGp…UokHns").parentElement
     expect(tag?.parentElement?.className).toBe("min-w-0 self-center")
+  })
+})
+
+describe("dashboard TokenBalancesList header for gamma credits", () => {
+  const OWN_DEPOSIT = deposit(OPEN_HOTKEY, "154770370", "154770370", null)
+
+  it.each([
+    ["held gamma alone as available", [held("300000000")], ["", "0.3 γSN53A$0.45"]],
+    [
+      "held gamma as available beside deposits as credits",
+      [OWN_DEPOSIT, held("300000000")],
+      ["0.1548 γSN53A$0.23", "0.3 γSN53A$0.45"],
+    ],
+    [
+      "deposits alone as credits, with no available cell",
+      [OWN_DEPOSIT],
+      ["0.1548 γSN53A$0.23", ""],
+    ],
+  ])("shows %s", async (_, values, cells) => {
+    render(<TokenBalances tokenId={token.id} balances={toBalances(values)} />)
+    const header = screen.getByText("SN53 engy credits").closest(".grid")
+
+    await waitFor(() =>
+      expect(
+        [...(header?.children ?? [])].slice(1).map((cell) => textOf(cell as HTMLElement))
+      ).toEqual(cells)
+    )
   })
 })

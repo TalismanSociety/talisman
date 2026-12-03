@@ -17,7 +17,7 @@ import { useTranslation } from "react-i18next"
 import { TokenLogo } from "../../Asset/TokenLogo"
 import { AssetBalanceCellValue } from "../AssetBalanceCellValue"
 import { usePortfolioEarnButton } from "../usePortfolioEarnButton"
-import { useTokenBalancesSummary } from "../useTokenBalancesSummary"
+import { showsAvailable, useTokenBalancesSummary } from "../useTokenBalancesSummary"
 import { getUniswapV2LpTokenTotalValueLocked } from "./getUniswapV2LpTokenTotalValueLocked"
 import { PortfolioNetworksLogoStack } from "./PortfolioNetworksLogoStack"
 import { usePortfolioNetworkIds } from "./usePortfolioNetworkIds"
@@ -106,7 +106,7 @@ export const DashboardAssetRow: FC<{ balances: Balances; noCountUp?: boolean }> 
         </div>
         <div className="flex h-16.5 flex-col items-end justify-center gap-2 text-right">
           <AssetBalanceCellValue
-            render={token.type !== "substrate-gamma"}
+            render={showsAvailable(token, summary)}
             tokens={summary.availableTokens}
             fiat={summary.availableFiat}
             symbol={isUniswapV2LpToken ? "" : token.symbol}
