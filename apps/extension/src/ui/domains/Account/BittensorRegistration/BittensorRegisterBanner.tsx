@@ -6,25 +6,18 @@ import type { FC } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useBittensorRegisterModal } from "./useBittensorRegisterModal"
-import { useBittensorRegistrations } from "./useBittensorRegistration"
+import { shouldOfferRegistration, useBittensorRegistrations } from "./useBittensorRegistration"
 
 export const BittensorRegisterBanner: FC<{
   account: Account | null | undefined
   entry: "portfolio" | "receive"
-  networkId?: string
   className?: string
-}> = ({ account, entry, networkId, className }) => {
+}> = ({ account, entry, className }) => {
   const { t } = useTranslation()
   const { open } = useBittensorRegisterModal()
   const registrations = useBittensorRegistrations(account)
 
-  const relevant = networkId
-    ? registrations.filter((r) => r.networkId === networkId)
-    : registrations
-  const isUnregistered =
-    !!relevant.length && relevant.every((r) => r.registration === "unregistered")
-
-  if (!account || !isUnregistered) return null
+  if (!account || !shouldOfferRegistration(registrations.map((r) => r.registration))) return null
 
   return (
     <div
@@ -48,7 +41,7 @@ export const BittensorRegisterBanner: FC<{
         small
         primary
         className="shrink-0"
-        onClick={() => open({ address: account.address, networkId, entry })}
+        onClick={() => open({ address: account.address, entry })}
       >
         {t("Register")}
       </Button>

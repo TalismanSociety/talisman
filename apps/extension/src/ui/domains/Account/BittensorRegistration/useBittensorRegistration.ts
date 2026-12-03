@@ -1,8 +1,8 @@
+import { BITTENSOR_NETWORK_IDS } from "@core/domains/bittensor/constants"
 import { type Account, isAccountBittensorMlDsaRotating } from "@core/domains/keyring/exports"
 import type { HexString } from "@talismn/util"
 import { queryOptions, useQueries, useQuery } from "@tanstack/react-query"
 import { api } from "@ui/api"
-import { sortBittensorNetworkIds, useBittensorNetworkIds } from "@ui/state/bittensor"
 import { useMemo } from "react"
 
 import { getMlDsaRegistrationStorageKey } from "./registrationStorageKey"
@@ -25,7 +25,10 @@ const isRegisteredQueryOptions = (networkId: string | null | undefined, address:
     refetchInterval: (query) => (query.state.data ? false : 6_000),
   })
 
-const toRegistration = (isRotating: boolean, isRegistered: boolean | null | undefined) => {
+const toRegistration = (
+  isRotating: boolean,
+  isRegistered: boolean | null | undefined
+): BittensorRegistration => {
   if (!isRotating) return "not-needed"
   if (typeof isRegistered !== "boolean") return "unknown"
   return isRegistered ? "registered" : "unregistered"
@@ -42,15 +45,17 @@ export const useBittensorRegistration = (
   return toRegistration(isRotating, data)
 }
 
+export const shouldOfferRegistration = (registrations: BittensorRegistration[]) =>
+  !registrations.includes("registered") && registrations.includes("unregistered")
+
 export const useUnregisteredRotatingAddresses = (accounts: Account[]) => {
-  const bittensorNetworkIds = useBittensorNetworkIds()
   const rotatingAddresses = useMemo(
     () => accounts.filter(isAccountBittensorMlDsaRotating).map((account) => account.address),
     [accounts]
   )
   const results = useQueries({
     queries: rotatingAddresses.flatMap((address) =>
-      bittensorNetworkIds.map((networkId) => isRegisteredQueryOptions(networkId, address))
+      BITTENSOR_NETWORK_IDS.map((networkId) => isRegisteredQueryOptions(networkId, address))
     ),
   })
 
@@ -60,33 +65,28 @@ export const useUnregisteredRotatingAddresses = (accounts: Account[]) => {
         rotatingAddresses.filter(
           (_, i) =>
             !results
-              .slice(i * bittensorNetworkIds.length, (i + 1) * bittensorNetworkIds.length)
+              .slice(i * BITTENSOR_NETWORK_IDS.length, (i + 1) * BITTENSOR_NETWORK_IDS.length)
               .some((result) => result.data === true)
         )
       ),
-    [rotatingAddresses, results, bittensorNetworkIds.length]
+    [rotatingAddresses, results]
   )
 }
 
 export const useBittensorRegistrations = (account: Account | null | undefined) => {
   const isRotating = isAccountBittensorMlDsaRotating(account)
-  const bittensorNetworkIds = useBittensorNetworkIds()
-  const networkIds = useMemo(
-    () => sortBittensorNetworkIds(bittensorNetworkIds),
-    [bittensorNetworkIds]
-  )
   const results = useQueries({
-    queries: networkIds.map((networkId) =>
+    queries: BITTENSOR_NETWORK_IDS.map((networkId) =>
       isRegisteredQueryOptions(networkId, isRotating ? account.address : null)
     ),
   })
 
   return useMemo(
     () =>
-      networkIds.map((networkId, i) => ({
+      BITTENSOR_NETWORK_IDS.map((networkId, i) => ({
         networkId,
         registration: toRegistration(isRotating, results[i]?.data),
       })),
-    [networkIds, results, isRotating]
+    [results, isRotating]
   )
 }
