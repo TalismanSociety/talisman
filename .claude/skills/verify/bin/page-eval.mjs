@@ -38,13 +38,17 @@ socket.send(
     },
   })
 )
-const { result } = await new Promise((resolve) =>
+const { result, error } = await new Promise((resolve) =>
   socket.addEventListener("message", (message) => {
     const data = JSON.parse(message.data)
     if (data.id === 1) resolve(data)
   })
 )
 socket.close()
+if (error) {
+  process.stderr.write(`${error.message}\n`)
+  process.exit(1)
+}
 if (result.exceptionDetails) {
   process.stderr.write(
     `${result.exceptionDetails.exception?.description ?? result.exceptionDetails.text}\n`
