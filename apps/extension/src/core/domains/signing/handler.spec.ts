@@ -231,6 +231,18 @@ describe("SigningHandler", () => {
       )
     })
 
+    it("queues a transaction the wallet builds for the dapp", async () => {
+      const response = requestSubstrateSign(
+        DAPP_URL,
+        { payload: withoutSignedTransaction(bittensorPayload), method: "createTransaction" },
+        quantumResistant,
+        PORT
+      )
+      response.catch(() => {})
+
+      await waitFor(() => expect(requestStore.getCounts().get("substrate-sign")).toBe(1))
+    })
+
     it("returns the signed transaction the dapp must broadcast", async () => {
       const { id, response } = await queueSubstrateSign(bittensorPayload, quantumResistant)
 

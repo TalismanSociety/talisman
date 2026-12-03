@@ -1,5 +1,5 @@
 import { isTalismanHostname } from "@core/util/isTalismanHostname"
-import { isAccountOwned } from "@talismn/keyring"
+import { isAccountBittensorMlDsa, isAccountOwned } from "@talismn/keyring"
 
 import { db } from "../db"
 import { queryCacheStore } from "../db/queryCache"
@@ -116,6 +116,7 @@ export default class Extension extends ExtensionHandler {
 
           const newAddresses = accounts
             .filter((acc) => isTalismanHostname(autoAddSite.url) || isAccountOwned(acc))
+            .filter((acc) => !isAccountBittensorMlDsa(acc))
             .filter(({ address }) => !existingAddresses.includes(address))
             .map(({ address }) => address)
 

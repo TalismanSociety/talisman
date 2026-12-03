@@ -683,4 +683,21 @@ describe("Extension", () => {
     expect(otherSite).toBeDefined()
     expect(otherSite?.addresses).not.toContain(newAddress)
   })
+
+  test("quantum-resistant accounts reach a site only when the user connects them", async () => {
+    const [quantumResistantAddress] = await messageSender("pri(accounts.add.derive)", [
+      {
+        type: "new-mnemonic",
+        name: "Quantum-resistant",
+        curve: "bittensor-mldsa65",
+        mnemonic: [...Array(23).fill("abandon"), "art"].join(" "),
+        mnemonicName: "Quantum-resistant",
+        confirmed: true,
+        derivationPath: "",
+      },
+    ])
+
+    const talismanSite = await extensionStores.sites.get(TALISMAN_WEB_APP_DOMAIN)
+    expect(talismanSite.addresses).not.toContain(quantumResistantAddress)
+  })
 })
