@@ -55,6 +55,17 @@ describe("getNativeBalanceError", () => {
     expect(error?.message).toBe("Not enough ETH for the max fee (0.0201 ETH)")
   })
 
+  it("keeps the significant digits of a maximum fee above one", () => {
+    const error = getNativeBalanceError(
+      eip1559Tx({ gas: 1n, maxFeePerGas: parseEther("1.00001") }),
+      parseEther("1"),
+      ETH,
+      t
+    )
+
+    expect(error?.message).toBe("Not enough ETH for the max fee (1.001 ETH)")
+  })
+
   it("leaves the value out of the maximum fee", () => {
     const error = getNativeBalanceError(
       eip1559Tx({ value: parseEther("0.5") }),

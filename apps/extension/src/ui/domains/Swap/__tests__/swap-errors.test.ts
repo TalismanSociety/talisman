@@ -1,7 +1,9 @@
 import { classifyError } from "@common/analytics/errorCategory"
+import { NativeBalanceError } from "@ui/domains/Ethereum/getNativeBalanceError"
 import { describe, expect, it } from "vitest"
 import {
   classifyFeeEstimationError,
+  classifyNativeBalanceError,
   classifySwapError,
   getSwapErrorMessage,
   type SwapConfirmError,
@@ -83,27 +85,28 @@ describe("classifyFeeEstimationError", () => {
 })
 
 describe("native balance checks in swap", () => {
-  const maxFeeMessage = "Not enough ETH for the max fee (0.02 ETH)"
-
   it("shows the maximum fee message without the likely-to-fail prefix", () => {
-    const error = classifyFeeEstimationError(new Error(maxFeeMessage), "insufficient_gas")
-    expect(error && getSwapErrorMessage(error, mockT)).toBe(maxFeeMessage)
+    const message = "Not enough ETH for the max fee (0.02 ETH)"
+    const error = classifyNativeBalanceError(new NativeBalanceError(message, "insufficient_gas"))
+    expect(getSwapErrorMessage(error, mockT)).toBe(message)
     expect(classifyError(error)).toBe("insufficient_gas")
   })
 
   it("shows an insufficient native balance without the likely-to-fail prefix", () => {
-    const error = classifyFeeEstimationError(
-      new Error("Insufficient ETH balance"),
-      "insufficient_balance"
+    const message = "Insufficient ETH balance"
+    const error = classifyNativeBalanceError(
+      new NativeBalanceError(message, "insufficient_balance")
     )
-    expect(error && getSwapErrorMessage(error, mockT)).toBe("Insufficient ETH balance")
+    expect(getSwapErrorMessage(error, mockT)).toBe(message)
     expect(classifyError(error)).toBe("insufficient_balance")
   })
 
-  it("keeps the likely-to-fail prefix for a simulation revert", () => {
-    const error = classifyFeeEstimationError(new Error("execution reverted"), "simulation")
+  it("keeps the likely-to-fail prefix for insufficient funds reported by gas estimation", () => {
+    const error = classifyFeeEstimationError(
+      new Error("insufficient funds for gas * price + value")
+    )
     expect(error && getSwapErrorMessage(error, mockT)).toBe(
-      "Transaction is likely to fail: execution reverted"
+      "Transaction is likely to fail: insufficient funds for gas * price + value"
     )
   })
 })

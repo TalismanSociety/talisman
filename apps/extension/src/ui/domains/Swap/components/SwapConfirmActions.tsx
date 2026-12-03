@@ -45,6 +45,7 @@ import { SWAP_SLIPPAGE_DEFAULT, toSlippageDecimal, useSwapSlippage } from "../ho
 import { useSwap } from "../SwapProvider"
 import {
   classifyFeeEstimationError,
+  classifyNativeBalanceError,
   classifySwapError,
   getSwapErrorMessage,
   type SwapConfirmError,
@@ -534,15 +535,16 @@ export const SwapConfirmActions: FC<{ containerId: string; children?: ReactNode 
     if (exchangeError) return classifySwapError(exchangeError)
 
     // 3. Fee estimation / simulation errors (only relevant when not in approval phase)
-    if (needsApproval)
+    if (needsApproval) {
+      if (approvalEthTx.nativeBalanceError)
+        return classifyNativeBalanceError(approvalEthTx.nativeBalanceError)
       return approvalEthTx.errorDetails
-        ? classifyFeeEstimationError(
-            new Error(approvalEthTx.errorDetails),
-            approvalEthTx.errorCategory
-          )
+        ? classifyFeeEstimationError(new Error(approvalEthTx.errorDetails))
         : null
-    if (swapEthTx.error)
-      return classifyFeeEstimationError(new Error(swapEthTx.error), swapEthTx.errorCategory)
+    }
+    if (swapEthTx.nativeBalanceError)
+      return classifyNativeBalanceError(swapEthTx.nativeBalanceError)
+    if (swapEthTx.error) return classifyFeeEstimationError(new Error(swapEthTx.error))
     if (substrateFee.error) return classifyFeeEstimationError(substrateFee.error)
     if (solanaFee.error) return classifyFeeEstimationError(solanaFee.error)
 
@@ -557,9 +559,9 @@ export const SwapConfirmActions: FC<{ containerId: string; children?: ReactNode 
     exchangeError,
     needsApproval,
     approvalEthTx.errorDetails,
-    approvalEthTx.errorCategory,
+    approvalEthTx.nativeBalanceError,
     swapEthTx.error,
-    swapEthTx.errorCategory,
+    swapEthTx.nativeBalanceError,
     substrateFee.error,
     solanaFee.error,
   ])

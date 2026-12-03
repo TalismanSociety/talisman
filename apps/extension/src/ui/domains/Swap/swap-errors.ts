@@ -1,6 +1,6 @@
-import type { ErrorCategory } from "@common/analytics/errorCategory"
 import type { TokenId } from "@talismn/chaindata-provider"
 import { getErrorMessage } from "@talismn/util"
+import type { NativeBalanceError } from "@ui/domains/Ethereum/getNativeBalanceError"
 import type { TFunction } from "i18next"
 import { SwapRouteUnbuildableError } from "./swap-modules/errors"
 import { InsufficientGasBalanceError } from "./swap-modules/evm-gas-check"
@@ -97,19 +97,19 @@ export const classifySwapError = (rawError: unknown): SwapConfirmError | null =>
  * Classify an error from fee estimation / gas simulation into a structured type,
  * or `null` if the error should be ignored.
  */
-export const classifyFeeEstimationError = (
-  rawError: unknown,
-  category?: ErrorCategory
-): SwapConfirmError | null => {
+export const classifyFeeEstimationError = (rawError: unknown): SwapConfirmError | null => {
   if (!rawError) return null
   if (isQueryAbortError(rawError)) return null
 
   const message = (rawError as { shortMessage?: string }).shortMessage ?? getErrorMessage(rawError)
 
-  if (category === "insufficient_balance") return { type: "insufficient-native-balance", message }
-  if (category === "insufficient_gas") return { type: "insufficient-max-fee-balance", message }
   return { type: "transaction-likely-to-fail", message }
 }
+
+export const classifyNativeBalanceError = (error: NativeBalanceError): SwapConfirmError =>
+  error.category === "insufficient_balance"
+    ? { type: "insufficient-native-balance", message: error.message }
+    : { type: "insufficient-max-fee-balance", message: error.message }
 
 // ---------------------------------------------------------------------------
 // User-facing messages

@@ -20,25 +20,36 @@ const formatRoundedUp = (planck: bigint, decimals: number) => {
   return formatDecimals(formatUnits(roundedUp, decimals), DISPLAYED_DIGITS)
 }
 
-const invalid = (message: string, category: ErrorCategory) =>
-  attachErrorCategory(new Error(message), category)
+export class NativeBalanceError extends Error {
+  constructor(
+    message: string,
+    readonly category: Extract<ErrorCategory, "insufficient_balance" | "insufficient_gas">
+  ) {
+    super(message)
+    this.name = "NativeBalanceError"
+    attachErrorCategory(this, category)
+  }
+}
 
 export const getNativeBalanceError = (
   tx: TransactionRequest,
   balance: bigint,
   nativeCurrency: { symbol: string; decimals: number },
   t: TFunction
-): Error | null => {
+): NativeBalanceError | null => {
   const { symbol, decimals } = nativeCurrency
   const value = tx.value ?? 0n
 
   if (value > balance)
-    return invalid(t("Insufficient {{symbol}} balance", { symbol }), "insufficient_balance")
+    return new NativeBalanceError(
+      t("Insufficient {{symbol}} balance", { symbol }),
+      "insufficient_balance"
+    )
 
   const maxCost = getMaxTransactionCost(tx)
   if (maxCost <= balance) return null
 
-  return invalid(
+  return new NativeBalanceError(
     t("Not enough {{symbol}} for the max fee ({{maxFee}} {{symbol}})", {
       maxFee: formatRoundedUp(maxCost - value, decimals),
       symbol,
