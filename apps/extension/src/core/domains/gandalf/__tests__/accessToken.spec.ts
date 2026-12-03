@@ -552,6 +552,22 @@ describe("recovery from a rejected token request", () => {
 
   const tokenRequestInstalls = () => gandalf.tokenRequests.map(({ installId }) => installId)
 
+  async function expectOneAttemptPerBackoff(
+    getAccessToken: () => Promise<string>,
+    requestsPerAttempt: number
+  ) {
+    await expect(read(getAccessToken)).resolves.toBeInstanceOf(Error)
+    expect(gandalf.tokenRequests).toHaveLength(requestsPerAttempt)
+
+    await vi.advanceTimersByTimeAsync(29 * SECOND)
+    await expect(read(getAccessToken)).resolves.toBeInstanceOf(Error)
+    expect(gandalf.tokenRequests).toHaveLength(requestsPerAttempt)
+
+    await vi.advanceTimersByTimeAsync(SECOND)
+    await expect(read(getAccessToken)).resolves.toBeInstanceOf(Error)
+    expect(gandalf.tokenRequests).toHaveLength(2 * requestsPerAttempt)
+  }
+
   beforeEach(() => {
     gandalf = {
       sendsCodes: true,
@@ -600,11 +616,10 @@ describe("recovery from a rejected token request", () => {
     gandalf.forgetsNewInstalls = true
     const { getAccessToken } = await importFresh()
 
-    const results = await readEverySecond(getAccessToken, 5 * 60)
+    await expectOneAttemptPerBackoff(getAccessToken, 2)
 
-    expect(results.every((result) => result instanceof Error)).toBe(true)
-    expect(gandalf.registrations).toBe(10)
-    expect(gandalf.tokenRequests).toHaveLength(20)
+    expect(gandalf.registrations).toBe(2)
+    expect(tokenRequestInstalls()).toEqual(["inst-1", "inst-2", "inst-2", "inst-3"])
   })
 
   it("signs with the server's clock after a timestamp rejection and keeps it", async () => {
@@ -648,10 +663,7 @@ describe("recovery from a rejected token request", () => {
     gandalf.misreportsServerTimeS = 3600
     const { getAccessToken } = await importFresh()
 
-    const results = await readEverySecond(getAccessToken, 5 * 60)
-
-    expect(results.every((result) => result instanceof Error)).toBe(true)
-    expect(gandalf.tokenRequests).toHaveLength(20)
+    await expectOneAttemptPerBackoff(getAccessToken, 2)
   })
 
   it("backs off without a retry when today's server rejects a skewed clock", async () => {
@@ -659,10 +671,8 @@ describe("recovery from a rejected token request", () => {
     skewClientClock(-60 * MINUTE)
     const { getAccessToken } = await importFresh()
 
-    const results = await readEverySecond(getAccessToken, 5 * 60)
+    await expectOneAttemptPerBackoff(getAccessToken, 1)
 
-    expect(results.every((result) => result instanceof Error)).toBe(true)
-    expect(gandalf.tokenRequests).toHaveLength(10)
     expect(gandalf.registrations).toBe(0)
   })
 
@@ -674,10 +684,8 @@ describe("recovery from a rejected token request", () => {
     gandalf.rejectsAll = rejection
     const { getAccessToken } = await importFresh()
 
-    const results = await readEverySecond(getAccessToken, 5 * 60)
+    await expectOneAttemptPerBackoff(getAccessToken, 1)
 
-    expect(results.every((result) => result instanceof Error)).toBe(true)
-    expect(gandalf.tokenRequests).toHaveLength(10)
     expect(gandalf.registrations).toBe(0)
     expect(stored.installId).toBe("inst-1")
   })
