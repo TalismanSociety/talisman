@@ -83,8 +83,7 @@ describe("classifyFeeEstimationError", () => {
 })
 
 describe("native balance checks in swap", () => {
-  const maxFeeMessage =
-    "Your balance must cover the maximum network fee of 0.02 ETH, even if the actual fee is lower. Add at least 0.0144 ETH to continue."
+  const maxFeeMessage = "Not enough ETH for the max fee (0.02 ETH)"
 
   it("shows the maximum fee message without the likely-to-fail prefix", () => {
     const error = classifyFeeEstimationError(new Error(maxFeeMessage), "insufficient_gas")

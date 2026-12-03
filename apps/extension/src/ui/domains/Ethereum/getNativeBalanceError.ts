@@ -39,14 +39,10 @@ export const getNativeBalanceError = (
   if (maxCost <= balance) return null
 
   return invalid(
-    t(
-      "Your balance must cover the maximum network fee of {{maxFee}} {{symbol}}, even if the actual fee is lower. Add at least {{shortfall}} {{symbol}} to continue.",
-      {
-        maxFee: formatRoundedUp(maxCost - value, decimals),
-        shortfall: formatRoundedUp(maxCost - balance, decimals),
-        symbol,
-      }
-    ),
+    t("Not enough {{symbol}} for the max fee ({{maxFee}} {{symbol}})", {
+      maxFee: formatRoundedUp(maxCost - value, decimals),
+      symbol,
+    }),
     "insufficient_gas"
   )
 }

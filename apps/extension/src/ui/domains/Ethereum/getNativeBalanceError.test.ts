@@ -37,28 +37,25 @@ describe("getNativeBalanceError", () => {
     expect(classifyError(error)).toBe("insufficient_balance")
   })
 
-  it("names the maximum fee and the amount to add when only the maximum fee is out of reach", () => {
+  it("names the maximum fee when only the maximum fee is out of reach", () => {
     const error = getNativeBalanceError(eip1559Tx(), parseEther("0.0056"), ETH, t)
 
-    expect(error?.message).toBe(
-      "Your balance must cover the maximum network fee of 0.02 ETH, even if the actual fee is lower. Add at least 0.0144 ETH to continue."
-    )
+    expect(error?.message).toBe("Not enough ETH for the max fee (0.02 ETH)")
     expect(classifyError(error)).toBe("insufficient_gas")
   })
 
-  it("rounds the amount to add up so that adding it is enough", () => {
-    const error = getNativeBalanceError(eip1559Tx(), parseEther("0.00559"), ETH, t)
+  it("rounds the maximum fee up so that it never reads below what the network requires", () => {
+    const error = getNativeBalanceError(
+      eip1559Tx({ gas: 10_000_001n }),
+      parseEther("0.0056"),
+      ETH,
+      t
+    )
 
-    expect(error?.message).toContain("Add at least 0.0145 ETH")
+    expect(error?.message).toBe("Not enough ETH for the max fee (0.0201 ETH)")
   })
 
-  it("rounds a shortfall below the displayed precision up to the smallest shown amount", () => {
-    const error = getNativeBalanceError(eip1559Tx(), parseEther("0.02") - 1n, ETH, t)
-
-    expect(error?.message).toContain("Add at least 0.0001 ETH")
-  })
-
-  it("leaves the value out of the maximum fee but counts it in the amount to add", () => {
+  it("leaves the value out of the maximum fee", () => {
     const error = getNativeBalanceError(
       eip1559Tx({ value: parseEther("0.5") }),
       parseEther("0.51"),
@@ -66,9 +63,7 @@ describe("getNativeBalanceError", () => {
       t
     )
 
-    expect(error?.message).toBe(
-      "Your balance must cover the maximum network fee of 0.02 ETH, even if the actual fee is lower. Add at least 0.01 ETH to continue."
-    )
+    expect(error?.message).toBe("Not enough ETH for the max fee (0.02 ETH)")
   })
 
   it("uses the gas price as the maximum fee of a legacy transaction", () => {
@@ -81,8 +76,6 @@ describe("getNativeBalanceError", () => {
 
     const error = getNativeBalanceError(legacyTx, parseEther("0.001"), ETH, t)
 
-    expect(error?.message).toBe(
-      "Your balance must cover the maximum network fee of 0.0021 ETH, even if the actual fee is lower. Add at least 0.0011 ETH to continue."
-    )
+    expect(error?.message).toBe("Not enough ETH for the max fee (0.0021 ETH)")
   })
 })
