@@ -6,6 +6,7 @@ import { addressFromMnemonic, deriveKeypair } from "../derivation"
 import { entropyToSeed, mnemonicToEntropy } from "../mnemonic"
 import {
   decodeMlDsaReceivingAddress,
+  decodeReceivingAddress,
   deriveMlDsaKeySeed,
   encodeMlDsaReceivingAddress,
   findFixedMlDsaKeyIndex,
@@ -13,6 +14,7 @@ import {
   getFixedMlDsaKey,
   getMlDsaCommitment,
   getMlDsaDescriptor,
+  getRotatingMlDsaAccountId,
   getRotatingMlDsaDescriptor,
   getRotatingMlDsaKey,
   isMlDsaMnemonic,
@@ -144,5 +146,37 @@ describe("rotating ML-DSA-65 accounts", () => {
     expect(() =>
       encodeMlDsaReceivingAddress(getMlDsaDescriptor(MLDSA_FIXED_PROFILE, descriptor.subarray(2)))
     ).toThrow()
+  })
+})
+
+describe("receiving addresses", () => {
+  // subtensor v498 sdk/bittensor-core/src/keys/receiving.rs, fixed_vector_matches_independent_blake2b_and_base64_implementation
+  const HASHED_ADDRESS = "tao_AQEHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHB2_GKIFP7N0l"
+
+  it("decodes a hashed account's address to its descriptor and account", () => {
+    const { kind, descriptor, accountId } = decodeReceivingAddress(HASHED_ADDRESS)
+
+    expect(kind).toBe("hashed")
+    expect(descriptor).toEqual(Uint8Array.from([1, 1, ...new Array(32).fill(7)]))
+    // checked against Python's hashlib.blake2b
+    expect(hex.encode(accountId)).toBe(
+      "f62033bc328d3b69d96c86c70c5f8bde9ca1d14d83787c5fb3fb7276b7121ea3"
+    )
+  })
+
+  it("decodes a rotating quantum-resistant account's address to its account", () => {
+    const address = encodeMlDsaReceivingAddress(getRotatingMlDsaDescriptor(REFERENCE_MASTER))
+
+    const { kind, accountId } = decodeReceivingAddress(address)
+
+    expect(kind).toBe("mldsa")
+    expect(accountId).toEqual(getRotatingMlDsaAccountId(REFERENCE_MASTER))
+  })
+
+  it("rejects a damaged hashed address", () => {
+    const damaged = `${HASHED_ADDRESS.slice(0, 30)}${HASHED_ADDRESS[30] === "A" ? "B" : "A"}${HASHED_ADDRESS.slice(31)}`
+
+    expect(() => decodeReceivingAddress(damaged)).toThrow()
+    expect(() => decodeReceivingAddress("tao_short")).toThrow()
   })
 })

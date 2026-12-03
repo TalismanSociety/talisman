@@ -9,8 +9,12 @@ import { u64 } from "scale-ts"
 import { addressFromPublicKey } from "../address"
 import { isValidMnemonic } from "../mnemonic"
 import type { Keypair } from "../types"
-
 import { MLDSA_FIXED_PROFILE, MLDSA_ROTATING_PROFILE, type MlDsaProfile } from "./curves"
+import {
+  decodeHashedReceivingAddress,
+  decodeMlDsaReceivingAddress,
+  getHashedAccountId,
+} from "./receiving"
 
 export * from "./curves"
 export * from "./receiving"
@@ -146,6 +150,23 @@ const getRotatingMlDsaCommitment = (master: Uint8Array, generation: bigint) => {
   keySeed.fill(0)
   secretKey.fill(0)
   return getMlDsaCommitment(publicKey)
+}
+
+const HASHED_RECEIVING_ADDRESS_LENGTH = 60
+
+export type ReceivingAddress = {
+  kind: "hashed" | "mldsa"
+  descriptor: Uint8Array
+  accountId: Uint8Array
+}
+
+export const decodeReceivingAddress = (address: string): ReceivingAddress => {
+  if (address.length === HASHED_RECEIVING_ADDRESS_LENGTH) {
+    const descriptor = decodeHashedReceivingAddress(address)
+    return { kind: "hashed", descriptor, accountId: getHashedAccountId(descriptor) }
+  }
+  const descriptor = decodeMlDsaReceivingAddress(address)
+  return { kind: "mldsa", descriptor, accountId: getMlDsaAccountId(descriptor) }
 }
 
 export const getRotatingMlDsaDescriptor = (master: Uint8Array) =>
