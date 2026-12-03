@@ -15,6 +15,7 @@ import {
   getAccountGenesisHash,
   isAccountAddressEthereum,
   isAccountAddressSs58,
+  isAccountBittensorMlDsa,
   isAccountLedgerPolkadotGeneric,
   isAccountPlatformEthereum,
   isAccountPlatformPolkadot,
@@ -22,6 +23,7 @@ import {
 } from "@talismn/keyring"
 
 import type { InjectedAccount } from "../../types/pjsInterop"
+import { isBittensorNetworkId } from "../bittensor/constants"
 import { getEthDerivationPath } from "../ethereum/helpers"
 import { getAccountKeypairType } from "../keyring/getAccountKeypairType"
 import type { AccountsCatalogStore } from "./store.catalog"
@@ -91,6 +93,7 @@ export const filterAccountsByAddresses =
   (accounts: Account[]) => {
     return accounts
       .filter((acc) => isAccountPlatformEthereum(acc) || isAccountPlatformPolkadot(acc))
+      .filter((acc) => !isAccountBittensorMlDsa(acc))
       .filter(({ address }) => addresses.some((a) => isAddressEqual(a, address)))
       .filter((acc) => {
         if (anyType) return true
@@ -115,6 +118,7 @@ export const getPublicAccounts = (
 ) =>
   filterFn(accounts)
     .filter((a) => isAccountPlatformEthereum(a) || isAccountPlatformPolkadot(a))
+    .filter((a) => !isAccountBittensorMlDsa(a))
     .filter((a) => {
       if (options.developerMode) return true
       if (options.includePortalOnlyInfo) return a.type !== "contact"
@@ -125,19 +129,6 @@ export const getPublicAccounts = (
       getPjsInjectedAccount(x, { includePortalOnlyInfo: !!options.includePortalOnlyInfo })
     )
 
-export const getDefaultCurveForAccountPlatform = (platform: AccountPlatform): KeypairCurve => {
-  switch (platform) {
-    case "ethereum":
-      return "ethereum"
-    case "polkadot":
-      return "sr25519"
-    case "solana":
-      return "solana"
-    default:
-      throw new Error("Unsupported account platform")
-  }
-}
-
 export const getDerivationPathForCurve = (curve: KeypairCurve, accountIndex?: number) => {
   switch (curve) {
     case "ecdsa":
@@ -147,6 +138,9 @@ export const getDerivationPathForCurve = (curve: KeypairCurve, accountIndex?: nu
 
     case "ethereum":
       return getEthDerivationPath(accountIndex)
+
+    case "bittensor-mldsa65":
+      return ""
 
     case "solana":
       return getSolDerivationPath(accountIndex ?? 0)
@@ -174,6 +168,7 @@ const isAccountCompatibleWithDotNetwork = (chain: DotNetwork, account: Account) 
   if (!isAccountPlatformPolkadot(account) && !isAccountPlatformEthereum(account)) return false
   // except ethereum ledger accounts which can't sign substrate payloads
   if (account.type === "ledger-ethereum") return false
+  if (isAccountBittensorMlDsa(account)) return isBittensorNetworkId(chain.id)
 
   // check if account is compatible with chain specifics
   const genesisHash = getAccountGenesisHash(account)
