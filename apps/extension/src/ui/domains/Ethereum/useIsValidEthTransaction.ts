@@ -1,5 +1,5 @@
 import { attachErrorCategory, type ErrorCategory } from "@common/analytics/errorCategory"
-import { getMaxTransactionCost, serializeTransactionRequest } from "@core/domains/ethereum/helpers"
+import { serializeTransactionRequest } from "@core/domains/ethereum/helpers"
 import type { EthPriorityOptionName } from "@core/domains/signing/types"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { useAccountByAddress } from "@ui/state/accounts"
@@ -7,6 +7,7 @@ import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { PublicClient, TransactionRequest } from "viem"
 
+import { getNativeBalanceError } from "./getNativeBalanceError"
 import { useEthBalance } from "./useEthBalance"
 
 const invalid = (message: string, category: ErrorCategory) =>
@@ -40,22 +41,17 @@ export const useIsValidEthTransaction = (
       if (account.type === "watch-only")
         throw invalid(t("Cannot sign transactions with a watched account"), "unsupported")
 
-      // balance checks
-      const value = tx.value ?? 0n
-      const maxTransactionCost = getMaxTransactionCost(tx)
-      const nativeSymbol = publicClient.chain?.nativeCurrency?.symbol ?? "native token"
+      const nativeCurrency = {
+        symbol: publicClient.chain?.nativeCurrency?.symbol ?? "native token",
+        decimals: publicClient.chain?.nativeCurrency?.decimals ?? 18,
+      }
       if (typeof balance !== "bigint")
-        throw invalid(t("Failed to load {{symbol}} balance", { symbol: nativeSymbol }), "rpc")
-      if (value > balance)
         throw invalid(
-          t("Insufficient {{symbol}} balance", { symbol: nativeSymbol }),
-          "insufficient_balance"
+          t("Failed to load {{symbol}} balance", { symbol: nativeCurrency.symbol }),
+          "rpc"
         )
-      if (maxTransactionCost > balance)
-        throw invalid(
-          t("Insufficient {{symbol}} balance to pay for fee", { symbol: nativeSymbol }),
-          "insufficient_gas"
-        )
+      const balanceError = getNativeBalanceError(tx, balance, nativeCurrency, t)
+      if (balanceError) throw balanceError
 
       // dry runs the transaction, if it fails we can't know for sure what the issue really is
       // there should be helpful message in the error though.

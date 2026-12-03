@@ -536,9 +536,13 @@ export const SwapConfirmActions: FC<{ containerId: string; children?: ReactNode 
     // 3. Fee estimation / simulation errors (only relevant when not in approval phase)
     if (needsApproval)
       return approvalEthTx.errorDetails
-        ? classifyFeeEstimationError(new Error(approvalEthTx.errorDetails))
+        ? classifyFeeEstimationError(
+            new Error(approvalEthTx.errorDetails),
+            approvalEthTx.errorCategory
+          )
         : null
-    if (swapEthTx.error) return classifyFeeEstimationError(new Error(swapEthTx.error))
+    if (swapEthTx.error)
+      return classifyFeeEstimationError(new Error(swapEthTx.error), swapEthTx.errorCategory)
     if (substrateFee.error) return classifyFeeEstimationError(substrateFee.error)
     if (solanaFee.error) return classifyFeeEstimationError(solanaFee.error)
 
@@ -553,7 +557,9 @@ export const SwapConfirmActions: FC<{ containerId: string; children?: ReactNode 
     exchangeError,
     needsApproval,
     approvalEthTx.errorDetails,
+    approvalEthTx.errorCategory,
     swapEthTx.error,
+    swapEthTx.errorCategory,
     substrateFee.error,
     solanaFee.error,
   ])

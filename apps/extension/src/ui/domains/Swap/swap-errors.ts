@@ -1,3 +1,4 @@
+import type { ErrorCategory } from "@common/analytics/errorCategory"
 import type { TokenId } from "@talismn/chaindata-provider"
 import { getErrorMessage } from "@talismn/util"
 import type { TFunction } from "i18next"
@@ -28,6 +29,14 @@ export type SwapConfirmError =
   | {
       type: "transaction-craft-error"
       /** Human-readable reason the transaction could not be built. */
+      message: string
+    }
+  | {
+      type: "insufficient-native-balance"
+      message: string
+    }
+  | {
+      type: "insufficient-max-fee-balance"
       message: string
     }
   | {
@@ -88,12 +97,17 @@ export const classifySwapError = (rawError: unknown): SwapConfirmError | null =>
  * Classify an error from fee estimation / gas simulation into a structured type,
  * or `null` if the error should be ignored.
  */
-export const classifyFeeEstimationError = (rawError: unknown): SwapConfirmError | null => {
+export const classifyFeeEstimationError = (
+  rawError: unknown,
+  category?: ErrorCategory
+): SwapConfirmError | null => {
   if (!rawError) return null
   if (isQueryAbortError(rawError)) return null
 
   const message = (rawError as { shortMessage?: string }).shortMessage ?? getErrorMessage(rawError)
 
+  if (category === "insufficient_balance") return { type: "insufficient-native-balance", message }
+  if (category === "insufficient_gas") return { type: "insufficient-max-fee-balance", message }
   return { type: "transaction-likely-to-fail", message }
 }
 
@@ -131,6 +145,8 @@ export const getSwapErrorMessage = (
         : t("Insufficient balance to pay for transaction fees")
 
     case "transaction-craft-error":
+    case "insufficient-native-balance":
+    case "insufficient-max-fee-balance":
       return error.message
 
     case "transaction-likely-to-fail":

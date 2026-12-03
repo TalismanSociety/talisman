@@ -1,3 +1,4 @@
+import { classifyError } from "@common/analytics/errorCategory"
 import { describe, expect, it } from "vitest"
 import {
   classifyFeeEstimationError,
@@ -78,6 +79,33 @@ describe("classifyFeeEstimationError", () => {
       type: "transaction-likely-to-fail",
       message: "Gas estimation failed",
     })
+  })
+})
+
+describe("native balance checks in swap", () => {
+  const maxFeeMessage =
+    "Your balance must cover the maximum network fee of 0.02 ETH, even if the actual fee is lower. Add at least 0.0144 ETH to continue."
+
+  it("shows the maximum fee message without the likely-to-fail prefix", () => {
+    const error = classifyFeeEstimationError(new Error(maxFeeMessage), "insufficient_gas")
+    expect(error && getSwapErrorMessage(error, mockT)).toBe(maxFeeMessage)
+    expect(classifyError(error)).toBe("insufficient_gas")
+  })
+
+  it("shows an insufficient native balance without the likely-to-fail prefix", () => {
+    const error = classifyFeeEstimationError(
+      new Error("Insufficient ETH balance"),
+      "insufficient_balance"
+    )
+    expect(error && getSwapErrorMessage(error, mockT)).toBe("Insufficient ETH balance")
+    expect(classifyError(error)).toBe("insufficient_balance")
+  })
+
+  it("keeps the likely-to-fail prefix for a simulation revert", () => {
+    const error = classifyFeeEstimationError(new Error("execution reverted"), "simulation")
+    expect(error && getSwapErrorMessage(error, mockT)).toBe(
+      "Transaction is likely to fail: execution reverted"
+    )
   })
 })
 
