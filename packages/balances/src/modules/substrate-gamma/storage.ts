@@ -44,13 +44,26 @@ export type GammaStorage = {
 
 type Connection = { connector: IChainConnectorDot; networkId: string; metadataRpc: `0x${string}` }
 
-const joinQueries = <A, B>(a: RpcQueryPack<A>, b: RpcQueryPack<B>): RpcQueryPack<[A, B]> => ({
-  stateKeys: [...a.stateKeys, ...b.stateKeys],
-  decodeResult: (values) => [
-    a.decodeResult(values.slice(0, a.stateKeys.length)),
-    b.decodeResult(values.slice(a.stateKeys.length)),
-  ],
-})
+/** One query of every key of `queries`, decoded into a record of their results */
+const recordQuery = <T extends Record<string, unknown>>(
+  queries: {
+    [K in keyof T]: RpcQueryPack<T[K]>
+  }
+): RpcQueryPack<T> => {
+  const entries = Object.entries(queries) as [keyof T, RpcQueryPack<unknown>][]
+  return {
+    stateKeys: entries.flatMap(([, { stateKeys }]) => stateKeys),
+    decodeResult: (values) => {
+      let offset = 0
+      return Object.fromEntries(
+        entries.map(([name, { stateKeys, decodeResult }]) => {
+          offset += stateKeys.length
+          return [name, decodeResult(values.slice(offset - stateKeys.length, offset))]
+        })
+      ) as T
+    },
+  }
+}
 
 /** One value per pair of the double map `item(netuid, account)`, keyed by `gammaSlotId` */
 const pairsQuery = <T>(
@@ -77,9 +90,6 @@ const pairsQuery = <T>(
 
 const FundedKeysSchema = z.array(z.string())
 
-const warnOwnersUnread = (networkId: string, err: unknown) =>
-  log.warn(`Failed to read gamma API key owners on ${networkId}: no deposit shows as lent`, { err })
-
 /** The owners only decide the lent label, so an owner that does not decode never fails a balance. */
 const ownersQuery = (
   networkId: string,
@@ -102,7 +112,9 @@ const ownersQuery = (
           })
         )
       } catch (err) {
-        warnOwnersUnread(networkId, err)
+        log.warn(`Failed to read gamma API key owners on ${networkId}: no deposit shows as lent`, {
+          err,
+        })
         return null
       }
     },
@@ -113,22 +125,12 @@ type Stage1 = Pick<GammaStorage, "fundedKeys" | "deposits" | "held">
 type Stage2 = Pick<GammaStorage, "deposits" | "owners">
 
 /** The funder index, the own-address deposit and the held gamma of every pair */
-const stage1Query = ({ metadataRpc }: Connection, pairs: GammaPair[]): RpcQueryPack<Stage1> => {
-  const query = joinQueries(
-    joinQueries(
-      pairsQuery(metadataRpc, COLDKEY_GAMMA_HOTKEYS, pairs, FundedKeysSchema.parse, []),
-      pairsQuery(metadataRpc, GAMMA_DEPOSITS, pairs, toStoredGammaDeposit, null)
-    ),
-    pairsQuery(metadataRpc, GAMMA_BALANCES, pairs, z.bigint().parse, 0n)
-  )
-  return {
-    ...query,
-    decodeResult: (values) => {
-      const [[fundedKeys, deposits], held] = query.decodeResult(values)
-      return { fundedKeys, deposits, held }
-    },
-  }
-}
+const stage1Query = ({ metadataRpc }: Connection, pairs: GammaPair[]): RpcQueryPack<Stage1> =>
+  recordQuery({
+    fundedKeys: pairsQuery(metadataRpc, COLDKEY_GAMMA_HOTKEYS, pairs, FundedKeysSchema.parse, []),
+    deposits: pairsQuery(metadataRpc, GAMMA_DEPOSITS, pairs, toStoredGammaDeposit, null),
+    held: pairsQuery(metadataRpc, GAMMA_BALANCES, pairs, z.bigint().parse, 0n),
+  })
 
 /** The deposits on the funded keys that stage 1 does not hold, and the owner of every funded key */
 const stage2Query = (
@@ -140,23 +142,16 @@ const stage2Query = (
   const funded = pairs.flatMap(({ netuid, account }) =>
     (fundedKeys.get(gammaSlotId(netuid, account)) ?? []).map((key) => ({ netuid, account: key }))
   )
-  const query = joinQueries(
-    pairsQuery(
+  return recordQuery({
+    deposits: pairsQuery(
       metadataRpc,
       GAMMA_DEPOSITS,
       funded.filter(({ netuid, account }) => !inStage1.has(gammaSlotId(netuid, account))),
       toStoredGammaDeposit,
       null
     ),
-    ownersQuery(networkId, metadataRpc, uniq(funded.map(({ account }) => account)))
-  )
-  return {
-    ...query,
-    decodeResult: (values) => {
-      const [deposits, owners] = query.decodeResult(values)
-      return { deposits, owners }
-    },
-  }
+    owners: ownersQuery(networkId, metadataRpc, uniq(funded.map(({ account }) => account))),
+  })
 }
 
 const joinStages = (stage1: Stage1, stage2: Stage2): GammaStorage => ({
