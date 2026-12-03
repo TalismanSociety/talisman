@@ -1,5 +1,7 @@
+import { isAccountCompatibleWithNetwork } from "@core/domains/accounts/helpers"
 import {
   getAccountGenesisHash,
+  isAccountBittensorMlDsa,
   isAccountLedgerPolkadotGeneric,
 } from "@core/domains/keyring/exports"
 import { encodeAnyAddress, isEthereumAddress, normalizeAddress } from "@talismn/crypto"
@@ -172,6 +174,7 @@ export const CopyAddressChainForm = () => {
   const formats: ChainFormat[] = useMemo(() => {
     if (!address || !chains.length) return []
 
+    const isBittensorOnly = isAccountBittensorMlDsa(account)
     const polkadotPrefixNetworkIds = new Set(
       chains.filter((c) => c.prefix === POLKADOT_PREFIX).map((c) => c.id)
     )
@@ -201,6 +204,7 @@ export const CopyAddressChainForm = () => {
         // if ledger generic account, restrict to compatible chains
         (c) => !isAccountLedgerPolkadotGeneric(account) || c.hasCheckMetadataHash
       )
+      .filter((c) => !isBittensorOnly || isAccountCompatibleWithNetwork(c, account))
       .sort((a, b) => {
         const pinDiff = pinRank(a.id) - pinRank(b.id)
         if (pinDiff) return pinDiff
@@ -211,7 +215,7 @@ export const CopyAddressChainForm = () => {
       })
 
     return [
-      { ...SUBSTRATE_FORMAT, address: normalizeAddress(address) },
+      ...(isBittensorOnly ? [] : [{ ...SUBSTRATE_FORMAT, address: normalizeAddress(address) }]),
       ...sortedChains.map<ChainFormat>((chain) => ({
         key: chain.id,
         chainId: chain.id,
