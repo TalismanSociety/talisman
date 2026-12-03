@@ -8,7 +8,12 @@ import { cn } from "@ui/util/cn"
 import { type FC, type ReactNode, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { type AccountKind, type AccountKindId, getAccountKind } from "./accountKinds"
+import {
+  type AccountKind,
+  type AccountKindId,
+  getAccountKind,
+  isQuantumResistantKind,
+} from "./accountKinds"
 
 const AccountTypeButton: FC<{
   className?: string
@@ -37,10 +42,12 @@ const AccountTypeButton: FC<{
   </button>
 )
 
-const DEFAULT_KINDS: readonly AccountKindId[] = ["ethereum", "substrate", "solana"]
+export type AccountKindTileId = Exclude<AccountKindId, "quantum-resistant-rotating">
+
+const DEFAULT_KINDS: readonly AccountKindTileId[] = ["ethereum", "substrate", "solana"]
 
 type AccountKindSelectorProps = {
-  kinds?: readonly AccountKindId[]
+  kinds?: readonly AccountKindTileId[]
   defaultValue?: AccountKind
   onChange: (value: AccountKind) => void
   className?: string
@@ -59,7 +66,7 @@ export const AccountKindSelector = ({
     if (selectedId) onChange(getAccountKind(selectedId))
   }, [onChange, selectedId])
 
-  const tiles: Record<AccountKindId, { icon: ReactNode; title: string; subtitle: string }> = {
+  const tiles: Record<AccountKindTileId, { icon: ReactNode; title: string; subtitle: string }> = {
     "ethereum": {
       icon: <EthereumCircleLogo />,
       title: t("Ethereum"),
@@ -87,12 +94,18 @@ export const AccountKindSelector = ({
     },
   }
 
+  const isSelected = (id: AccountKindTileId) =>
+    selectedId === id ||
+    (!!selectedId &&
+      isQuantumResistantKind(getAccountKind(id)) &&
+      isQuantumResistantKind(getAccountKind(selectedId)))
+
   return (
     <div className={cn("grid w-full grid-cols-2 gap-10", className)}>
       {kinds.map((id) => (
         <AccountTypeButton
           key={id}
-          className={cn(selectedId === id ? "border-body" : "border-body-secondary/20", "border")}
+          className={cn(isSelected(id) ? "border-body" : "border-body-secondary/20", "border")}
           icon={tiles[id].icon}
           title={tiles[id].title}
           subtitle={

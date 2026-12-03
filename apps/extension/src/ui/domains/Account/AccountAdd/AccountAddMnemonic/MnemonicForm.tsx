@@ -13,14 +13,18 @@ import { notify, notifyUpdate } from "@ui/components/Notifications"
 import { Spacer } from "@ui/components/Spacer"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/components/Tooltip"
 import { AccountIcon } from "@ui/domains/Account/AccountIcon"
-import { AccountKindSelector } from "@ui/domains/Account/AccountKindSelector"
+import {
+  AccountKindSelector,
+  type AccountKindTileId,
+} from "@ui/domains/Account/AccountKindSelector"
 import {
   ACCOUNT_KIND_CURVES,
   type AccountKind,
-  type AccountKindId,
   getAccountKindFromCurve,
+  isQuantumResistantKind,
   useAccountKindText,
 } from "@ui/domains/Account/accountKinds"
+import { QuantumResistantKeyTypeSelector } from "@ui/domains/Account/QuantumResistantKeyTypeSelector"
 import { flows } from "@ui/hooks/analytics/flows"
 import { useAccounts } from "@ui/state/accounts"
 import { cn } from "@ui/util/cn"
@@ -44,7 +48,7 @@ const cleanupMnemonic = (input = "") =>
 
 const countWords = (mnemonic = "") => cleanupMnemonic(mnemonic).split(" ").filter(isTruthy).length
 
-const IMPORTABLE_KINDS: readonly AccountKindId[] = [
+const IMPORTABLE_KINDS: readonly AccountKindTileId[] = [
   "ethereum",
   "substrate",
   "solana",
@@ -257,6 +261,10 @@ export const AccountAddMnemonicForm = () => {
       />
 
       {text.restriction && <p className="text-body-secondary text-sm">{text.restriction}</p>}
+
+      {kind && isQuantumResistantKind(kind) && (
+        <QuantumResistantKeyTypeSelector value={kind} onChange={handleKindChange} />
+      )}
 
       <form onSubmit={handleSubmit(submit)}>
         <div className={cn(!kind && "invisible")}>
