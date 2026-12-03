@@ -2,8 +2,10 @@ import {
   detectAddressEncoding,
   getAccountPlatformFromAddress,
   getAccountPlatformFromCurve,
+  getMlDsaCurveProfile,
   isBitcoinAddress,
   isEthereumAddress,
+  isMlDsaCurve,
   isSolanaAddress,
 } from "@talismn/crypto"
 
@@ -179,8 +181,11 @@ export const isAccountLedgerPolkadotLegacy = (
 
 export const isAccountBittensorMlDsa = (
   account: Account | null | undefined
-): account is AccountKeypair & { curve: "bittensor-mldsa65" } =>
-  isAccountOfType(account, "keypair") && account.curve === "bittensor-mldsa65"
+): account is AccountKeypair & { curve: "bittensor-mldsa65" | "bittensor-mldsa65-rotating" } =>
+  isAccountOfType(account, "keypair") && isMlDsaCurve(account.curve)
+
+export const getAccountMlDsaProfile = (account: Account | null | undefined) =>
+  isAccountOfType(account, "keypair") ? getMlDsaCurveProfile(account.curve) : null
 
 type AccountBitcoin = Extract<Account, { type: (typeof ACCOUNT_TYPES_BITCOIN)[number] }>
 export const isAccountBitcoin = (
