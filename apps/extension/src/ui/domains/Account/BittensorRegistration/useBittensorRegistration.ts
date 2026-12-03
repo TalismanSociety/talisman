@@ -3,6 +3,7 @@ import { type Account, isAccountBittensorMlDsaRotating } from "@core/domains/key
 import type { HexString } from "@talismn/util"
 import { queryOptions, useQueries, useQuery } from "@tanstack/react-query"
 import { api } from "@ui/api"
+import { useBittensorNetworkIds } from "@ui/state/bittensor"
 import { useMemo } from "react"
 
 import { getMlDsaRegistrationStorageKey } from "./registrationStorageKey"
@@ -76,20 +77,21 @@ export const useUnregisteredRotatingAddresses = (
   )
 }
 
-export const useBittensorRegistrations = (account: Account | null | undefined) => {
+export const useActiveNetworkRegistrations = (account: Account | null | undefined) => {
   const isRotating = isAccountBittensorMlDsaRotating(account)
+  const networkIds = useBittensorNetworkIds()
   const results = useQueries({
-    queries: BITTENSOR_NETWORK_IDS.map((networkId) =>
+    queries: networkIds.map((networkId) =>
       isRegisteredQueryOptions(networkId, isRotating ? account.address : null)
     ),
   })
 
   return useMemo(
     () =>
-      BITTENSOR_NETWORK_IDS.map((networkId, i) => ({
+      networkIds.map((networkId, i) => ({
         networkId,
         registration: toRegistration(isRotating, results[i]?.data),
       })),
-    [results, isRotating]
+    [networkIds, results, isRotating]
   )
 }

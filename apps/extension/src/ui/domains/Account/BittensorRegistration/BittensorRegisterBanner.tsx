@@ -6,7 +6,7 @@ import type { FC } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useBittensorRegisterModal } from "./useBittensorRegisterModal"
-import { shouldOfferRegistration, useBittensorRegistrations } from "./useBittensorRegistration"
+import { shouldOfferRegistration, useActiveNetworkRegistrations } from "./useBittensorRegistration"
 
 export const BittensorRegisterBanner: FC<{
   account: Account | null | undefined
@@ -15,7 +15,7 @@ export const BittensorRegisterBanner: FC<{
 }> = ({ account, entry, className }) => {
   const { t } = useTranslation()
   const { open } = useBittensorRegisterModal()
-  const registrations = useBittensorRegistrations(account)
+  const registrations = useActiveNetworkRegistrations(account)
 
   if (!account || !shouldOfferRegistration(registrations.map((r) => r.registration))) return null
 
