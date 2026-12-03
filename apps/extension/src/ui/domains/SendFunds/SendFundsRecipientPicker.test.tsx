@@ -1,5 +1,6 @@
 import type { Account } from "@core/domains/keyring/exports"
 import type { DotNetwork, Token } from "@talismn/chaindata-provider"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -119,7 +120,11 @@ describe("SendFundsRecipientPicker", () => {
   afterEach(cleanup)
 
   it("lists a Signet vault on its network in a group of its own and selects it as a vault", () => {
-    render(<SendFundsRecipientPicker />)
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <SendFundsRecipientPicker />
+      </QueryClientProvider>
+    )
 
     expect(group("Signet Vaults").getByText("AH Debug 2")).toBeTruthy()
     expect(group("My Accounts").getByText("Bob")).toBeTruthy()
@@ -132,7 +137,11 @@ describe("SendFundsRecipientPicker", () => {
   })
 
   it("finds a Signet vault by name and by pasted address, not as an unknown address", async () => {
-    render(<SendFundsRecipientPicker />)
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <SendFundsRecipientPicker />
+      </QueryClientProvider>
+    )
 
     search("debug")
     expect(await screen.findByText("AH Debug 2")).toBeTruthy()

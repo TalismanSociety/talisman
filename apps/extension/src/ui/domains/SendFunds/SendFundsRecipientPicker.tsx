@@ -32,6 +32,7 @@ import { Drawer } from "@ui/components/Drawer"
 import { DrawerContent } from "@ui/components/DrawerContent"
 import { ScrollContainer } from "@ui/components/ScrollContainer"
 import { SearchInput } from "@ui/components/SearchInput"
+import { useUnregisteredRotatingAddresses } from "@ui/domains/Account/BittensorRegistration/useBittensorRegistration"
 import { useOpenClose } from "@ui/hooks/useOpenClose"
 import { useResolveNsName } from "@ui/hooks/useResolveNsName"
 import { useAccounts } from "@ui/state/accounts"
@@ -170,18 +171,28 @@ export const SendFundsRecipientPicker = () => {
     )
   }, [compatibleRecipients, search])
 
+  const tokenNetworkIds = useMemo(() => (network ? [network.id] : []), [network])
+  const unregisteredAddresses = useUnregisteredRotatingAddresses(
+    compatibleRecipients,
+    tokenNetworkIds
+  )
+
   const groups = useMemo(() => {
-    const groups: Record<RecipientGroup, Account[]> = {
+    const groups: Record<RecipientGroup, (Account & { disabledReason?: string })[]> = {
       own_account: [],
       signet_vault: [],
       watched_account: [],
       contact: [],
     }
     for (const account of matchingAccounts) {
-      groups[RECIPIENT_GROUP_BY_ACCOUNT_TYPE[account.type]].push(account)
+      groups[RECIPIENT_GROUP_BY_ACCOUNT_TYPE[account.type]].push(
+        unregisteredAddresses.has(account.address)
+          ? { ...account, disabledReason: t("Register on Bittensor first") }
+          : account
+      )
     }
     return groups
-  }, [matchingAccounts])
+  }, [matchingAccounts, unregisteredAddresses, t])
 
   const [nsLookup, { isNsLookup, isNsFetching }] = useResolveNsName(search, {
     ens: isNetworkEth(network),

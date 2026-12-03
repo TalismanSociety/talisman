@@ -48,14 +48,17 @@ export const useBittensorRegistration = (
 export const shouldOfferRegistration = (registrations: BittensorRegistration[]) =>
   !registrations.includes("registered") && registrations.includes("unregistered")
 
-export const useUnregisteredRotatingAddresses = (accounts: Account[]) => {
+export const useUnregisteredRotatingAddresses = (
+  accounts: Account[],
+  networkIds: readonly string[] = BITTENSOR_NETWORK_IDS
+) => {
   const rotatingAddresses = useMemo(
     () => accounts.filter(isAccountBittensorMlDsaRotating).map((account) => account.address),
     [accounts]
   )
   const results = useQueries({
     queries: rotatingAddresses.flatMap((address) =>
-      BITTENSOR_NETWORK_IDS.map((networkId) => isRegisteredQueryOptions(networkId, address))
+      networkIds.map((networkId) => isRegisteredQueryOptions(networkId, address))
     ),
   })
 
@@ -65,11 +68,11 @@ export const useUnregisteredRotatingAddresses = (accounts: Account[]) => {
         rotatingAddresses.filter(
           (_, i) =>
             !results
-              .slice(i * BITTENSOR_NETWORK_IDS.length, (i + 1) * BITTENSOR_NETWORK_IDS.length)
+              .slice(i * networkIds.length, (i + 1) * networkIds.length)
               .some((result) => result.data === true)
         )
       ),
-    [rotatingAddresses, results]
+    [rotatingAddresses, results, networkIds.length]
   )
 }
 

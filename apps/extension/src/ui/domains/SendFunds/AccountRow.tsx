@@ -19,6 +19,7 @@ type AccountRowAccount = {
   genesisHash?: `0x${string}` | null
   balance?: Balance | undefined
   total?: number
+  disabledReason?: string
 }
 
 type AccountRowProps = {
@@ -84,7 +85,11 @@ export const AccountRow = ({
             </div>
             <AccountTypeIcon account={walletAccount} className="text-primary" />
           </div>
-          <Address className="text-body-secondary text-xs" address={displayAddress} />
+          {account.disabledReason ? (
+            <div className="text-body-secondary text-xs">{account.disabledReason}</div>
+          ) : (
+            <Address className="text-body-secondary text-xs" address={displayAddress} />
+          )}
         </div>
         {onClear && (
           // biome-ignore lint/a11y/useSemanticElements: legacy
