@@ -138,6 +138,7 @@ export const getDerivationPathForCurve = (curve: KeypairCurve, accountIndex?: nu
       return getEthDerivationPath(accountIndex)
 
     case "bittensor-mldsa65":
+    case "bittensor-mldsa65-rotating":
       return ""
 
     case "solana":

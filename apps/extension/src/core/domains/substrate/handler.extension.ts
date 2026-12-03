@@ -100,7 +100,7 @@ export class SubHandler extends ExtensionHandler {
 
       const innerTx = (
         await withSecretKey(payload.address, (secretKey, curve) =>
-          signSubstratePayload(innerPayload, secretKey, curve)
+          signSubstratePayload(innerPayload, secretKey, curve, { isShieldedInner: true })
         )
       ).unwrap()
 

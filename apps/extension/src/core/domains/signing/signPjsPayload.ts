@@ -4,8 +4,12 @@ import {
   blake2b256,
   findFixedMlDsaKeyIndex,
   getFixedMlDsaKey,
+  getMlDsaCurveProfile,
+  getRotatingMlDsaKey,
   type KeypairCurve,
   MLDSA_FIXED_PROFILE,
+  type MlDsaKey,
+  type MlDsaProfile,
   SIGNATURE_TYPE_PREFIX,
   signMlDsaTransaction,
   signSubstrate,
@@ -68,7 +72,7 @@ type ParsedMetadata = {
 // decoding a metadata blob takes ~130ms, and a session signs repeatedly against the same chain
 let lastParsed: ParsedMetadata | undefined
 
-const getParsedMetadata = (metadataRpc: HexString): ParsedMetadata => {
+export const getParsedMetadata = (metadataRpc: HexString): ParsedMetadata => {
   if (lastParsed?.metadataRpc === metadataRpc) return lastParsed
 
   const { builder, unifiedMetadata, lookupFn } = parseMetadataRpc(metadataRpc)
@@ -96,20 +100,19 @@ export const signPjsPayload = async (
   options?: {
     /** chaindata override forcing the signature type prefix on/off (LAOS signing quirk) */
     hasExtrinsicSignatureTypePrefix?: boolean
+    /** the key generation a rotating quantum-resistant account signs with */
+    mlDsaGeneration?: bigint
   }
 ): Promise<SignPjsPayloadResult> => {
   const parsed = getParsedMetadata(metadataRpc)
   const { txHelper, unifiedMetadata, hasSignatureTypePrefix } = parsed
   const { callData, extra, additionalSigned } = txHelper(payload)
 
-  if (curve === "bittensor-mldsa65") {
-    assert(acceptsFixedMlDsaAccounts(parsed), MLDSA_UNSUPPORTED_RUNTIME_ERROR)
-    return signMlDsaPayload(
-      secretKey,
-      u8aConcat(callData, extra, additionalSigned),
-      extra,
-      callData
-    )
+  const mlDsaProfile = getMlDsaCurveProfile(curve)
+  if (mlDsaProfile !== null) {
+    assert(acceptsMlDsaProfile(parsed, mlDsaProfile), MLDSA_UNSUPPORTED_RUNTIME_ERROR)
+    const key = getMlDsaSigningKey(secretKey, mlDsaProfile, options?.mlDsaGeneration)
+    return signMlDsaPayload(key, u8aConcat(callData, extra, additionalSigned), extra, callData)
   }
 
   // substrate signing rule: payloads over 256 bytes are blake2b-256 hashed before signing
@@ -143,7 +146,10 @@ export const signPjsPayload = async (
 
 const MLDSA_UNSUPPORTED_RUNTIME_ERROR = "This network does not accept quantum-resistant accounts"
 
-const acceptsFixedMlDsaAccounts = ({ builder, unifiedMetadata }: ParsedMetadata) => {
+const acceptsMlDsaProfile = (
+  { builder, unifiedMetadata }: ParsedMetadata,
+  profile: MlDsaProfile
+) => {
   const declaresProfiles = unifiedMetadata.pallets
     .find(({ name }) => name === "HashedAccounts")
     ?.constants.some(({ name }) => name === "MldsaAccountProfiles")
@@ -154,20 +160,30 @@ const acceptsFixedMlDsaAccounts = ({ builder, unifiedMetadata }: ParsedMetadata)
     "HashedAccounts",
     "MldsaAccountProfiles"
   )
-  return hexToU8a(profiles).includes(MLDSA_FIXED_PROFILE)
+  return hexToU8a(profiles).includes(profile)
 }
 
 /**
  * ML-DSA signs the whole payload, never its hash, and the extrinsic carries the proof in its signer
  * field. The signature field holds a fixed placeholder, so the extrinsic cannot be rebuilt from it.
  */
-const signMlDsaPayload = (
+const getMlDsaSigningKey = (
   master: Uint8Array,
+  profile: MlDsaProfile,
+  generation: bigint | undefined
+): MlDsaKey => {
+  if (profile === MLDSA_FIXED_PROFILE)
+    return getFixedMlDsaKey(master, findFixedMlDsaKeyIndex(master))
+  assert(generation !== undefined, "Missing the key generation of a rotating account")
+  return getRotatingMlDsaKey(master, generation)
+}
+
+const signMlDsaPayload = (
+  key: MlDsaKey,
   payload: Uint8Array,
   extra: Uint8Array,
   callData: Uint8Array
 ): SignPjsPayloadResult => {
-  const key = getFixedMlDsaKey(master, findFixedMlDsaKeyIndex(master))
   try {
     const signedTransactionBytes = createMlDsaTx(
       signMlDsaTransaction(key, payload),
