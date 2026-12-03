@@ -35,7 +35,8 @@ import type { TxSubmitButtonTransaction } from "../Sign/TxSubmitButton/types"
 import { AddressDisplay } from "./AddressDisplay"
 import {
   ReceivingAddressDisplay,
-  RegistrationDepositRow,
+  RegistrationDepositAmount,
+  RegistrationDepositLabel,
   RegistrationNotice,
 } from "./RegistrationDeposit"
 import { SendFundsFeeTooltip } from "./SendFundsFeeTooltip"
@@ -390,6 +391,16 @@ const DefaultFeeSummary = () => {
   )
 }
 
+const RegistrationDepositSummary = () => {
+  const { registrationDeposit } = useSendFunds()
+  if (registrationDeposit === null) return null
+  return (
+    <SummaryRow label={<RegistrationDepositLabel />}>
+      <RegistrationDepositAmount />
+    </SummaryRow>
+  )
+}
+
 const FeeSummary = () => {
   const { token } = useSendFunds()
 
@@ -462,7 +473,7 @@ export const SendFundsConfirmForm = () => {
                   <SummaryRow label={t("Network")}>
                     <NetworkDisplay />
                   </SummaryRow>
-                  <RegistrationDepositRow />
+                  <RegistrationDepositSummary />
                   <FeeSummary />
                   <RiskAssessmentRow />
                   <Token2022TransferFeeRow />

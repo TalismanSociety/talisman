@@ -6,26 +6,39 @@ import { useTranslation } from "react-i18next"
 import { TokensAndFiat } from "../Asset/TokensAndFiat"
 import { useSendFunds } from "./useSendFunds"
 
-export const RegistrationDepositRow = () => {
+export const RegistrationDepositLabel = () => {
   const { t } = useTranslation()
-  const { registrationDeposit, token } = useSendFunds()
+  return (
+    <>
+      {t("Registration deposit")}
+      <WithTooltip
+        className="ml-1"
+        tooltip={t(
+          "Rotating quantum-resistant and hashed accounts must be registered before they receive funds. The deposit is set by the network."
+        )}
+      >
+        <InfoIcon className="inline align-text-top" />
+      </WithTooltip>
+    </>
+  )
+}
 
+export const RegistrationDepositAmount = () => {
+  const { registrationDeposit, token } = useSendFunds()
   if (registrationDeposit === null || !token) return null
+  return <TokensAndFiat planck={registrationDeposit} tokenId={token.id} />
+}
+
+export const RegistrationDepositRow = () => {
+  const { registrationDeposit } = useSendFunds()
+  if (registrationDeposit === null) return null
 
   return (
     <div className="flex w-full items-center justify-between gap-4">
       <div className="whitespace-nowrap">
-        {t("Registration deposit")}
-        <WithTooltip
-          className="ml-1"
-          tooltip={t(
-            "Rotating quantum-resistant and hashed accounts must be registered before they receive funds. The deposit is set by the network."
-          )}
-        >
-          <InfoIcon className="inline align-text-top text-sm" />
-        </WithTooltip>
+        <RegistrationDepositLabel />
       </div>
-      <TokensAndFiat planck={registrationDeposit} tokenId={token.id} />
+      <RegistrationDepositAmount />
     </div>
   )
 }
