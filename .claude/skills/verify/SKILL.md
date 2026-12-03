@@ -137,6 +137,7 @@ All in `.claude/skills/verify/bin/`, run from the repo root. Each finds the CDP 
 | `doctor.mjs` | `doctor.mjs` | `PASS`/`FAIL` per check, exit 1 on any `FAIL` |
 | `sw-eval.mjs` | `sw-eval.mjs 'chrome.storage.local.get(null).then(Object.keys)'` | JSON result of the expression in the service worker |
 | `sw-restart.mjs` | `sw-restart.mjs [seconds]` | `{"before":…,"after":…}`, the start times of the stopped and the new service worker; exit 1 when the worker does not stop or nothing restarts it within 20 s by default |
+| `page-eval.mjs` | `page-eval.mjs "popup.html?embedded" 'document.body.innerText'` | JSON result of the expression in the first page whose URL contains the text, including the toolbar popup that agent-browser and Playwright do not list |
 | `popup-url.sh` | `popup-url.sh [seconds]` | the URL of each open `popup.html#/…` target, waits up to 20 s by default |
 | `tabs.sh` | `tabs.sh baseline "$RUN"` / `tabs.sh cleanup "$RUN"` | records, then closes, page targets |
 | `ab` | `ab <agent-browser command>` | agent-browser on this checkout's browser |
@@ -153,4 +154,5 @@ All in `.claude/skills/verify/bin/`, run from the repo root. Each finds the CDP 
 - **Service worker console**: in a Playwright script, find the worker as `sw-eval.mjs` does, then `worker.on("console", (m) => console.log(m.type(), m.text()))` for as long as you need. `context.newCDPSession(worker)` throws "page: expected Page or Frame".
 - **Doctor says "wallet is unlocked: FAIL" right after the wallet locked (a fresh `pnpm dev` start, a rebuild, `Lock Wallet`), with `PASSWORD` set**: the autologin in the login popup is still running. Run the doctor again before you act on the hint. A runner container always has `PASSWORD` set.
 - **A dev build reloads every web page tab when the service worker starts**: the WXT dev server answers the new worker by reloading the content scripts, and with them each `http(s)` tab. After `sw-restart.mjs`, a dapp tab has lost its `window` state and its pending requests. What a dapp sees across a background restart can only be verified in a production build. Extension pages do not reload.
+- **The unlock screen cannot be seen with `PASSWORD` set**: the autologin unlocks before the screen paints, so a run sees neither the password field nor its animated background. Seen on 2026-12-04 in a runner container, which always has `PASSWORD` set.
 - **Unlock**: use the password field only. Quick Unlock opens a native Touch ID prompt on the user's machine.
