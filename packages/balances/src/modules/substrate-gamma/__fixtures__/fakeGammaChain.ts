@@ -130,10 +130,10 @@ type Subscription = {
 }
 
 /**
- * A chain that holds gamma deposits, key owners and held gamma at a block number, behind a connector that
- * records every request in words. It answers storage reads, storage subscriptions and block
- * headers. It pushes a subscription's every value first, then only the values a `set` changes. A
- * read that is not pinned to `AT` throws.
+ * A chain that holds gamma deposits, key owners and held gamma at a block number, behind a
+ * connector that records every request in words. It answers storage reads, storage and runtime
+ * version subscriptions, and block headers. It pushes a subscription's every value first, then
+ * only the values a `set` changes. A read that is not pinned to `AT` throws.
  */
 export const fakeGammaChain = ({
   deposits = [],
@@ -163,6 +163,7 @@ export const fakeGammaChain = ({
   const state: State = { deposits, owners, held, specVersion, blockNumber }
   const requests: unknown[][] = []
   const subscriptions = new Set<Subscription>()
+  const runtimeVersionSubscriptions = new Map<Subscription["callback"], number>()
   let isFailing = (_request: unknown[]): boolean => false
 
   const readKey = (key: string): { words: string; value: (from: State) => string | null } => {
@@ -276,6 +277,15 @@ export const fakeGammaChain = ({
       params: unknown[],
       callback: Subscription["callback"]
     ) => {
+      if (method === "state_subscribeRuntimeVersion") {
+        record([method])
+        runtimeVersionSubscriptions.set(callback, state.specVersion)
+        queueMicrotask(() => callback(null, { specVersion: state.specVersion }))
+        return (unsubscribeMethod: string) => {
+          requests.push([unsubscribeMethod])
+          runtimeVersionSubscriptions.delete(callback)
+        }
+      }
       const keys = params[0] as string[]
       record([method, ...keys.map((key) => readKey(key).words)])
       const subscription: Subscription = { keys, pushed: new Map(), callback }
@@ -295,6 +305,11 @@ export const fakeGammaChain = ({
     /** Changes the chain, then pushes the changed values to the subscriptions. */
     set: (change: Partial<State>) => {
       Object.assign(state, change)
+      for (const [callback, specVersion] of runtimeVersionSubscriptions)
+        if (specVersion !== state.specVersion) {
+          runtimeVersionSubscriptions.set(callback, state.specVersion)
+          callback(null, { specVersion: state.specVersion })
+        }
       for (const subscription of subscriptions) push(subscription)
     },
     /** Makes every request that matches fail with "rpc down". */

@@ -7,6 +7,7 @@ import {
   type ChainDeposit,
   fakeGammaChain,
   fifteenGammaAccounts,
+  metadataAtVersion,
 } from "./__fixtures__/fakeGammaChain"
 import { getGammaBorrowed, getGammaDeposits } from "./deposits"
 import { getMiniMetadata } from "./getMiniMetadata"
@@ -77,6 +78,12 @@ const depositOn = (hotkey: string) => {
 }
 
 const PIN = [["chain_getBlockHash"], ["state_getRuntimeVersion"], ["chain_getHeader", "at"]]
+const SUBSCRIBE = [["state_subscribeRuntimeVersion"], ...PIN]
+const UNSUBSCRIBE = [
+  ["state_unsubscribeRuntimeVersion"],
+  ["state_unsubscribeStorage"],
+  ["state_unsubscribeStorage"],
+]
 const stage1 = (addresses: string[]) => [
   ...addresses.map((address) => `funded keys 51 ${address}`),
   ...addresses.map((address) => `deposit 51 ${address}`),
@@ -123,7 +130,7 @@ describe("substrate-gamma subscribeBalances", () => {
 
     expect(emits.map(view)).toEqual([{ balances: BALANCES, errors: [] }])
     expect(chain.takeRequests()).toEqual([
-      ...PIN,
+      ...SUBSCRIBE,
       ["state_subscribeStorage", ...stage1(accounts)],
       ["state_subscribeStorage", ...STAGE_2],
     ])
@@ -135,10 +142,7 @@ describe("substrate-gamma subscribeBalances", () => {
 
     subscription.unsubscribe()
     await tick()
-    expect(chain.takeRequests()).toEqual([
-      ["state_unsubscribeStorage"],
-      ["state_unsubscribeStorage"],
-    ])
+    expect(chain.takeRequests()).toEqual(UNSUBSCRIBE)
   })
 
   it("sends nothing but the first subscription's request for accounts without gamma", async () => {
@@ -148,7 +152,10 @@ describe("substrate-gamma subscribeBalances", () => {
     await tick()
 
     expect(emits.map(view)).toEqual([{ balances: [], errors: [] }])
-    expect(chain.takeRequests()).toEqual([...PIN, ["state_subscribeStorage", ...stage1(accounts)]])
+    expect(chain.takeRequests()).toEqual([
+      ...SUBSCRIBE,
+      ["state_subscribeStorage", ...stage1(accounts)],
+    ])
     subscription.unsubscribe()
   })
 
@@ -411,6 +418,65 @@ describe("substrate-gamma subscribeBalances refill", () => {
   })
 })
 
+describe("substrate-gamma subscribeBalances runtime upgrade", () => {
+  it("pins the upgraded spec's block and metadata as soon as the chain pushes it, without a timer", async () => {
+    const chain = fakeGammaChain({
+      deposits: withDeposit({
+        ...depositOn(f0),
+        balance: 5000000000n,
+        cap: 1000000000n,
+        bucket: [200000000n, 1000n],
+      }),
+      blockNumber: 1000n,
+      specVersion: 497,
+      metadata: () => metadataAtVersion("metadata-498.scale.gz"),
+    })
+    const { emits, subscription } = subscribe(chain, {
+      networkId: "upgrading",
+      metadata: { ...miniMetadata, specVersion: 497 },
+    })
+    await settle()
+    chain.takeRequests()
+
+    chain.set({ specVersion: 498, blockNumber: 4600n })
+    await settle()
+
+    expect(
+      emits.map(({ success }) =>
+        success.flatMap(getGammaDeposits).map(({ hotkey, spendable }) => [hotkey, spendable])
+      )
+    ).toEqual([
+      [
+        [f0, 200000000n],
+        [b0, 7n],
+        [f1, 5n],
+        [apiKey, 9n],
+        [f2, 5n],
+        [f3, 5n],
+        [f4, 5n],
+      ],
+      [
+        [f0, 700000000n],
+        [b0, 7n],
+        [f1, 5n],
+        [apiKey, 9n],
+        [f2, 5n],
+        [f3, 5n],
+        [f4, 5n],
+      ],
+    ])
+    expect(chain.takeRequests()).toEqual([
+      ...PIN,
+      ["Metadata_metadata_at_version"],
+      ["state_subscribeStorage", ...stage1(accounts)],
+      ["state_unsubscribeStorage"],
+      ["state_unsubscribeStorage"],
+      ["state_subscribeStorage", ...STAGE_2],
+    ])
+    subscription.unsubscribe()
+  })
+})
+
 describe("substrate-gamma subscribeBalances recovery", () => {
   it("reports every pair as failed when a subscription fails, and subscribes again 30 s later", async () => {
     const chain = fakeGammaChain({ deposits })
@@ -428,16 +494,13 @@ describe("substrate-gamma subscribeBalances recovery", () => {
         "Failed to fetch substrate-gamma balances on bittensor",
       ]),
     })
-    expect(chain.takeRequests()).toEqual([
-      ["state_unsubscribeStorage"],
-      ["state_unsubscribeStorage"],
-    ])
+    expect(chain.takeRequests()).toEqual(UNSUBSCRIBE)
 
     await tick()
 
     expect(emits.map(view).slice(2)).toEqual([{ balances: BALANCES, errors: [] }])
     expect(chain.takeRequests()).toEqual([
-      ...PIN,
+      ...SUBSCRIBE,
       ["state_subscribeStorage", ...stage1(accounts)],
       ["state_subscribeStorage", ...STAGE_2],
     ])
@@ -465,9 +528,8 @@ describe("substrate-gamma subscribeBalances recovery", () => {
       { balances: BALANCES, errors: [] },
     ])
     expect(chain.takeRequests()).toEqual([
-      ["state_unsubscribeStorage"],
-      ["state_unsubscribeStorage"],
-      ...PIN,
+      ...UNSUBSCRIBE,
+      ...SUBSCRIBE,
       ["state_subscribeStorage", ...stage1(accounts)],
       ["state_subscribeStorage", ...STAGE_2],
     ])
@@ -492,7 +554,12 @@ describe("substrate-gamma subscribeBalances recovery", () => {
         ]),
       },
     ])
-    expect(chain.takeRequests()).toEqual([...PIN, ...PIN])
+    expect(chain.takeRequests()).toEqual([
+      ...SUBSCRIBE,
+      ["state_unsubscribeRuntimeVersion"],
+      ...SUBSCRIBE,
+      ["state_unsubscribeRuntimeVersion"],
+    ])
     subscription.unsubscribe()
   })
 })

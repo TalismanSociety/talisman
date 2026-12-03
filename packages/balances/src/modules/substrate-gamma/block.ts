@@ -1,6 +1,7 @@
 import { toHex } from "@polkadot-api/utils"
 import type { IChainConnectorDot } from "@talismn/chain-connectors"
 import { MAX_SUPPORTED_METADATA_VERSION } from "@talismn/sapi"
+import { distinctUntilChanged, Observable } from "rxjs"
 import { u32 } from "scale-ts"
 
 import log from "../../log"
@@ -66,6 +67,29 @@ export const fetchBlockNumber = async (
   )
   return BigInt(number)
 }
+
+/** The spec version the chain runs, pushed once and then on each runtime upgrade */
+export const watchSpecVersion = (connector: IChainConnectorDot, networkId: string) =>
+  new Observable<number>((subscriber) => {
+    const unsubscribe = connector.subscribe(
+      networkId,
+      "state_subscribeRuntimeVersion",
+      "state_runtimeVersion",
+      [],
+      (error, result: { specVersion: number } | null) => {
+        if (error) subscriber.error(error)
+        else if (result) subscriber.next(result.specVersion)
+      },
+      false
+    )
+    unsubscribe.catch((error) => subscriber.error(error))
+    return () => {
+      unsubscribe.then(
+        (unsub) => unsub("state_unsubscribeRuntimeVersion"),
+        () => {}
+      )
+    }
+  }).pipe(distinctUntilChanged())
 
 /** The best block, its number, and gamma metadata of the spec that block runs. */
 export const pinGammaBlock = async ({

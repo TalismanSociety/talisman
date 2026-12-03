@@ -2,7 +2,6 @@ import {
   catchError,
   combineLatest,
   concat,
-  defer,
   distinctUntilChanged,
   EMPTY,
   exhaustMap,
@@ -24,7 +23,7 @@ import { isEqualModuleResults } from "../../types/fingerprint"
 import type { IBalanceModule } from "../../types/IBalanceModule"
 import { getBalanceDefs } from "../shared"
 import { stabilizeModuleResults } from "../shared/stabilizeBalances"
-import { fetchBlockNumber, pinGammaBlock } from "./block"
+import { fetchBlockNumber, pinGammaBlock, watchSpecVersion } from "./block"
 import { refills } from "./chain"
 import type { MODULE_TYPE } from "./config"
 import { toGammaFailure, toGammaPairs } from "./fetchBalances"
@@ -35,9 +34,9 @@ const SUBSCRIPTION_INTERVAL = 30_000
 
 /**
  * Storage is the trigger and the source of values: the chain pushes the funder index, the
- * deposits, the key owners and the held gamma of the request, then only their changes. Only a capped deposit's
- * spendable amount changes without a storage write, as the block number grows, so the block
- * number is fetched on each tick while a deposit refills, and never otherwise.
+ * deposits, the key owners and the held gamma of the request, then only their changes. Only a
+ * capped deposit's spendable amount changes without a storage write, as the block number grows,
+ * so the block number is fetched on each tick while a deposit refills, and never otherwise.
  */
 export const subscribeBalances: IBalanceModule<typeof MODULE_TYPE>["subscribeBalances"] = ({
   networkId,
@@ -50,7 +49,9 @@ export const subscribeBalances: IBalanceModule<typeof MODULE_TYPE>["subscribeBal
   const balanceDefs = getBalanceDefs<typeof MODULE_TYPE>(tokensWithAddresses)
   const pairs = toGammaPairs(balanceDefs)
 
-  return defer(() => pinGammaBlock({ connector, networkId, miniMetadata })).pipe(
+  return watchSpecVersion(connector, networkId).pipe(
+    // An upgrade can change what storage means or the refill constants, so each spec pins again.
+    switchMap(() => pinGammaBlock({ connector, networkId, miniMetadata })),
     switchMap((block) => {
       const storage$ = watchGammaStorage(block, pairs).pipe(
         shareReplay({ bufferSize: 1, refCount: true })
