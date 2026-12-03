@@ -90,7 +90,7 @@ const AccountRow: FC<AccountRowProps> = ({ account, selected }) => {
           <div className="truncate text-body">
             {account.name ?? shortenAddress(formatted, 6, 6)}
           </div>
-          <AccountTypeIcon className="inline-block text-primary" type={account.type} />
+          <AccountTypeIcon className="inline-block text-primary" account={account} />
           {selected && <CheckCircleIcon />}
         </div>
         <Tooltip>

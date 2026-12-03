@@ -1,4 +1,4 @@
-import { getAccountGenesisHash, getAccountSignetUrl } from "@core/domains/keyring/exports"
+import { getAccountGenesisHash } from "@core/domains/keyring/exports"
 import type { Address as TAddress } from "@talismn/balances"
 import type { DotNetworkId } from "@talismn/chaindata-provider"
 import { encodeAnyAddress } from "@talismn/crypto"
@@ -94,11 +94,7 @@ export const StakingAccountDisplay: FC<AddressDisplayProps> = ({ address, chainI
           genesisHash={getAccountGenesisHash(account)}
         />
         <div className="grow truncate leading-base">{text}</div>
-        <AccountTypeIcon
-          type={account?.type}
-          className="text-primary"
-          signetUrl={getAccountSignetUrl(account)}
-        />
+        <AccountTypeIcon account={account} className="text-primary" />
       </TooltipTrigger>
     </Tooltip>
   )

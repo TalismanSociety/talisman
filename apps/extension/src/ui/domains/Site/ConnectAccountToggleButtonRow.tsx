@@ -1,5 +1,5 @@
 import type { Account } from "@core/domains/keyring/exports"
-import { getAccountGenesisHash, getAccountSignetUrl } from "@core/domains/keyring/exports"
+import { getAccountGenesisHash } from "@core/domains/keyring/exports"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/components/Tooltip"
 import { cn } from "@ui/util/cn"
 import type { FC } from "react"
@@ -90,11 +90,7 @@ export const ConnectAccountToggleButtonRow: FC<{
         </TooltipContent>
       </Tooltip>
     </div>
-    <AccountTypeIcon
-      type={account.type}
-      className="text-primary"
-      signetUrl={getAccountSignetUrl(account)}
-    />
+    <AccountTypeIcon account={account} className="text-primary" />
     <div className="grow"></div>
     {isPrimary && <PrimaryBadge />}
     {!isPrimary && onSetPrimaryClick && <SetPrimaryButton onClick={onSetPrimaryClick} />}

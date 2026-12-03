@@ -52,7 +52,7 @@ export const AddressPillButton: FC<AddressPillButtonProps> = ({
             <Address address={displayAddress} startCharCount={6} endCharCount={6} />
           )}
         </div>
-        <AccountTypeIcon type={account?.type} className="text-primary-500" />
+        <AccountTypeIcon account={account} className="text-primary-500" />
       </div>
     </PillButton>
   )

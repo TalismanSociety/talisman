@@ -33,7 +33,7 @@ export const AuthorisedSiteAccount: FC<{
         <div className="truncate text-base text-body-secondary">
           {account.name ?? <Address address={account.address} />}
         </div>
-        <AccountTypeIcon type={account.type} className="text-md text-primary-500" />
+        <AccountTypeIcon account={account} className="text-md text-primary-500" />
       </div>
       <Toggle checked={isConnected} onChange={handleChange} />
     </div>

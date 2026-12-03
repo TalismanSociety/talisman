@@ -174,7 +174,7 @@ function NewAccountMethodButtons() {
           <SelectAccountTypeButtonHeader
             title={t("New Quantum-Resistant Account")}
             tooltip={t(
-              "Pick this option for a Bittensor account that signs with ML-DSA, a quantum-resistant algorithm. Fees are higher, and dapps can't connect to it yet."
+              "Pick this option for a Bittensor account that signs with ML-DSA, a quantum-resistant algorithm. Fees are higher, it can't sign messages, and some dapps don't support it."
             )}
           />
         }

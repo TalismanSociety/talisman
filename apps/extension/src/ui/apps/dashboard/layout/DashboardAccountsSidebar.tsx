@@ -1,10 +1,6 @@
 import type { AccountsCatalogTree, TreeItem } from "@core/domains/accounts/helpers.catalog"
-import type { AccountType } from "@core/domains/keyring/exports"
-import {
-  getAccountGenesisHash,
-  getAccountSignetUrl,
-  isAccountPortfolio,
-} from "@core/domains/keyring/exports"
+import type { Account } from "@core/domains/keyring/exports"
+import { getAccountGenesisHash, isAccountPortfolio } from "@core/domains/keyring/exports"
 import { CheckIcon, EyeIcon, PencilIcon, PlusIcon } from "@talismn/icons"
 import { IconButton } from "@ui/components/IconButton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/components/Tooltip"
@@ -67,9 +63,8 @@ const Accounts = () => {
               address: item.address,
               total: balanceTotals[item.address] ?? 0,
               genesisHash: getAccountGenesisHash(account),
-              accountType: account?.type,
+              account,
               isPortfolio: isAccountPortfolio(account),
-              signetUrl: getAccountSignetUrl(account),
             }
           : {
               type: "folder",
@@ -154,9 +149,8 @@ type AccountAccountOption = {
   address: string
   total?: number
   genesisHash?: `0x${string}` | null
-  accountType?: AccountType
+  account?: Account
   isPortfolio?: boolean
-  signetUrl?: string
 }
 
 type AccountOption = FolderAccountOption | AccountAccountOption
@@ -189,8 +183,14 @@ const AccountOption = ({ option }: { option: AccountAccountOption }) => {
     searchParams.delete("folder")
     searchParams.set("account", option.address)
     updateSearchParams(searchParams, { replace: true })
-    reportAccountSwitched("account", option.accountType)
-  }, [option.address, option.accountType, searchParams, updateSearchParams, reportAccountSwitched])
+    reportAccountSwitched("account", option.account?.type)
+  }, [
+    option.address,
+    option.account?.type,
+    searchParams,
+    updateSearchParams,
+    reportAccountSwitched,
+  ])
 
   const isSelected = useMemo(() => {
     return searchParams.get("account") === option.address
@@ -202,7 +202,7 @@ const AccountOption = ({ option }: { option: AccountAccountOption }) => {
         label={
           <div className="flex w-full items-center gap-2">
             <div className="truncate">{option.name ?? shortenAddress(option.address)}</div>
-            <AccountTypeIcon className="shrink-0 text-primary" type={option.accountType} />
+            <AccountTypeIcon className="shrink-0 text-primary" account={option.account} />
           </div>
         }
         logo={<div className="size-20 shrink-0"></div>}
