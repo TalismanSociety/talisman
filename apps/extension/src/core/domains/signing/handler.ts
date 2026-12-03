@@ -91,8 +91,10 @@ export default class SigningHandler extends ExtensionHandler {
               : undefined,
         })
         signature = signed.signature
+        // a quantum-resistant extrinsic cannot be rebuilt from its placeholder signature
         if (
           request.method === "createTransaction" ||
+          curve === "bittensor-mldsa65" ||
           (payload.withSignedTransaction && isPayloadModified(originalPayload, modifiedPayload))
         )
           signedTransaction = signed.signedTransaction

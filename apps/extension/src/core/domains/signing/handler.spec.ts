@@ -6,7 +6,7 @@ import { getPublicKey, secretFromSeed, verify as sr25519Verify } from "@scure/sr
 import type { DotNetwork } from "@talismn/chaindata-provider"
 import type { KeypairCurve } from "@talismn/crypto"
 import type { Account } from "@talismn/keyring"
-import { hexToU8a, u8aToHex, u8aWrapBytes } from "@talismn/util"
+import { assert, hexToU8a, u8aToHex, u8aWrapBytes } from "@talismn/util"
 import { waitFor } from "@testing-library/dom"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -14,6 +14,7 @@ import { db } from "../../db"
 import { extensionStores } from "../../handlers/stores"
 import { requestStore } from "../../libs/requests/store"
 import { windowManager } from "../../libs/WindowManager"
+import { chainConnectorDot } from "../../rpcs/chain-connector-dot"
 import { chaindataProvider } from "../../rpcs/chaindata"
 import type { MessageTypes, RequestType } from "../../types"
 import type { SignerPayloadJSON, SignerPayloadRaw } from "../../types/pjsInterop"
@@ -74,6 +75,15 @@ const withoutSignedTransaction = ({
 const REORDERED_WALLET_PAYLOAD = Object.fromEntries(
   Object.entries(WALLET_PAYLOAD).reverse()
 ) as SignerPayloadJSON
+
+const BITTENSOR_TRANSFER = JSON.parse(
+  readFileSync(path.join(fixturesDir, "bittensor-mldsa-transaction.json"), "utf8")
+) as { payload: SignerPayloadJSON; signedTransaction: `0x${string}` }
+
+const BITTENSOR_TESTNET = {
+  id: "bittensor-testnet",
+  genesisHash: BITTENSOR_TRANSFER.payload.genesisHash,
+} as DotNetwork
 
 const POLKADOT = {
   id: "polkadot",
@@ -143,6 +153,19 @@ describe("SigningHandler", () => {
       types: {},
       metadataRpc: encodeMetadataRpc(metadataHex) as `0x${string}`,
     })
+    await db.metadata.put({
+      genesisHash: BITTENSOR_TESTNET.genesisHash,
+      chain: "Bittensor Testnet",
+      icon: "",
+      specVersion: parseInt(BITTENSOR_TRANSFER.payload.specVersion, 16),
+      ss58Format: 42,
+      tokenDecimals: 9,
+      tokenSymbol: "testTAO",
+      types: {},
+      metadataRpc: encodeMetadataRpc(
+        `0x${gunzipSync(readFileSync(path.join(fixturesDir, "bittensor-testnet-metadata-v15.scale.gz"))).toString("hex")}`
+      ) as `0x${string}`,
+    })
   })
 
   beforeEach(() => {
@@ -158,18 +181,66 @@ describe("SigningHandler", () => {
     vi.restoreAllMocks()
   })
 
-  describe("dapp requests", () => {
-    it("refuses a quantum-resistant account before opening the popup", async () => {
-      const response = requestSubstrateSign(
-        DAPP_URL,
-        { payload: MORTAL.payload },
-        account({ curve: "bittensor-mldsa65" }),
-        PORT
-      )
+  describe("quantum-resistant accounts", () => {
+    const quantumResistant = account({
+      curve: "bittensor-mldsa65",
+      address: BITTENSOR_TRANSFER.payload.address,
+    })
+    const bittensorPayload = {
+      ...BITTENSOR_TRANSFER.payload,
+      withSignedTransaction: true,
+    } as SignerPayloadJSON
 
-      await expect(response).rejects.toThrow("Quantum-resistant accounts cannot sign for dapps")
+    beforeEach(() => {
+      vi.mocked(chaindataProvider.getNetworkByGenesisHash).mockResolvedValue(BITTENSOR_TESTNET)
+      vi.spyOn(chainConnectorDot, "send").mockResolvedValue("0x01")
+      useSecretKey(new Uint8Array(32).fill(7), "bittensor-mldsa65")
+    })
+
+    const expectRefusedBeforePopup = async (
+      request: Parameters<typeof requestSubstrateSign>[1],
+      error: string
+    ) => {
+      await expect(requestSubstrateSign(DAPP_URL, request, quantumResistant, PORT)).rejects.toThrow(
+        error
+      )
       expect(requestStore.getCounts().get("substrate-sign")).toBe(0)
       expect(windowManager.popupOpen).not.toHaveBeenCalled()
+    }
+
+    it("refuses to sign a message", async () => {
+      await expectRefusedBeforePopup(
+        { payload: { address: quantumResistant.address, data: "0x1234", type: "bytes" } },
+        "Quantum-resistant accounts cannot sign messages"
+      )
+    })
+
+    it("refuses a transaction for another network", async () => {
+      vi.mocked(chaindataProvider.getNetworkByGenesisHash).mockResolvedValue(POLKADOT)
+
+      await expectRefusedBeforePopup(
+        { payload: bittensorPayload },
+        "Quantum-resistant accounts work on Bittensor only"
+      )
+    })
+
+    it("refuses a dapp that would assemble the transaction from the signature", async () => {
+      await expectRefusedBeforePopup(
+        { payload: withoutSignedTransaction(bittensorPayload) },
+        "Quantum-resistant accounts need a dapp that accepts a signed transaction"
+      )
+    })
+
+    it("returns the signed transaction the dapp must broadcast", async () => {
+      const { id, response } = await queueSubstrateSign(bittensorPayload, quantumResistant)
+
+      await send("pri(signing.approveSign)", { id })
+
+      const { signedTransaction } = await response
+      assert(typeof signedTransaction === "string", "Missing signed transaction")
+      expect(hexToU8a(signedTransaction).length).toBe(
+        hexToU8a(BITTENSOR_TRANSFER.signedTransaction).length
+      )
     })
   })
 
