@@ -27,7 +27,7 @@ Preconditions:
 - **Go back.** `ab find role button click --name "Back" --exact`, `ab wait --text "Select account"`. Click `<sub2>` by its ref from a new snapshot.
 - **Pick a network.** `ab find placeholder "Search by network name" fill "Kusama"`. Each network row has two icon buttons with no name: the first opens the QR page, the second copies. `snapshot -i` lists only those buttons, so take `ab snapshot -c -s '#copy-address-modal'` without `-i` to see which network each pair belongs to.
 - **QR page.** Click the first button of a row. The first row was `Kusama Asset Hub` on 2026-12-02. The modal reads "Copy address", the `Account` and `Network` of the choice, "Your Kusama Asset Hub address" and the short address. An info icon sits inside that sentence, so `ab wait --text` on it times out: wait for `Copy Address`. Screenshot.
-- **Copy.** Clear the clipboard first, so the read below proves this copy: `ab eval 'navigator.clipboard.writeText("cleared").then(() => "ok")'`. Then `ab find role button click --name "Copy Address" --exact`, `ab wait --text "Address copied"`. The modal closes about a second later.
+- **Copy.** Clear the clipboard first, so the read below proves this copy: `ab eval 'navigator.clipboard.writeText("cleared").then(() => "ok")'`. Then `ab find role button click --name "Copy Address" --exact`, `ab wait --text "Address copied"`. The modal closes right away: on 2026-12-03 it was gone a quarter of a second after the toast showed.
 - **Prove the clipboard.** agent-browser cannot read it: `navigator.clipboard.readText()` waits on a permission prompt until CDP times out. Grant the permission from Playwright and read it there, with this script in `.tmp/` run by `node` from the repo root:
 
   ```js
