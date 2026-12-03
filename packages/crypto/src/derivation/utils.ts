@@ -1,5 +1,10 @@
 import { base58, hex } from "@scure/base"
-import { deriveFixedMlDsaKeypair, getFixedMlDsaAccountId } from "../mldsa"
+import {
+  deriveFixedMlDsaKeypair,
+  deriveRotatingMlDsaKeypair,
+  getFixedMlDsaAccountId,
+  getRotatingMlDsaAccountId,
+} from "../mldsa"
 import { entropyToSeed, getDevSeed, mnemonicToEntropy } from "../mnemonic"
 import type { AccountPlatform, KeypairCurve } from "../types"
 import { deriveEcdsa, getPublicKeyEcdsa } from "./deriveEcdsa"
@@ -25,6 +30,8 @@ export const deriveKeypair = (seed: Uint8Array, derivationPath: string, curve: K
       return deriveSolana(seed, derivationPath)
     case "bittensor-mldsa65":
       return deriveFixedMlDsaKeypair(seed, derivationPath)
+    case "bittensor-mldsa65-rotating":
+      return deriveRotatingMlDsaKeypair(seed, derivationPath)
   }
 }
 
@@ -45,6 +52,8 @@ export const getPublicKeyFromSecret = (secretKey: Uint8Array, curve: KeypairCurv
       return getPublicKeySolana(secretKey)
     case "bittensor-mldsa65":
       return getFixedMlDsaAccountId(secretKey)
+    case "bittensor-mldsa65-rotating":
+      return getRotatingMlDsaAccountId(secretKey)
   }
 }
 

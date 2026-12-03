@@ -10,9 +10,10 @@ import { addressFromPublicKey } from "../address"
 import { isValidMnemonic } from "../mnemonic"
 import type { Keypair } from "../types"
 
-export const MLDSA_ROTATING_PROFILE = 4
-export const MLDSA_FIXED_PROFILE = 5
-export type MlDsaProfile = typeof MLDSA_ROTATING_PROFILE | typeof MLDSA_FIXED_PROFILE
+import { MLDSA_FIXED_PROFILE, MLDSA_ROTATING_PROFILE, type MlDsaProfile } from "./curves"
+
+export * from "./curves"
+export * from "./receiving"
 
 export const MLDSA_PUBLIC_KEY_LENGTH = 1952
 export const MLDSA_SIGNATURE_LENGTH = 3309
@@ -49,7 +50,11 @@ const concat = (...parts: Uint8Array[]) => {
 export const isMlDsaMnemonic = (mnemonic: string) =>
   isValidMnemonic(mnemonic) && mnemonic.trim().split(/\s+/).length === MNEMONIC_WORD_COUNT
 
-export const deriveMlDsaKeySeed = (master: Uint8Array, profile: MlDsaProfile, index: number) => {
+export const deriveMlDsaKeySeed = (
+  master: Uint8Array,
+  profile: MlDsaProfile,
+  index: number | bigint
+) => {
   if (master.length !== MLDSA_MASTER_LENGTH)
     throw new Error(`A quantum-resistant master seed is ${MLDSA_MASTER_LENGTH} bytes`)
   const info = concat(
@@ -118,6 +123,47 @@ export const getFixedMlDsaKey = (master: Uint8Array, index: number): MlDsaKey =>
     publicKey,
     accountId: getMlDsaAccountId(getMlDsaDescriptor(MLDSA_FIXED_PROFILE, commitment)),
     nextCommitment: commitment,
+  }
+}
+
+/** The key that signs at `generation`, committing to the key of the next generation */
+export const getRotatingMlDsaKey = (master: Uint8Array, generation: bigint): MlDsaKey => {
+  const keySeed = deriveMlDsaKeySeed(master, MLDSA_ROTATING_PROFILE, generation)
+  const { publicKey, secretKey } = ml_dsa65.keygen(keySeed)
+  secretKey.fill(0)
+  return {
+    profile: MLDSA_ROTATING_PROFILE,
+    generation,
+    keySeed,
+    publicKey,
+    accountId: getMlDsaAccountId(getRotatingMlDsaDescriptor(master)),
+    nextCommitment: getRotatingMlDsaCommitment(master, generation + 1n),
+  }
+}
+
+const getRotatingMlDsaCommitment = (master: Uint8Array, generation: bigint) => {
+  const keySeed = deriveMlDsaKeySeed(master, MLDSA_ROTATING_PROFILE, generation)
+  const { publicKey, secretKey } = ml_dsa65.keygen(keySeed)
+  keySeed.fill(0)
+  secretKey.fill(0)
+  return getMlDsaCommitment(publicKey)
+}
+
+export const getRotatingMlDsaDescriptor = (master: Uint8Array) =>
+  getMlDsaDescriptor(MLDSA_ROTATING_PROFILE, getRotatingMlDsaCommitment(master, 0n))
+
+export const getRotatingMlDsaAccountId = (master: Uint8Array) =>
+  getMlDsaAccountId(getRotatingMlDsaDescriptor(master))
+
+export const deriveRotatingMlDsaKeypair = (seed: Uint8Array, derivationPath: string): Keypair => {
+  if (derivationPath) throw new Error("Quantum-resistant accounts have no derivation path")
+  const master = seed.slice(0, 32)
+  const publicKey = getRotatingMlDsaAccountId(master)
+  return {
+    type: "bittensor-mldsa65-rotating",
+    secretKey: master,
+    publicKey,
+    address: addressFromPublicKey(publicKey, "ss58"),
   }
 }
 
