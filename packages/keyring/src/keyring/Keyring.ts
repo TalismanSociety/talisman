@@ -7,6 +7,8 @@ import {
   entropyToMnemonic,
   entropyToSeed,
   getPublicKeyFromSecret,
+  getRotatingMlDsaDescriptor,
+  hex,
   isAddressEqual,
   isValidMnemonic,
   type KeypairCurve,
@@ -390,6 +392,7 @@ export class Keyring {
         mnemonicId,
         derivationPath,
         createdAt: Date.now(),
+        ...getMlDsaDescriptorField(curve, secretKey),
       }
 
       // a concurrent call on this instance may have added the same account during the awaits
@@ -425,6 +428,7 @@ export class Keyring {
       address: normalizeAddress(address),
       secretKey: await encryptData(secretKey, password),
       createdAt: Date.now(),
+      ...getMlDsaDescriptorField(curve, secretKey),
     }
 
     // a concurrent call on this instance may have added the same account during the await
@@ -477,6 +481,11 @@ export class Keyring {
     }
   }
 }
+
+const getMlDsaDescriptorField = (curve: KeypairCurve, secretKey: Uint8Array) =>
+  curve === "bittensor-mldsa65-rotating"
+    ? { mlDsaDescriptor: `0x${hex.encode(getRotatingMlDsaDescriptor(secretKey))}` as const }
+    : {}
 
 const oneWayHash = (bytes: Uint8Array | string) => {
   if (typeof bytes === "string") bytes = utf8.decode(bytes)

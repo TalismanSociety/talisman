@@ -2,4 +2,4 @@
 "@talismn/keyring": minor
 ---
 
-`getAccountMlDsaProfile`, and `isAccountBittensorMlDsa` covers rotating accounts
+Rotating Bittensor quantum-resistant accounts: `mlDsaDescriptor` on the account, `getAccountMlDsaProfile`, and `isAccountBittensorMlDsa` covers them
