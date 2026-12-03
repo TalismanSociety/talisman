@@ -192,9 +192,7 @@ const SwapProviderButton = memo(
           <span className="truncate font-semibold text-[14px] text-white">
             {quote.providerName}
           </span>
-          <span className="truncate text-[12px] text-body-secondary">
-            {rate ? t("{{rate}} before fees", { rate }) : null}
-          </span>
+          <span className="truncate text-[12px] text-body-secondary">{rate}</span>
         </div>
         {showBestRate && (
           <div className="shrink-0 whitespace-nowrap rounded-full bg-primary/10 px-4 py-2 text-primary text-xs">
