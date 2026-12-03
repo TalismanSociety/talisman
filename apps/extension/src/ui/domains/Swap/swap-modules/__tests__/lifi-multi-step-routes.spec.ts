@@ -273,6 +273,7 @@ const tokens: Record<string, unknown> = {
 const mockLifiGetRoutes = vi.fn()
 const mockGetStepTransaction = vi.fn()
 const mockPrepare = vi.fn()
+const mockGetGasPrice = vi.fn()
 const mockGetToken$ = vi.fn((tokenId: string) => of(tokens[tokenId] ?? null))
 const mockGetNetworksMapById$ = vi.fn(() => of(networks))
 
@@ -306,7 +307,9 @@ vi.mock("@ui/domains/Ethereum/usePublicClient", () => ({
   getExtensionPublicClient: vi.fn(),
 }))
 
-vi.mock("../evm-network", () => ({ findEvmPublicClient: async () => ({}) }))
+vi.mock("../evm-network", () => ({
+  findEvmPublicClient: async () => ({ getGasPrice: mockGetGasPrice }),
+}))
 
 vi.mock("@ui/state/chaindata", () => ({
   getNetworkById$: vi.fn(() => of(null)),
@@ -350,6 +353,7 @@ beforeEach(async () => {
   mockLifiGetRoutes.mockReset()
   mockGetStepTransaction.mockReset()
   mockPrepare.mockReset()
+  mockGetGasPrice.mockReset().mockResolvedValue(1_000_000_000n)
   mockGetToken$.mockClear()
   mockGetNetworksMapById$.mockReturnValue(of(networks))
   await lifiSwapModule.getFromAssets(signal)
@@ -517,6 +521,42 @@ describe("LI.FI quote fees", () => {
   })
 })
 
+describe("LI.FI gas", () => {
+  // Shape of a live li.quest quote for 10 USDT on Ethereum to BNB through Relay (2026-12-03): LI.FI
+  // priced the 216000 gas at 38.569 gwei while the network asked 6.8423 gwei
+  const relayGas = () => {
+    const [direct] = usdtToTrumpInOneStep().steps
+    direct.estimate.gasCosts = [
+      {
+        type: "SEND",
+        price: "38569000000",
+        estimate: "216000",
+        limit: "459000",
+        amount: "8331000000000000",
+        amountUSD: "12.74",
+        token: ETH,
+      },
+    ]
+    return route("direct", [direct], ALICE, BOB)
+  }
+  const gasOf = (quote: BaseQuote) =>
+    quote.fees.find((fee) => fee.name === "Gas")?.amount.toString()
+
+  it("prices LI.FI's gas estimate at the network's live gas price", async () => {
+    mockGetGasPrice.mockResolvedValue(6_842_300_000n)
+    const [quote] = await quotesFor([relayGas()])
+
+    expect(gasOf(quote)).toBe("0.0014779368")
+  })
+
+  it("keeps LI.FI's gas cost when the network's gas price cannot be read", async () => {
+    mockGetGasPrice.mockRejectedValue(new Error("rpc down"))
+    const [quote] = await quotesFor([relayGas()])
+
+    expect(gasOf(quote)).toBe("0.008331")
+  })
+})
+
 describe("LI.FI leg build", () => {
   const context = { platform: "ethereum" as const }
   const prepared = { to: DIAMOND, data: "0x", value: 0n }
@@ -600,7 +640,11 @@ describe("LI.FI leg build", () => {
       toAmount: "15700000000000",
     })
     expect(mockGetStepTransaction.mock.calls[0][0].action.fromAmount).toBe(landed.toString())
-    expect(mockPrepare).toHaveBeenCalledWith({}, "56:evm-native", expect.objectContaining(prepared))
+    expect(mockPrepare).toHaveBeenCalledWith(
+      expect.anything(),
+      "56:evm-native",
+      expect.objectContaining(prepared)
+    )
   })
 
   describe("reports the quoted rate less the user's slippage, taken once, when the leg falls below it", () => {
