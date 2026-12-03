@@ -234,7 +234,11 @@ describe("SigningHandler", () => {
     it("queues a transaction the wallet builds for the dapp", async () => {
       const response = requestSubstrateSign(
         DAPP_URL,
-        { payload: withoutSignedTransaction(bittensorPayload), method: "createTransaction" },
+        {
+          payload: withoutSignedTransaction(bittensorPayload),
+          method: "createTransaction",
+          extensions: [],
+        },
         quantumResistant,
         PORT
       )
