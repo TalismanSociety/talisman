@@ -133,6 +133,7 @@ describe("cleanupLegacyKeyring", () => {
   let password: string
 
   beforeEach(async () => {
+    vi.restoreAllMocks()
     await chrome.storage.local.clear()
     await keyringStore.reset()
 
@@ -200,6 +201,15 @@ describe("cleanupLegacyKeyring", () => {
       ].sort()
     )
     expect(Object.keys(await mnemonicsStore.get())).toEqual([unmigratedId])
+  })
+
+  it("keeps the password backup while it keeps a recovery phrase", async () => {
+    await addMigratedLegacyData()
+    await mnemonicsStore.add("Unmigrated", OTHER_MNEMONIC, password)
+
+    expect(await cleanupLegacyKeyring(password)).toBe(true)
+
+    expect(await getLegacyKeys()).toEqual(["mnemonics", "passwordPjsBackup"])
   })
 
   it("keeps an account without a secret and a contact that the keyring doesn't hold", async () => {
@@ -359,7 +369,28 @@ describe("cleanupLegacyKeyring", () => {
         ([key]) => key === "legacyKeyringCleanedUp"
       )
       expect(doneFlagReads).toHaveLength(1)
-      storageGet.mockRestore()
+    })
+
+    it("skips an unlock that comes while it runs", async () => {
+      await addMigratedLegacyData()
+      let releaseFirstRun = () => {}
+      const firstRunHeld = new Promise<void>((resolve) => {
+        releaseFirstRun = resolve
+      })
+      let passwordReads = 0
+      vi.spyOn(passwordStore, "getPassword").mockImplementation(async () => {
+        if (++passwordReads === 1) await firstRunHeld
+        return password
+      })
+
+      cleanupLegacyKeyringOnEachUnlock()
+      await vi.waitFor(() => expect(passwordReads).toBe(1))
+      await unlock()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(passwordReads).toBe(1)
+
+      releaseFirstRun()
+      await vi.waitFor(async () => expect(await getLegacyKeys()).toEqual([]))
     })
   })
 })

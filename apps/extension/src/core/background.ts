@@ -72,8 +72,11 @@ chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
 
 // run migrations on first login after startup
 // Migrations occur on login to ensure that password is present for any migrations that require it
+let isMigrating = false
 const migrationSub = passwordStore.isLoggedIn.subscribe(async (isLoggedIn) => {
-  if (isLoggedIn === "TRUE") {
+  if (isLoggedIn !== "TRUE" || isMigrating) return
+  isMigrating = true
+  try {
     const password = await passwordStore.getPassword()
     if (!password) {
       reportError(new Error("Unable to run migrations, no password present"))
@@ -97,6 +100,8 @@ const migrationSub = passwordStore.isLoggedIn.subscribe(async (isLoggedIn) => {
     assetDiscoveryScanner.startPendingScan()
     initialiseSolanaAssetDiscovery()
     initialiseSubstrateAssetDiscovery()
+  } finally {
+    isMigrating = false
   }
 })
 
