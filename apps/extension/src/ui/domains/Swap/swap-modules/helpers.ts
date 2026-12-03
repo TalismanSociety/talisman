@@ -9,7 +9,7 @@ import {
   type SwapEnv,
 } from "./common.swap-module"
 
-/** Charged by Talisman out of the input amount, shown as its own row on the confirm screen */
+/** Charged by Talisman out of the input amount */
 export const TALISMAN_FEE_NAME = "Talisman Fee"
 
 type LaterLegAccounts = {
