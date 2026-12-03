@@ -54,6 +54,7 @@ const RegisterForm = () => {
     isLoadingFeeEstimate,
     errorFeeEstimate,
     hasEnoughFunds,
+    isAlreadyRegistered,
     changeNetwork,
     setPayer,
     onSubmitted,
@@ -130,6 +131,14 @@ const RegisterForm = () => {
         </Row>
       </div>
 
+      {isAlreadyRegistered && (
+        <p className="text-alert-warn">
+          {t("This account is already registered on {{network}}.", {
+            network: network?.name ?? "Bittensor",
+          })}
+        </p>
+      )}
+
       {hasEnoughFunds === false && (
         <p className="text-alert-warn">
           {t("The paying account doesn't have enough {{symbol}} for the deposit and the fee.", {
@@ -152,7 +161,7 @@ const RegisterForm = () => {
             txMetadata={txMetadata}
             onSubmitted={onSubmitted}
             onError={flows.bittensor_registration.failed}
-            disabled={!hasEnoughFunds}
+            disabled={!hasEnoughFunds || isAlreadyRegistered}
           />
         )}
       </div>

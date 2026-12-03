@@ -22,6 +22,7 @@ import type { Hex } from "viem"
 
 import { getRegisterPayload, getRegistrationDeposit } from "./registerTx"
 import { useBittensorRegisterModal } from "./useBittensorRegisterModal"
+import { useBittensorRegistration } from "./useBittensorRegistration"
 
 type Step = "form" | "follow-up"
 
@@ -43,6 +44,7 @@ const useBittensorRegisterWizardProvider = () => {
       (networkIds.includes(BITTENSOR_NETWORK_ID) ? BITTENSOR_NETWORK_ID : networkIds[0])
   )
   const nativeToken = useToken(networkId ? subNativeTokenId(networkId) : null, "substrate-native")
+  const isAlreadyRegistered = useBittensorRegistration(account, networkId) === "registered"
 
   const isPayer = useCallback(
     (candidate: Account) =>
@@ -144,6 +146,7 @@ const useBittensorRegisterWizardProvider = () => {
     isLoadingFeeEstimate,
     errorFeeEstimate,
     hasEnoughFunds,
+    isAlreadyRegistered,
     changeNetwork,
     setPayer,
     onSubmitted,
