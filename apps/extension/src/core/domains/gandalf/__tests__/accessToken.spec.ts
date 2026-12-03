@@ -621,6 +621,17 @@ describe("recovery from a rejected token request", () => {
     expect(gandalf.registrations).toBe(0)
   })
 
+  it("recovers from a lost install and a skewed clock in one acquisition", async () => {
+    gandalf.knownInstalls.clear()
+    skewClientClock(-60 * MINUTE)
+    const { getAccessToken } = await importFresh()
+
+    await expect(read(getAccessToken)).resolves.toBe("jwt-3")
+
+    expect(tokenRequestInstalls()).toEqual(["inst-1", "inst-2", "inst-2"])
+    expect(gandalf.registrations).toBe(1)
+  })
+
   it("follows the server's clock when it moves in either direction", async () => {
     skewClientClock(30 * MINUTE)
     const { getAccessToken } = await importFresh()

@@ -368,7 +368,7 @@ describe("requestAccessToken", () => {
     ],
     [
       "names a lost install by its code",
-      { error: "unauthorized", code: "install_not_found", message: "Install not found" },
+      { error: "unauthorized", code: "install_not_found", message: "No such install" },
       { code: "install_not_found" },
     ],
     [
