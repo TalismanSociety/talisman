@@ -234,7 +234,7 @@ describe("watchSubstrateTransaction", () => {
     fakeChain()
 
     await expect(
-      watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signature, {
+      watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signedTransaction, {
         siteUrl: "https://app.example.com",
       })
     ).resolves.toBe(FIXTURE.hash)
@@ -250,7 +250,7 @@ describe("watchSubstrateTransaction", () => {
 
   it("marks the extrinsic successful when included, then confirmed when finalised", async () => {
     const chain = fakeChain()
-    await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signature, {
+    await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signedTransaction, {
       notifications: true,
     })
     const block = withOurs(100, "ExtrinsicSuccess")
@@ -276,7 +276,7 @@ describe("watchSubstrateTransaction", () => {
 
   it("marks a failed extrinsic without waiting for finality", async () => {
     const chain = fakeChain()
-    await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signature)
+    await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signedTransaction)
 
     await chain.newHead(withOurs(100, "ExtrinsicFailed"))
 
@@ -290,7 +290,7 @@ describe("watchSubstrateTransaction", () => {
 
   it("ignores blocks without the extrinsic", async () => {
     const chain = fakeChain()
-    await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signature)
+    await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signedTransaction)
 
     await chain.newHead(makeBlock(100, [OTHER_EXTRINSIC], ["ExtrinsicSuccess"]))
     await chain.finalizedHead(makeBlock(100, [OTHER_EXTRINSIC], ["ExtrinsicSuccess"]))
@@ -301,7 +301,7 @@ describe("watchSubstrateTransaction", () => {
 
   it("ignores a block whose events the node does not return", async () => {
     const chain = fakeChain()
-    await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signature)
+    await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signedTransaction)
 
     await chain.newHead({ ...withOurs(100, "ExtrinsicSuccess"), events: null })
 
@@ -311,7 +311,7 @@ describe("watchSubstrateTransaction", () => {
 
   it("confirms an extrinsic first seen in a finalised head", async () => {
     const chain = fakeChain()
-    await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signature)
+    await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signedTransaction)
 
     await chain.finalizedHead(withOurs(100, "ExtrinsicSuccess"))
 
@@ -321,7 +321,7 @@ describe("watchSubstrateTransaction", () => {
 
   it("stops watching new heads once the extrinsic is first seen finalised", async () => {
     const chain = fakeChain()
-    await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signature)
+    await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signedTransaction)
 
     await chain.finalizedHead(withOurs(100, "ExtrinsicSuccess"))
 
@@ -334,7 +334,7 @@ describe("watchSubstrateTransaction", () => {
   it("stops watching new heads when finality is seen before that subscription is established", async () => {
     const chain = fakeChain({ slowSubscription: "chain_subscribeAllHeads" })
     const setTimeoutSpy = vi.spyOn(globalThis, "setTimeout")
-    const watching = watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signature)
+    const watching = watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signedTransaction)
     await vi.waitFor(() => expect(chainConnectorDot.subscribe).toHaveBeenCalledTimes(2))
 
     await chain.finalizedHead(withOurs(100, "ExtrinsicSuccess"))
@@ -352,7 +352,7 @@ describe("watchSubstrateTransaction", () => {
 
   it("does not report a new head still being processed when finality arrives", async () => {
     const chain = fakeChain()
-    await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signature, {
+    await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signedTransaction, {
       notifications: true,
     })
     const block = withOurs(100, "ExtrinsicSuccess")
@@ -370,7 +370,7 @@ describe("watchSubstrateTransaction", () => {
   it("settles the extrinsic from finalised heads when the new heads subscription fails", async () => {
     const chain = fakeChain({ failingSubscription: "chain_subscribeAllHeads" })
     await expect(
-      watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signature)
+      watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signedTransaction)
     ).resolves.toBe(FIXTURE.hash)
 
     await chain.finalizedHead(withOurs(100, "ExtrinsicSuccess"))
@@ -381,7 +381,7 @@ describe("watchSubstrateTransaction", () => {
 
   it("still times out the watch when the new heads subscription fails", async () => {
     const chain = fakeChain({ failingSubscription: "chain_subscribeAllHeads" })
-    await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signature)
+    await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signedTransaction)
 
     await vi.advanceTimersByTimeAsync(TX_WATCH_TIMEOUT)
 
@@ -391,7 +391,7 @@ describe("watchSubstrateTransaction", () => {
 
   it("reads the outcome of the extrinsic's own index, not of its neighbours", async () => {
     const chain = fakeChain()
-    await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signature)
+    await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signedTransaction)
 
     await chain.newHead(
       makeBlock(
@@ -406,7 +406,7 @@ describe("watchSubstrateTransaction", () => {
 
   it("asks the node for the hash of a header it cannot re-encode", async () => {
     const chain = fakeChain()
-    await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signature)
+    await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signedTransaction)
 
     await chain.newExtendedHead(withOurs(100, "ExtrinsicSuccess"))
 
@@ -415,7 +415,7 @@ describe("watchSubstrateTransaction", () => {
 
   it("ignores a header the node no longer has on its best chain", async () => {
     const chain = fakeChain()
-    await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signature)
+    await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signedTransaction)
     const fork = withOurs(100, "ExtrinsicSuccess")
     const best = {
       ...fork,
@@ -430,7 +430,7 @@ describe("watchSubstrateTransaction", () => {
 
   it("starts watching the swap once a swap transaction succeeds", async () => {
     const chain = fakeChain()
-    await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signature, {
+    await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signedTransaction, {
       txInfo: { type: "swap" } as never,
     })
 
@@ -442,7 +442,7 @@ describe("watchSubstrateTransaction", () => {
   describe("after the watch timeout", () => {
     it("marks a never-included extrinsic as unknown", async () => {
       const chain = fakeChain()
-      await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signature)
+      await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signedTransaction)
 
       await vi.advanceTimersByTimeAsync(TX_WATCH_TIMEOUT)
 
@@ -455,7 +455,7 @@ describe("watchSubstrateTransaction", () => {
 
     it("confirms an included extrinsic whose finalised head never arrived", async () => {
       const chain = fakeChain()
-      await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signature)
+      await watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signedTransaction)
       await chain.newHead(withOurs(100, "ExtrinsicSuccess"))
 
       await vi.advanceTimersByTimeAsync(TX_WATCH_TIMEOUT)
@@ -495,7 +495,7 @@ describe("watchSubstrateTransaction", () => {
     vi.mocked(getMetadataDef).mockRejectedValue(new Error("Timeout"))
 
     await expect(
-      watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signature)
+      watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signedTransaction)
     ).resolves.toBeUndefined()
     expect(reportError).not.toHaveBeenCalled()
   })
@@ -507,7 +507,7 @@ describe("watchSubstrateTransaction", () => {
       .mockRejectedValueOnce(new Error("Timeout"))
 
     await expect(
-      watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signature)
+      watchSubstrateTransaction(POLKADOT, FIXTURE.payload, FIXTURE.signedTransaction)
     ).resolves.toBe(FIXTURE.hash)
     expect(reportError).not.toHaveBeenCalled()
   })

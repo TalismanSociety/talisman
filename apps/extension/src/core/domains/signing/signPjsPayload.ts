@@ -2,14 +2,19 @@ import { createV4Tx } from "@polkadot-api/signers-common"
 import { Blake2256 } from "@polkadot-api/substrate-bindings"
 import {
   blake2b256,
+  findFixedMlDsaKeyIndex,
+  getFixedMlDsaKey,
   type KeypairCurve,
   SIGNATURE_TYPE_PREFIX,
+  signMlDsaTransaction,
   signSubstrate,
 } from "@talismn/crypto"
 import {
   CUSTOM_SIGNED_EXTENSIONS,
+  createMlDsaTx,
   getAddressBytes,
   getPjsTxHelper,
+  MLDSA_SIGNATURE_PLACEHOLDER,
   type SignerPayloadJSON,
 } from "@talismn/sapi"
 import { parseMetadataRpc, type UnifiedMetadata } from "@talismn/scale"
@@ -88,6 +93,14 @@ export const signPjsPayload = async (
   const { txHelper, unifiedMetadata, hasSignatureTypePrefix } = getParsedMetadata(metadataRpc)
   const { callData, extra, additionalSigned } = txHelper(payload)
 
+  if (curve === "bittensor-mldsa65")
+    return signMlDsaPayload(
+      secretKey,
+      u8aConcat(callData, extra, additionalSigned),
+      extra,
+      callData
+    )
+
   // substrate signing rule: payloads over 256 bytes are blake2b-256 hashed before signing
   const fullPayload = u8aConcat(callData, extra, additionalSigned)
   const signingInput = fullPayload.length > 256 ? Blake2256(fullPayload) : fullPayload
@@ -114,6 +127,33 @@ export const signPjsPayload = async (
     signature: u8aToHex(signature),
     signedTransaction: u8aToHex(signedTransactionBytes),
     signedTransactionBytes,
+  }
+}
+
+/**
+ * ML-DSA signs the whole payload, never its hash, and the extrinsic carries the proof in its signer
+ * field. The signature field holds a fixed placeholder, so the extrinsic cannot be rebuilt from it.
+ */
+const signMlDsaPayload = (
+  master: Uint8Array,
+  payload: Uint8Array,
+  extra: Uint8Array,
+  callData: Uint8Array
+): SignPjsPayloadResult => {
+  const key = getFixedMlDsaKey(master, findFixedMlDsaKeyIndex(master))
+  try {
+    const signedTransactionBytes = createMlDsaTx(
+      signMlDsaTransaction(key, payload),
+      extra,
+      callData
+    )
+    return {
+      signature: u8aToHex(MLDSA_SIGNATURE_PLACEHOLDER),
+      signedTransaction: u8aToHex(signedTransactionBytes),
+      signedTransactionBytes,
+    }
+  } finally {
+    key.keySeed.fill(0)
   }
 }
 

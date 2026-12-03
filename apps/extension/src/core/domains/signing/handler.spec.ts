@@ -172,7 +172,7 @@ describe("SigningHandler", () => {
       expect(watchSubstrateTransaction).toHaveBeenCalledWith(
         POLKADOT,
         MORTAL.payload,
-        MORTAL.signature,
+        hexToU8a(MORTAL.signedTransaction),
         { siteUrl: DAPP_URL, notifications: true }
       )
     })
@@ -350,7 +350,7 @@ describe("SigningHandler", () => {
       expect(watchSubstrateTransaction).toHaveBeenCalledWith(
         POLKADOT,
         MORTAL.payload,
-        MORTAL.signature,
+        hexToU8a(MORTAL.signedTransaction),
         { siteUrl: DAPP_URL, notifications: true }
       )
     })

@@ -99,7 +99,7 @@ export default class SigningHandler extends ExtensionHandler {
 
         // notify user about transaction progress
         if (chain) {
-          await watchSubstrateTransaction(chain, payload, signature, {
+          await watchSubstrateTransaction(chain, payload, signed.signedTransactionBytes, {
             siteUrl: queued.url,
             notifications: true,
           })
@@ -177,18 +177,17 @@ export default class SigningHandler extends ExtensionHandler {
       const genesisHash = validateHexString(payload.genesisHash)
       const chain = await chaindataProvider.getNetworkByGenesisHash(genesisHash)
 
+      const assembled = await assembleSubstrateTransaction(payload, signature)
       if (
         request.method === "createTransaction" ||
         (chain &&
           payload.withSignedTransaction &&
           isPayloadModified(originalPayload, modifiedPayload))
-      ) {
-        const assembled = await assembleSubstrateTransaction(payload, signature)
+      )
         signedTransaction = assembled.signedTransaction
-      }
 
       if (chain) {
-        await watchSubstrateTransaction(chain, payload, signature, {
+        await watchSubstrateTransaction(chain, payload, assembled.signedTransactionBytes, {
           siteUrl: url,
           notifications: true,
         })
