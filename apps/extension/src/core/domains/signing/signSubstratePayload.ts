@@ -100,22 +100,29 @@ const getRotatingMlDsaGeneration = async (
   const systemAccounts = builder.buildStorage("System", "Account")
 
   const at = await chainConnectorDot.send<HexString>(chainId, "chain_getBlockHash", [], false)
-  const [registration, systemAccount] = await Promise.all(
-    [registrations, systemAccounts].map((storage) =>
-      chainConnectorDot.send<HexString | null>(
-        chainId,
-        "state_getStorage",
-        [storage.keys.enc(payload.address), at],
-        false
+  const [[registration, systemAccount], nextIndex] = await Promise.all([
+    Promise.all(
+      [registrations, systemAccounts].map((storage) =>
+        chainConnectorDot.send<HexString | null>(
+          chainId,
+          "state_getStorage",
+          [storage.keys.enc(payload.address), at],
+          false
+        )
       )
-    )
-  )
+    ),
+    chainConnectorDot.send<number>(chainId, "system_accountNextIndex", [payload.address], false),
+  ])
   assert(registration, "Register this account on Bittensor first")
 
   const { generation } = registrations.value.dec(registration) as { generation: bigint }
   const { nonce } = systemAccount
     ? (systemAccounts.value.dec(systemAccount) as { nonce: number })
     : { nonce: 0 }
+  assert(
+    BigInt(nextIndex) === BigInt(nonce),
+    "Wait until this account's previous transaction is confirmed"
+  )
   const pendingBefore = BigInt(payload.nonce) - BigInt(nonce)
   assert(pendingBefore >= 0n, "This transaction's nonce was already used")
   assert(

@@ -102,7 +102,7 @@ describe("signSubstratePayload", () => {
       "MlDsaAccounts"
     ).value
 
-    const useChainState = (registeredGeneration: bigint | null) => {
+    const useChainState = (registeredGeneration: bigint | null, transactionsInPool = 0) => {
       const registration =
         registeredGeneration === null
           ? null
@@ -119,6 +119,7 @@ describe("signSubstratePayload", () => {
             )
       vi.mocked(chainConnectorDot.send).mockImplementation(async (_chainId, method, params) => {
         if (method === "chain_getBlockHash") return "0x01"
+        if (method === "system_accountNextIndex") return transactionsInPool
         const [key] = params as [string]
         if (key === ENABLED) return "0x01"
         if (key.startsWith(REGISTRATIONS)) return registration
@@ -155,6 +156,12 @@ describe("signSubstratePayload", () => {
       useChainState(3n)
 
       await expect(signRotating(1)).rejects.toThrow("previous transaction is confirmed")
+    })
+
+    it("refuses a stale payload while another transaction waits in the pool", async () => {
+      useChainState(3n, 1)
+
+      await expect(signRotating(0)).rejects.toThrow("previous transaction is confirmed")
     })
 
     it("signs a MEV Shield inner transaction with the generation after its carrier's", async () => {
