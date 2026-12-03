@@ -1,6 +1,7 @@
 import type { LiFiStep, Route, RoutesResponse, Token } from "@lifi/types"
 import { of } from "rxjs"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { getShortfall } from "../../hooks/quote-sorting"
 import type { BaseQuote, QuoteLeg, QuoteParams } from "../common.swap-module"
 import { TALISMAN_FEE_NAME } from "../helpers"
 
@@ -308,7 +309,9 @@ vi.mock("@ui/domains/Ethereum/usePublicClient", () => ({
 }))
 
 vi.mock("../evm-network", () => ({
-  findEvmPublicClient: async () => ({ getGasPrice: mockGetGasPrice }),
+  findEvmPublicClient: async (networkId: string) => ({
+    getGasPrice: () => mockGetGasPrice(networkId),
+  }),
 }))
 
 vi.mock("@ui/state/chaindata", () => ({
@@ -554,6 +557,95 @@ describe("LI.FI gas", () => {
     const [quote] = await quotesFor([relayGas()])
 
     expect(gasOf(quote)).toBe("0.008331")
+  })
+
+  it("keeps LI.FI's gas cost when the network's gas price takes too long", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    try {
+      mockGetGasPrice.mockReturnValue(new Promise(() => {}))
+      const quotes = quotesFor([relayGas()])
+      await vi.advanceTimersByTimeAsync(2_000)
+      const [quote] = await quotes
+
+      expect(gasOf(quote)).toBe("0.008331")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("keeps LI.FI's gas cost when it is not a native amount of gas units", async () => {
+    mockGetGasPrice.mockResolvedValue(6_842_300_000n)
+    const withGas = (gas: Partial<LiFiStep["estimate"]["gasCosts"][number]>) => {
+      const quoted = relayGas()
+      const [cost] = quoted.steps[0].estimate.gasCosts ?? []
+      quoted.steps[0].estimate.gasCosts = [{ ...cost, ...gas }]
+      return quoted
+    }
+
+    const [noEstimate] = await quotesFor([withGas({ estimate: "0" })])
+    const [inUsdt] = await quotesFor([withGas({ amount: "2000000", token: USDT })])
+
+    expect(gasOf(noEstimate)).toBe("0.008331")
+    expect(gasOf(inUsdt)).toBe("2")
+  })
+
+  describe("on a route over two networks", () => {
+    const pricedPerNetwork = (bscGasAmount = "100000000000000") => {
+      const twoSteps = usdtToTrump()
+      const [bridge, swap] = twoSteps.steps
+      bridge.estimate.gasCosts = [
+        {
+          type: "SEND",
+          price: "",
+          estimate: "21000",
+          limit: "",
+          amount: "1",
+          amountUSD: "",
+          token: ETH,
+        },
+      ]
+      swap.estimate.gasCosts = [
+        {
+          type: "SEND",
+          price: "",
+          estimate: "100000",
+          limit: "",
+          amount: bscGasAmount,
+          amountUSD: "",
+          token: BNB,
+        },
+      ]
+      mockGetGasPrice.mockImplementation(async (networkId: string) =>
+        networkId === "1" ? 7_000_000_000n : 1_000_000_000n
+      )
+      return twoSteps
+    }
+
+    it("prices each step's gas at its own network's price", async () => {
+      const [quote] = await quotesFor([pricedPerNetwork()])
+
+      expect(quote.legs.map((leg) => leg.fees.find((fee) => fee.gas)?.amount.toString())).toEqual([
+        "0.000147",
+        "0.0001",
+      ])
+    })
+
+    it("asks the later leg's signer to hold LI.FI's gas cost when it is above the live one", async () => {
+      const [quote] = await quotesFor([pricedPerNetwork("500000000000000")])
+      const holding = {
+        address: ALICE,
+        tokenId: "56:evm-native",
+        decimals: 18,
+        transferable: 300_000_000_000_000n,
+      }
+
+      expect(quote.legs[1].fees.find((fee) => fee.gas)?.amount.toString()).toBe("0.0001")
+      expect(getShortfall(quote, [holding])).toEqual({
+        tokenId: "56:evm-native",
+        required: 500_000_000_000_000n,
+        available: 300_000_000_000_000n,
+      })
+    })
   })
 })
 
