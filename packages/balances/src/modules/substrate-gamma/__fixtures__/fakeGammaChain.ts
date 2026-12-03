@@ -12,7 +12,7 @@ import { Bytes, Option } from "scale-ts"
 
 import { fixtureHex, fixtureJson } from "./index"
 
-export const AT = "0x2222222222222222222222222222222222222222222222222222222222222222"
+const AT = "0x2222222222222222222222222222222222222222222222222222222222222222"
 
 export type ChainDeposit = {
   netuid: number
