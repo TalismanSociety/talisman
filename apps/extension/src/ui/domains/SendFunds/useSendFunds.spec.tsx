@@ -17,6 +17,7 @@ type FakeTransaction = {
   dryRun?: { available: boolean; ok: boolean; errorMessage?: string }
   error?: string | Error
   isLoading?: boolean
+  registrationDeposit?: bigint | null
 }
 
 const mocks = vi.hoisted(() => ({
@@ -114,7 +115,9 @@ vi.mock("./useFeeToken", () => ({
 vi.mock("./useSendFundsTransactionDot", () => ({
   useSendFundsTransactionDot: (inputs: { isLocked?: boolean }) => {
     mocks.state.transactionInputs = inputs
-    return mocks.state.transaction?.platform === "polkadot" ? mocks.state.transaction : null
+    return mocks.state.transaction?.platform === "polkadot"
+      ? { registrationDeposit: null, ...mocks.state.transaction }
+      : null
   },
 }))
 vi.mock("./useSendFundsTransactionEth", () => ({
@@ -431,6 +434,30 @@ describe("useSendFunds", () => {
     state.transaction = dotTransaction({ tip: "1000", isLoadingTip: true })
 
     expect(render().current).toMatchObject({ isValid: false, error: undefined })
+  })
+
+  describe("a recipient that must be registered first", () => {
+    beforeEach(() => {
+      state.transaction = dotTransaction({ registrationDeposit: 2n * DOT_UNIT })
+    })
+
+    it("needs the deposit on top of the amount and the fee", async () => {
+      sendDot(97n * DOT_UNIT)
+
+      await waitFor(() =>
+        expect(render().current).toMatchObject({
+          isValid: false,
+          error: "Insufficient DOT to pay for the registration deposit and fees",
+        })
+      )
+    })
+
+    it("accepts an amount that leaves room for the deposit", async () => {
+      const result = render()
+
+      await waitFor(() => expect(result.current.isValid).toBe(true))
+      expect(result.current.registrationDeposit).toBe(2n * DOT_UNIT)
+    })
   })
 
   describe("a fee that leaves the fee token below its existential deposit", () => {
