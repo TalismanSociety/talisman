@@ -583,9 +583,11 @@ describe("LI.FI gas", () => {
     }
 
     const [noEstimate] = await quotesFor([withGas({ estimate: "0" })])
+    const [fractionalEstimate] = await quotesFor([withGas({ estimate: "216000.5" })])
     const [inUsdt] = await quotesFor([withGas({ amount: "2000000", token: USDT })])
 
     expect(gasOf(noEstimate)).toBe("0.008331")
+    expect(gasOf(fractionalEstimate)).toBe("0.008331")
     expect(gasOf(inUsdt)).toBe("2")
   })
 
