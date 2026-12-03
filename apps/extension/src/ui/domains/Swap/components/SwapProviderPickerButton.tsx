@@ -2,7 +2,7 @@ import { AlertCircleIcon, ChevronRightIcon } from "@talismn/icons"
 import { useToken } from "@ui/state/chaindata"
 import { memo, Suspense, useCallback, useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { isRankedByNetValue, isSelectionAvailable } from "../hooks/quote-sorting"
+import { isSelectionAvailable } from "../hooks/quote-sorting"
 import { useSwap } from "../SwapProvider"
 import type { BaseQuote } from "../swap-modules/common.swap-module"
 import { formatSwapExchangeRate, getAmountRefusal } from "../swap-utils"
@@ -73,8 +73,8 @@ const Details = () => {
     sortedQuotes,
   ])
 
-  const { displayQuote, isBest } = useMemo(() => {
-    if (sortedQuotes.length === 0) return { displayQuote: null, isBest: false }
+  const { displayQuote, isBestRate } = useMemo(() => {
+    if (sortedQuotes.length === 0) return { displayQuote: null, isBestRate: false }
     const selectedIdx = sortedQuotes.findIndex(
       ({ quote }) =>
         selectedProtocol === quote.protocol &&
@@ -83,7 +83,7 @@ const Details = () => {
     const idx = selectedIdx >= 0 ? selectedIdx : 0
     return {
       displayQuote: sortedQuotes[idx],
-      isBest: idx === 0 && !sortedQuotes[idx]?.shortfall,
+      isBestRate: idx === 0 && !sortedQuotes[idx]?.shortfall,
     }
   }, [sortedQuotes, selectedProtocol, selectedSubProtocol])
 
@@ -116,14 +116,12 @@ const Details = () => {
 
   if (!displayQuote) return null
 
-  const bestQuoteBadge = isRankedByNetValue(sortedQuotes) ? t("Best Value") : t("Best Rate")
-
   return (
     <div className="flex w-full flex-col gap-[8px]">
       <div className="text-body-secondary text-sm">{t("Provider")}</div>
       <SwapProviderButton
         quote={displayQuote.quote}
-        badge={isBest ? bestQuoteBadge : null}
+        showBestRate={isBestRate}
         onClick={openModal}
       />
       <SwapProviderPickerModal isOpen={isModalOpen} onClose={closeModal} />
@@ -165,7 +163,17 @@ const LoadingUI = () => {
 }
 
 const SwapProviderButton = memo(
-  ({ quote, badge, onClick }: { quote: BaseQuote; badge: string | null; onClick?: () => void }) => {
+  ({
+    quote,
+    showBestRate,
+    onClick,
+  }: {
+    quote: BaseQuote
+    showBestRate?: boolean
+    onClick?: () => void
+  }) => {
+    const { t } = useTranslation()
+
     const { toTokenId, fromTokenId, fromAmount } = useSwap()
 
     const fromToken = useToken(fromTokenId ?? undefined)
@@ -203,9 +211,9 @@ const SwapProviderButton = memo(
           </span>
           <span className="truncate text-[12px] text-body-secondary">{exchangeRate}</span>
         </div>
-        {badge && (
+        {showBestRate && (
           <div className="shrink-0 whitespace-nowrap rounded-full bg-primary/10 px-4 py-2 text-primary text-xs">
-            {badge}
+            {t("Best Rate")}
           </div>
         )}
         <ChevronRightIcon className="h-[20px] w-[20px] shrink-0 text-body-secondary" />
