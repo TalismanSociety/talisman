@@ -1,34 +1,39 @@
 import { log } from "@common/log"
+import { base64 } from "@talismn/crypto"
+import { hexToU8a, isHexString, u8aConcat, u8aEq } from "@talismn/util"
 
-import { type Migration, MigrationFunction } from "../../../libs/migrations/types"
-import { LegacyAccountOrigin } from "../../accounts/types"
-import { reportError } from "../../analytics/errorReporting"
-import { passwordStore } from "../../app/store.password"
-import { decryptMnemonic } from "../../mnemonics/legacy/helpers"
+import { reportError } from "../analytics/errorReporting"
+import { passwordStore } from "../app/store.password"
+import { decryptMnemonic } from "../mnemonics/legacy/helpers"
+import { PKCS8_DIVIDER, PKCS8_HEADER } from "./getSecretKeyFromPjsJson"
 import {
   getLegacyPjsAccountAddress,
   getLegacyPjsAccountEntries,
   type LegacyPjsAccountJson,
-} from "../legacyPjsAccounts"
-import { keyringStore } from "../store"
+} from "./legacyPjsAccounts"
+import { keyringStore } from "./store"
 
+const LEGACY_ACCOUNT_KEY_PREFIX = "account:"
 const LEGACY_MNEMONICS_KEY = "mnemonics"
 const LEGACY_SINGLE_MNEMONIC_KEYS = ["nursery", "verifierCertificateMnemonic"] as const
 const LEGACY_CONTACTS_KEY = "addressBook"
 const LEGACY_PASSWORD_BACKUP_KEY = "passwordPjsBackup"
-
-const LEGACY_LOGIN_ORIGIN = "ROOT"
+const CLEANUP_DONE_KEY = "legacyKeyringCleanedUp"
 
 type LegacyEncryptedMnemonic = { cipher?: string }
 
-const LEGACY_ORIGINS_WITHOUT_SECRET: string[] = [
-  "HARDWARE",
-  "DCENT",
-  LegacyAccountOrigin.Qr,
-  LegacyAccountOrigin.Ledger,
-  LegacyAccountOrigin.Signet,
-  LegacyAccountOrigin.Watched,
-]
+/**
+ * polkadot-js saved an account without a secret (watched, ledger, QR) unencrypted, as a pkcs8
+ * with an empty secret: header, divider, then the public key that also names its storage key.
+ */
+const holdsNoSecret = (storageKey: string, json: LegacyPjsAccountJson) => {
+  const encodingTypes = [json.encoding.type].flat()
+  if (encodingTypes.length !== 1 || encodingTypes[0] !== "none") return false
+
+  const payload = isHexString(json.encoded) ? hexToU8a(json.encoded) : base64.decode(json.encoded)
+  const publicKey = hexToU8a(storageKey.slice(LEGACY_ACCOUNT_KEY_PREFIX.length))
+  return u8aEq(payload, u8aConcat(PKCS8_HEADER, PKCS8_DIVIDER, publicKey))
+}
 
 const isInKeyring = async (address: string) => {
   try {
@@ -48,10 +53,13 @@ const keyringOpensAccountSecret = async (address: string, password: string) => {
   }
 }
 
-const isAccountInKeyring = async (json: LegacyPjsAccountJson, password: string) => {
+const isAccountInKeyring = async (
+  storageKey: string,
+  json: LegacyPjsAccountJson,
+  password: string
+) => {
   const address = getLegacyPjsAccountAddress(json)
-  if (LEGACY_ORIGINS_WITHOUT_SECRET.includes(json.meta.origin as string))
-    return isInKeyring(address)
+  if (holdsNoSecret(storageKey, json)) return isInKeyring(address)
   return keyringOpensAccountSecret(address, password)
 }
 
@@ -69,20 +77,11 @@ const isMnemonicInKeyring = async ({ cipher }: LegacyEncryptedMnemonic, password
   }
 }
 
-const isLoginRecordFor = (password: string) =>
-  passwordStore.checkHashedPassword(password).then(
-    () => true,
-    () => false
-  )
-
 const removeAccountsInKeyring = async (password: string) => {
   const entries = await getLegacyPjsAccountEntries()
-  const canRemoveLoginKeystore = await isLoginRecordFor(password)
   const keysToRemove: string[] = []
-  for (const [key, json] of entries) {
-    if (json.meta.origin === LEGACY_LOGIN_ORIGIN && !canRemoveLoginKeystore) continue
-    if (await isAccountInKeyring(json, password).catch(() => false)) keysToRemove.push(key)
-  }
+  for (const [key, json] of entries)
+    if (await isAccountInKeyring(key, json, password).catch(() => false)) keysToRemove.push(key)
 
   await chrome.storage.local.remove(keysToRemove)
   return entries.length - keysToRemove.length
@@ -112,11 +111,22 @@ const removeSingleMnemonic = async (storageKey: string, password: string) => {
   return 0
 }
 
+const isLoginRecordFor = (password: string) =>
+  passwordStore.checkHashedPassword(password).then(
+    () => true,
+    () => false
+  )
+
 /**
- * Deletes what the keyring migration copied, once the keyring holds it. An entry the keyring
- * doesn't hold is kept. Never throws, so that a failure can't hold up the wallet.
+ * Deletes what the keyring migration copied, wherever the keyring opens its own copy with
+ * `password`. Copies it can't confirm are kept for good. Returns false when the cleanup has to
+ * run again at a later unlock: the login record doesn't match `password` yet, or storage failed.
  */
 export const cleanupLegacyKeyring = async (password: string) => {
+  const { [CLEANUP_DONE_KEY]: isDone } = await chrome.storage.local.get(CLEANUP_DONE_KEY)
+  if (isDone) return true
+  if (!(await isLoginRecordFor(password))) return false
+
   try {
     const keptAccounts = await removeAccountsInKeyring(password)
 
@@ -138,12 +148,27 @@ export const cleanupLegacyKeyring = async (password: string) => {
 
     if (!keptAccounts && !keptMnemonics)
       await chrome.storage.local.remove(LEGACY_PASSWORD_BACKUP_KEY)
+
+    await chrome.storage.local.set({ [CLEANUP_DONE_KEY]: true })
+    return true
   } catch (err) {
     log.error("Legacy keyring cleanup failed", { err })
     reportError(err)
+    return false
   }
 }
 
-export const migrateCleanupLegacyKeyring: Migration = {
-  forward: new MigrationFunction(({ password }) => cleanupLegacyKeyring(password)),
+/** Runs the cleanup at this unlock and at each later one, until it's done. */
+export const cleanupLegacyKeyringOnEachUnlock = () => {
+  let isRunning = false
+  const subscription = passwordStore.isLoggedIn.subscribe(async (isLoggedIn) => {
+    if (isLoggedIn !== "TRUE" || isRunning) return
+    isRunning = true
+    try {
+      const password = await passwordStore.getPassword()
+      if (password && (await cleanupLegacyKeyring(password))) subscription.unsubscribe()
+    } finally {
+      isRunning = false
+    }
+  })
 }

@@ -1,7 +1,7 @@
 import { secp256k1 } from "@noble/curves/secp256k1.js"
 import { deriveKeypair, entropyToSeed, mnemonicToEntropy } from "@talismn/crypto"
 import { u8aToHex } from "@talismn/util"
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { getMessageSenderFn } from "../../../../../tests/core/util"
 import Extension from "../../../handlers/Extension"
@@ -90,9 +90,6 @@ describe("migrateFromPjsKeyring", () => {
       passConfirm: "passw0rd",
     })
     password = (await extensionStores.password.getPassword()) as string
-  })
-
-  beforeEach(async () => {
     legacyMnemonicId = (await mnemonicsStore.add("Legacy", MNEMONIC, password)).val as string
   })
 

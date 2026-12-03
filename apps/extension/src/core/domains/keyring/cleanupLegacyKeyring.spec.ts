@@ -9,14 +9,14 @@ import {
 import { u8aConcat, u8aToHex } from "@talismn/util"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { getMessageSenderFn } from "../../../../../tests/core/util"
-import Extension from "../../../handlers/Extension"
-import { extensionStores } from "../../../handlers/stores"
-import { encryptMnemonic, mnemonicsStore } from "../../mnemonics/legacy/store.mnemonics"
-import { encodePjsKeyringPairJson } from "../pjsKeystore"
-import { keyringStore } from "../store"
-import { migrateCleanupLegacyKeyring } from "./cleanupLegacyKeyring"
-import { migrateFromPjsKeyring } from "./migrateFromPjsKeyring"
+import { getMessageSenderFn } from "../../../../tests/core/util"
+import Extension from "../../handlers/Extension"
+import { extensionStores } from "../../handlers/stores"
+import { encryptMnemonic, mnemonicsStore } from "../mnemonics/legacy/store.mnemonics"
+import { cleanupLegacyKeyring } from "./cleanupLegacyKeyring"
+import { migrateFromPjsKeyring } from "./migrations/migrateFromPjsKeyring"
+import { encodePjsKeyringPairJson } from "./pjsKeystore"
+import { keyringStore } from "./store"
 
 vi.mock("@talismn/crypto", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@talismn/crypto")>()
@@ -125,13 +125,6 @@ const addLegacyData = async (password: string) => {
   return { derived, imported, root, ethereum }
 }
 
-const ALL_LEGACY_KEYS_PATTERN = expect.arrayContaining([
-  "addressBook",
-  "mnemonics",
-  "nursery",
-  "passwordPjsBackup",
-])
-
 describe("cleanupLegacyKeyring", () => {
   let password: string
 
@@ -150,11 +143,18 @@ describe("cleanupLegacyKeyring", () => {
     password = (await extensionStores.password.getPassword()) as string
   })
 
-  it("deletes the legacy data at the end of the keyring migration", async () => {
-    const { derived, imported, root, ethereum } = await addLegacyData(password)
+  /** A wallet that went through the keyring migration, with the legacy data still there */
+  const addMigratedLegacyData = async () => {
+    const legacy = await addLegacyData(password)
+    expect(await migrateFromPjsKeyring.forward.apply({ password })).toBe(true)
+    return legacy
+  }
+
+  it("deletes the legacy data once the keyring opens its own copy", async () => {
+    const { derived, imported, root, ethereum } = await addMigratedLegacyData()
     expect(await getLegacyKeys()).toHaveLength(9)
 
-    expect(await migrateFromPjsKeyring.forward.apply({ password })).toBe(true)
+    expect(await cleanupLegacyKeyring(password)).toBe(true)
 
     expect(await getLegacyKeys()).toEqual([])
     const mnemonicId = (await keyringStore.getExistingMnemonicId(MNEMONIC)) as string
@@ -165,22 +165,8 @@ describe("cleanupLegacyKeyring", () => {
     expect(await keyringStore.getAccount(CONTACT_ADDRESS)).toMatchObject({ type: "contact" })
   })
 
-  it("deletes the legacy data that an earlier keyring migration left behind", async () => {
-    await addLegacyData(password)
-    await migrateFromPjsKeyring.forward.apply({ password })
-    await addLegacyData(password)
-    expect(await getLegacyKeys()).toHaveLength(9)
-
-    expect(await migrateCleanupLegacyKeyring.forward.apply({ password })).toBe(true)
-
-    expect(await getLegacyKeys()).toEqual([])
-  })
-
   it("keeps what the keyring doesn't hold, and the password backup with it", async () => {
-    await addLegacyData(password)
-    await migrateFromPjsKeyring.forward.apply({ password })
-    const { derived, imported } = await addLegacyData(password)
-
+    const { derived, imported } = await addMigratedLegacyData()
     await keyringStore.removeAccount(derived.address)
     await keyringStore.removeAccount(imported.address)
     await keyringStore.addAccountExternal({
@@ -198,7 +184,7 @@ describe("cleanupLegacyKeyring", () => {
       },
     })
 
-    expect(await migrateCleanupLegacyKeyring.forward.apply({ password })).toBe(true)
+    expect(await cleanupLegacyKeyring(password)).toBe(true)
 
     expect(await getLegacyKeys()).toEqual(
       [
@@ -212,13 +198,47 @@ describe("cleanupLegacyKeyring", () => {
     expect(Object.keys(await mnemonicsStore.get())).toEqual([unmigratedId])
   })
 
+  it("keeps a keystore that holds a secret whatever its label, unless the keyring opens it", async () => {
+    await addMigratedLegacyData()
+    const labelledWatched = await addLegacyKeystore(password, "//3", { origin: "WATCHED" })
+    await keyringStore.addAccountExternal({
+      type: "watch-only",
+      address: labelledWatched.address,
+      name: "Same address, no secret",
+      isPortfolio: false,
+    })
+
+    const unencrypted = await deriveAccount("//4")
+    const unencryptedKey = `account:${u8aToHex(unencrypted.publicKey)}`
+    await chrome.storage.local.set({
+      [unencryptedKey]: {
+        address: unencrypted.address,
+        encoded: base64.encode(
+          u8aConcat(PKCS8_HEADER, unencrypted.secretKey, PKCS8_DIVIDER, unencrypted.publicKey)
+        ),
+        encoding: { content: ["pkcs8", "sr25519"], type: ["none"], version: "3" },
+        meta: { name: "Unencrypted", origin: "LEDGER" },
+      },
+    })
+    await keyringStore.addAccountExternal({
+      type: "watch-only",
+      address: unencrypted.address,
+      name: "Same address, no secret",
+      isPortfolio: false,
+    })
+
+    expect(await cleanupLegacyKeyring(password)).toBe(true)
+
+    expect(await getLegacyKeys()).toEqual(
+      [labelledWatched.key, unencryptedKey, "passwordPjsBackup"].sort()
+    )
+  })
+
   it("keeps the copies that the session password can't open in the keyring", async () => {
-    await addLegacyData(password)
-    await migrateFromPjsKeyring.forward.apply({ password })
-    const { derived, imported, root, ethereum } = await addLegacyData(password)
+    const { derived, imported, root, ethereum } = await addMigratedLegacyData()
     await keyringStore.changePassword(password, "a newer password")
 
-    expect(await migrateCleanupLegacyKeyring.forward.apply({ password })).toBe(true)
+    expect(await cleanupLegacyKeyring(password)).toBe(true)
 
     expect(await getLegacyKeys()).toEqual(
       [
@@ -233,35 +253,44 @@ describe("cleanupLegacyKeyring", () => {
     )
   })
 
-  it("keeps the login keystore while the login record doesn't match the password", async () => {
-    await addLegacyData(password)
-    await migrateFromPjsKeyring.forward.apply({ password })
-    const { root } = await addLegacyData(password)
+  it("waits for a login record that matches the password", async () => {
+    await addMigratedLegacyData()
+    const passwordRecord = await extensionStores.password.get()
     await extensionStores.password.set({ secret: undefined, check: undefined })
+    const legacyKeys = await getLegacyKeys()
 
-    expect(await migrateCleanupLegacyKeyring.forward.apply({ password })).toBe(true)
+    expect(await cleanupLegacyKeyring(password)).toBe(false)
+    expect(await getLegacyKeys()).toEqual(legacyKeys)
 
-    expect(await getLegacyKeys()).toEqual([root.key, "passwordPjsBackup"].sort())
+    await extensionStores.password.set(passwordRecord)
+    expect(await cleanupLegacyKeyring(password)).toBe(true)
+    expect(await getLegacyKeys()).toEqual([])
   })
 
-  it("changes nothing when the legacy data is already gone", async () => {
-    await addLegacyData(password)
-    await migrateFromPjsKeyring.forward.apply({ password })
-    const storage = await chrome.storage.local.get(null)
-
-    expect(await migrateCleanupLegacyKeyring.forward.apply({ password })).toBe(true)
-
-    expect(await chrome.storage.local.get(null)).toEqual(storage)
-  })
-
-  it("succeeds without deleting the rest when storage fails", async () => {
-    await addLegacyData(password)
-    await migrateFromPjsKeyring.forward.apply({ password })
-    await addLegacyData(password)
+  it("runs again after storage fails, and not once it's done", async () => {
+    await addMigratedLegacyData()
+    const legacyKeys = await getLegacyKeys()
     vi.spyOn(chrome.storage.local, "remove").mockRejectedValueOnce(new Error("quota"))
 
-    expect(await migrateCleanupLegacyKeyring.forward.apply({ password })).toBe(true)
+    expect(await cleanupLegacyKeyring(password)).toBe(false)
+    expect(await getLegacyKeys()).toEqual(legacyKeys)
 
-    expect(await getLegacyKeys()).toEqual(ALL_LEGACY_KEYS_PATTERN)
+    expect(await cleanupLegacyKeyring(password)).toBe(true)
+    expect(await getLegacyKeys()).toEqual([])
+
+    await addLegacyData(password)
+    expect(await cleanupLegacyKeyring(password)).toBe(true)
+    expect(await getLegacyKeys()).toEqual(legacyKeys)
+  })
+
+  it("changes nothing in a wallet without legacy data", async () => {
+    await keyringStore.addMnemonic({ name: "Current", mnemonic: MNEMONIC, confirmed: true })
+    const storage = await chrome.storage.local.get(null)
+
+    expect(await cleanupLegacyKeyring(password)).toBe(true)
+
+    const { legacyKeyringCleanedUp, ...after } = await chrome.storage.local.get(null)
+    expect(legacyKeyringCleanedUp).toBe(true)
+    expect(after).toEqual(storage)
   })
 })

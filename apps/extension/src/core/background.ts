@@ -16,6 +16,7 @@ import { initialiseSolanaAssetDiscovery } from "./domains/assetDiscovery/solana"
 import { initialiseSubstrateAssetDiscovery } from "./domains/assetDiscovery/substrate"
 import { initialiseBittensorDevnet } from "./domains/bittensor/devnet"
 import { proofOfWorkSolves$ } from "./domains/gandalf/registration"
+import { cleanupLegacyKeyringOnEachUnlock } from "./domains/keyring/cleanupLegacyKeyring"
 import talismanHandler from "./handlers"
 import { IconManager } from "./libs/IconManager"
 import { setWalletReady } from "./libs/isWalletReady"
@@ -87,6 +88,8 @@ const migrationSub = passwordStore.isLoggedIn.subscribe(async (isLoggedIn) => {
     await migrationRunner.isComplete
     // only do this once
     migrationSub.unsubscribe()
+
+    if (migrationRunner.status.value === "complete") cleanupLegacyKeyringOnEachUnlock()
 
     setWalletReady() // set the wallet ready state to true, so workers such as asset discovery can start
 

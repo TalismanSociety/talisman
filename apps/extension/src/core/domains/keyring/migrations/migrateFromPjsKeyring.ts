@@ -17,7 +17,6 @@ import {
 } from "../legacyPjsAccounts"
 import { pjsKeypairTypeToCurve } from "../migration-utils"
 import { keyringStore } from "../store"
-import { cleanupLegacyKeyring } from "./cleanupLegacyKeyring"
 
 const MIGRATION_LABEL = "Updating keyring"
 
@@ -292,8 +291,6 @@ const executeMigrationFromPjsKeyring = async (password: string) => {
       // it will be retried on next startup
       throw new Error("Migration failed")
     }
-
-    await cleanupLegacyKeyring(password)
 
     await appStore.delete("currentMigration")
   } finally {
