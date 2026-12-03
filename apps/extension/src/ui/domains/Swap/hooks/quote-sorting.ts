@@ -54,6 +54,15 @@ const sumUsd = (fees: QuoteFee[], tokenRates: TokenRatesList) =>
 export const calculateQuoteFees = (quote: BaseQuote, tokenRates: TokenRatesList): number =>
   sumUsd(quote.fees, tokenRates).toNumber()
 
+const isPaidOnTop = (fee: QuoteFee) => !!(fee.additional || fee.gas)
+
+/** The network fees and the provider fees charged on top of the swap: what "Best Value" weighs against the output */
+export const getFeesPaidOnTop = (quote: BaseQuote) => quote.fees.filter(isPaidOnTop)
+
+/** Whether `sortQuotes` ranked by value net of the fees paid on top, rather than by output alone */
+export const isRankedByNetValue = (quotes: QuoteWithFees[]) =>
+  quotes.every(({ netUsd }) => netUsd !== null)
+
 /**
  * What the quote delivers in USD, less every fee the user pays on top of the swap.
  */
@@ -63,7 +72,7 @@ const calculateNetUsd = (
   toToken: { id: string; decimals: number } | null
 ): number | null => {
   const rate = toToken ? tokenRates[toToken.id]?.usd?.price : undefined
-  const paidOnTop = quote.fees.filter((fee) => fee.additional || fee.gas)
+  const paidOnTop = getFeesPaidOnTop(quote)
   if (!toToken || !rate || paidOnTop.some((fee) => !tokenRates[fee.tokenId]?.usd?.price))
     return null
   const output = BigNumber(quote.outputAmountBN.toString()).shiftedBy(-toToken.decimals).times(rate)
@@ -100,8 +109,6 @@ export const getAdditionalFeePlanck = (fees: QuoteFee[], tokenId: TokenId, decim
     tokenId,
     decimals
   )
-
-const isPaidOnTop = (fee: QuoteFee) => fee.additional || fee.gas
 
 export type HoldingKey = { address: string; tokenId: TokenId }
 export type Holding = HoldingKey & { decimals: number; transferable: bigint }
@@ -169,7 +176,7 @@ export const attachShortfalls = (quotes: QuoteWithFees[], holdings: Holding[]): 
  * Sort quotes according to the chosen sorting strategy, the ones the account can pay for first.
  */
 export const sortQuotes = (quotes: QuoteWithFees[], sorting: QuoteSorting): QuoteWithFees[] => {
-  const isEveryNetValueKnown = quotes.every(({ netUsd }) => netUsd !== null)
+  const isEveryNetValueKnown = isRankedByNetValue(quotes)
   return [...quotes].sort((a, b) => {
     if (!a.shortfall !== !b.shortfall) return a.shortfall ? 1 : -1
     switch (sorting) {
