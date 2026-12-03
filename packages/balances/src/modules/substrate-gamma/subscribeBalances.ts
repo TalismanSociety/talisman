@@ -1,19 +1,22 @@
-import { isNotNil, reportJsActivity } from "@talismn/util"
 import {
   catchError,
+  combineLatest,
   concat,
   defer,
   distinctUntilChanged,
+  EMPTY,
+  exhaustMap,
   filter,
+  from,
   interval,
   map,
-  merge,
-  Observable,
-  type OperatorFunction,
   of,
+  shareReplay,
+  startWith,
   switchMap,
   tap,
   timer,
+  withLatestFrom,
 } from "rxjs"
 
 import log from "../../log"
@@ -21,64 +24,18 @@ import { isEqualModuleResults } from "../../types/fingerprint"
 import type { IBalanceModule } from "../../types/IBalanceModule"
 import { getBalanceDefs } from "../shared"
 import { stabilizeModuleResults } from "../shared/stabilizeBalances"
-import { MODULE_TYPE } from "./config"
-import { pinGammaBlock, readGammaBalances, toGammaFailure, toGammaPairs } from "./fetchBalances"
-import {
-  failGammaPlan,
-  mergeGammaReads,
-  NO_GAMMA_READS,
-  planGammaReads,
-  toGammaResults,
-} from "./reads"
-import { type GammaStorage, watchGammaStorage } from "./storage"
+import type { MODULE_TYPE } from "./config"
+import { fetchBlockNumber, pinGammaBlock, toGammaFailure, toGammaPairs } from "./fetchBalances"
+import { anyRefills, toGammaResults } from "./results"
+import { watchGammaStorage } from "./storage"
 
 const SUBSCRIPTION_INTERVAL = 30_000
 
 /**
- * Runs one read at a time. The triggers that arrive during a read collapse into one read after it,
- * which refreshes if any of them asked to. Unsubscribing aborts the read in progress.
- */
-const readOneAtATime =
-  <T>(read: (refresh: boolean, signal: AbortSignal) => Promise<T>): OperatorFunction<boolean, T> =>
-  (refreshes$) =>
-    new Observable<T>((subscriber) => {
-      const abort = new AbortController()
-      let reading = false
-      let next: { refresh: boolean } | null = null
-
-      const start = (refresh: boolean) => {
-        if (abort.signal.aborted) return
-        reading = true
-        read(refresh, abort.signal).then(
-          (result) => {
-            subscriber.next(result)
-            reading = false
-            const follow = next
-            next = null
-            if (follow) start(follow.refresh)
-          },
-          (err) => subscriber.error(err)
-        )
-      }
-
-      const subscription = refreshes$.subscribe({
-        next: (refresh) => {
-          if (!reading) start(refresh)
-          else next = { refresh: refresh || !!next?.refresh }
-        },
-        error: (err) => subscriber.error(err),
-      })
-      return () => {
-        abort.abort()
-        subscription.unsubscribe()
-      }
-    })
-
-/**
- * Storage is the trigger and the runtime API is the source of values. The chain pushes the
- * funder index, the deposits and the key owners of the request, then only their changes. A
- * runtime call runs only for an account whose storage differs from what its last call was read
- * for. The timer only refreshes what storage cannot show: a failed read and a capped deposit.
+ * Storage is the trigger and the source of values: the chain pushes the funder index, the
+ * deposits and the key owners of the request, then only their changes. Only a capped deposit's
+ * spendable amount changes without a storage write, as the block number grows, so the block
+ * number is fetched on each tick while a deposit refills, and never otherwise.
  */
 export const subscribeBalances: IBalanceModule<typeof MODULE_TYPE>["subscribeBalances"] = ({
   networkId,
@@ -90,53 +47,33 @@ export const subscribeBalances: IBalanceModule<typeof MODULE_TYPE>["subscribeBal
 
   const balanceDefs = getBalanceDefs<typeof MODULE_TYPE>(tokensWithAddresses)
   const pairs = toGammaPairs(balanceDefs)
-  const request = { connector, networkId, miniMetadata }
 
-  return defer(() => pinGammaBlock(request)).pipe(
+  return defer(() => pinGammaBlock({ connector, networkId, miniMetadata })).pipe(
     switchMap((block) => {
-      let storage: GammaStorage | undefined
-      let reads = NO_GAMMA_READS
-
-      const read = async (refresh: boolean, signal: AbortSignal) => {
-        const pushed = storage
-        if (!pushed) return null
-
-        const plan = planGammaReads(pairs, pushed, reads, refresh)
-        reads = mergeGammaReads(reads, plan.settled)
-        const accounts = new Set([...plan.funded, ...plan.borrowed].map(({ account }) => account))
-        if (accounts.size)
-          try {
-            const fresh = await readGammaBalances(
-              request,
-              pairs.filter(({ account }) => accounts.has(account)),
-              reads,
-              refresh,
-              signal
-            )
-            reads = fresh.reads
-          } catch (err) {
-            if (signal.aborted) return null
-            log.warn(`Failed to read ${MODULE_TYPE} on ${networkId}`, { err })
-            reads = mergeGammaReads(
-              reads,
-              failGammaPlan(plan, err instanceof Error ? err : new Error(String(err)))
-            )
-          }
-
-        const results = toGammaResults(networkId, balanceDefs, reads, pushed.owners)
-        reportJsActivity(`read ${MODULE_TYPE} ${networkId} (${results.success.length})`)
-        return results
-      }
-
-      return merge(
-        watchGammaStorage(block, pairs).pipe(
-          tap((pushed) => {
-            storage = pushed
-          }),
-          map(() => false)
+      const storage$ = watchGammaStorage(block, pairs).pipe(
+        shareReplay({ bufferSize: 1, refCount: true })
+      )
+      // A stale block number only under-reports a refilling spendable amount.
+      let latest = block.now
+      const now$ = interval(SUBSCRIPTION_INTERVAL).pipe(
+        withLatestFrom(storage$),
+        filter(([, storage]) => anyRefills(storage, latest)),
+        exhaustMap(() =>
+          from(fetchBlockNumber(connector, networkId)).pipe(
+            catchError((err) => {
+              log.warn(`Failed to fetch the block number of ${networkId}`, { err })
+              return EMPTY
+            })
+          )
         ),
-        interval(SUBSCRIPTION_INTERVAL).pipe(map(() => true))
-      ).pipe(readOneAtATime(read), filter(isNotNil))
+        tap((now) => {
+          latest = now
+        }),
+        startWith(latest)
+      )
+      return combineLatest([storage$, now$]).pipe(
+        map(([storage, now]) => toGammaResults(balanceDefs, storage, now))
+      )
     }),
     catchError((err, retried) =>
       concat(

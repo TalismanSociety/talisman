@@ -3,6 +3,7 @@ import { fromHex, toHex } from "@polkadot-api/utils"
 import type { IChainConnectorDot } from "@talismn/chain-connectors"
 import {
   compactMetadata,
+  decAnyMetadata,
   encodeMetadata,
   getStorageKeyPrefix,
   parseMetadataRpc,
@@ -19,28 +20,33 @@ export type ChainDeposit = {
   /** the funder */
   coldkey: string
   balance: bigint
-  /** defaults to the balance */
-  spendable?: bigint
   cap?: bigint
+  /** [available, block] */
   bucket?: [bigint, bigint]
 }
 
 const PALLET = "SubtensorModule"
-const { builder } = parseMetadataRpc(fixtureHex("metadata-497.scale.gz"))
+const { builder } = parseMetadataRpc(fixtureHex("metadata-498.scale.gz"))
 const depositStorage = builder.buildStorage(PALLET, "GammaDeposits")
 const fundedKeysStorage = builder.buildStorage(PALLET, "ColdkeyGammaHotkeys")
 const ownerStorage = builder.buildStorage(PALLET, "Owner")
-const fundedCall = builder.buildRuntimeCall("GammaRuntimeApi", "get_gamma_deposits_for_coldkey")
-const borrowedCall = builder.buildRuntimeCall("GammaRuntimeApi", "get_gamma_deposit")
 
 const DEPOSIT_PREFIX = getStorageKeyPrefix(PALLET, "GammaDeposits")
 const FUNDED_KEYS_PREFIX = getStorageKeyPrefix(PALLET, "ColdkeyGammaHotkeys")
 const OWNER_PREFIX = getStorageKeyPrefix(PALLET, "Owner")
 
+const recordedCall = parseMetadataRpc(fixtureHex("metadata-497.scale.gz")).builder.buildRuntimeCall(
+  "GammaRuntimeApi",
+  "get_gamma_deposits_for_coldkey"
+)
+
+/** The block the spec 497 responses were recorded at */
+export const RECORDED_BLOCK = 9597631n
+
 /** The deposits in a recorded `get_gamma_deposits_for_coldkey` response of spec 497 */
 export const recordedDeposits = (coldkey: string): ChainDeposit[] =>
   (
-    fundedCall.value.dec(fixtureHex(`497.${coldkey}.bin.gz`)) as {
+    recordedCall.value.dec(fixtureHex(`497.${coldkey}.bin.gz`)) as {
       netuid: number
       hotkey: string
       deposit: {
@@ -48,14 +54,12 @@ export const recordedDeposits = (coldkey: string): ChainDeposit[] =>
         balance: bigint
         daily_spend_cap?: { cap: bigint; bucket: [bigint, bigint] }
       }
-      spendable: bigint
     }[]
-  ).map(({ netuid, hotkey, deposit, spendable }) => ({
+  ).map(({ netuid, hotkey, deposit }) => ({
     netuid,
     hotkey,
     coldkey: deposit.coldkey,
     balance: deposit.balance,
-    spendable,
     cap: deposit.daily_spend_cap?.cap,
     bucket: deposit.daily_spend_cap?.bucket,
   }))
@@ -81,22 +85,24 @@ export const recordedOwnerLinks = (coldkeys: string[]): Record<string, string> =
 export const metadataAtVersion = (name: string) =>
   toHex(Option(Bytes()).enc(fromHex(fixtureHex(name))))
 
-/** Spec 497 gamma mini-metadata that keeps only these `SubtensorModule` storage items */
+/** Spec 498 gamma mini-metadata that keeps only these `SubtensorModule` storage items */
 export const gammaMetadataWith = (items: string[]) => {
-  const { metadata, unifiedMetadata } = parseMetadataRpc(fixtureHex("metadata-497.scale.gz"))
-  compactMetadata(
-    metadata,
-    [{ pallet: PALLET, items }],
-    [
-      {
-        runtimeApi: "GammaRuntimeApi",
-        methods:
-          unifiedMetadata.apis
-            .find(({ name }) => name === "GammaRuntimeApi")
-            ?.methods.map(({ name }) => name) ?? [],
-      },
-    ]
-  )
+  const { metadata } = parseMetadataRpc(fixtureHex("metadata-498.scale.gz"))
+  compactMetadata(metadata, [{ pallet: PALLET, items }], [])
+  return encodeMetadata(metadata)
+}
+
+/** The metadata with `Owner` values typed u64, so no owner decodes to an address */
+export const metadataWithU64Owner = (metadataRpc: `0x${string}`) => {
+  const metadata = decAnyMetadata(metadataRpc)
+  if (metadata.metadata.tag !== "v15") throw new Error("expected v15 metadata")
+  const { lookup, pallets } = metadata.metadata.value
+  const u64 = lookup.find(({ def }) => def.tag === "primitive" && def.value.tag === "u64")
+  const owner = pallets
+    .find(({ name }) => name === "SubtensorModule")
+    ?.storage?.items.find(({ name }) => name === "Owner")
+  if (!u64 || owner?.type.tag !== "map") throw new Error("Owner or u64 not found")
+  owner.type.value.value = u64.id
   return encodeMetadata(metadata)
 }
 
@@ -110,17 +116,16 @@ type Subscription = {
 }
 
 /**
- * A chain that holds gamma deposits and key owners, behind a connector that records every request
- * in words. It answers storage reads, storage subscriptions and both gamma runtime calls from the
- * same deposits. It pushes a subscription's every value first, then only the values a `set`
- * changes. A read or a call that is not pinned to `AT` throws. While `holdBestBlock` is on, reads
- * and calls answer from the chain as it was, the way a best block behind a pushed change does. A
- * stalled gamma runtime call is recorded when it is sent and answers only on `release`.
+ * A chain that holds gamma deposits and key owners at a block number, behind a connector that
+ * records every request in words. It answers storage reads, storage subscriptions and block
+ * headers. It pushes a subscription's every value first, then only the values a `set` changes. A
+ * read that is not pinned to `AT` throws.
  */
 export const fakeGammaChain = ({
   deposits = [],
   owners = {},
-  specVersion = 497,
+  specVersion = 498,
+  blockNumber = 1000n,
   metadata = (): string => {
     throw new Error("metadata unavailable")
   },
@@ -128,19 +133,19 @@ export const fakeGammaChain = ({
   deposits?: ChainDeposit[]
   owners?: Record<string, string>
   specVersion?: number
+  blockNumber?: bigint
   metadata?: () => string
 } = {}) => {
-  type State = { deposits: ChainDeposit[]; owners: Record<string, string>; specVersion: number }
-  const state: State = { deposits, owners, specVersion }
-  let heldBestBlock: State | null = null
-  const bestBlock = () => heldBestBlock ?? state
+  type State = {
+    deposits: ChainDeposit[]
+    owners: Record<string, string>
+    specVersion: number
+    blockNumber: bigint
+  }
+  const state: State = { deposits, owners, specVersion, blockNumber }
   const requests: unknown[][] = []
   const subscriptions = new Set<Subscription>()
   let isFailing = (_request: unknown[]): boolean => false
-  let isStalled = (_request: unknown[]): boolean => false
-  const stalled: (() => void)[] = []
-  let callsInFlight = 0
-  let peakCallsInFlight = 0
 
   const readKey = (key: string): { words: string; value: (from: State) => string | null } => {
     if (key.startsWith(DEPOSIT_PREFIX)) {
@@ -191,25 +196,9 @@ export const fakeGammaChain = ({
     if (isFailing(request)) throw new Error("rpc down")
   }
 
-  const runtimeCall = async (request: unknown[]) => {
-    record(request)
-    if (isStalled(request)) await new Promise<void>((resolve) => stalled.push(resolve))
-  }
-
   const pinned = (at: unknown) => {
     if (at !== AT) throw new Error(`request is not pinned to the best block: ${at}`)
   }
-
-  const fundedInfo = (deposit: ChainDeposit) => ({
-    netuid: deposit.netuid,
-    hotkey: deposit.hotkey,
-    deposit: {
-      coldkey: deposit.coldkey,
-      balance: deposit.balance,
-      daily_spend_cap: storedCap(deposit),
-    },
-    spendable: deposit.spendable ?? deposit.balance,
-  })
 
   const push = (subscription: Subscription) => {
     const changes = subscription.keys.flatMap((key): [string, string | null][] => {
@@ -226,54 +215,32 @@ export const fakeGammaChain = ({
       record([method])
       return AT
     }
+    if (method === "chain_getHeader") {
+      record([method, ...params.map(() => "at")])
+      if (params.length) pinned(params[0])
+      return { number: `0x${state.blockNumber.toString(16)}` }
+    }
     if (method === "state_getRuntimeVersion") {
       record([method])
       pinned(params[0])
-      return { specVersion: bestBlock().specVersion }
+      return { specVersion: state.specVersion }
     }
     if (method === "state_queryStorageAt") {
       const keys = (params[0] as string[]).map((key) => ({ key, ...readKey(key) }))
       record([method, ...keys.map(({ words }) => words)])
       pinned(params[1])
-      return [{ block: AT, changes: keys.map(({ key, value }) => [key, value(bestBlock())]) }]
+      return [{ block: AT, changes: keys.map(({ key, value }) => [key, value(state)]) }]
     }
-    if (method === "state_call") {
+    if (method === "state_call" && params[0] === "Metadata_metadata_at_version") {
       pinned(params[2])
-      if (params[0] === "Metadata_metadata_at_version") {
-        record([params[0]])
-        return metadata()
-      }
-      if (params[0] === "GammaRuntimeApi_get_gamma_deposits_for_coldkey") {
-        const [coldkey] = fundedCall.args.dec(params[1] as string) as [string]
-        await runtimeCall(["get_gamma_deposits_for_coldkey", coldkey])
-        return toHex(
-          fundedCall.value.enc(
-            bestBlock()
-              .deposits.filter((d) => d.coldkey === coldkey)
-              .map(fundedInfo)
-          )
-        )
-      }
-      if (params[0] === "GammaRuntimeApi_get_gamma_deposit") {
-        const [netuid, hotkey] = borrowedCall.args.dec(params[1] as string) as [number, string]
-        await runtimeCall(["get_gamma_deposit", netuid, hotkey])
-        const deposit = bestBlock().deposits.find((d) => d.netuid === netuid && d.hotkey === hotkey)
-        return toHex(borrowedCall.value.enc(deposit && fundedInfo(deposit)))
-      }
+      record([params[0]])
+      return metadata()
     }
     throw new Error(`unexpected ${method} ${params[0]}`)
   }
 
   const connector = {
-    send: async (_networkId: string, method: string, params: unknown[]) => {
-      const isGammaCall = method === "state_call" && String(params[0]).startsWith("GammaRuntimeApi")
-      if (isGammaCall) peakCallsInFlight = Math.max(peakCallsInFlight, ++callsInFlight)
-      try {
-        return await answer(method, params)
-      } finally {
-        if (isGammaCall) callsInFlight--
-      }
-    },
+    send: (_networkId: string, method: string, params: unknown[]) => answer(method, params),
     subscribe: async (
       _networkId: string,
       method: string,
@@ -306,20 +273,6 @@ export const fakeGammaChain = ({
     failOn: (matches: (request: unknown[]) => boolean) => {
       isFailing = matches
     },
-    /** Holds the gamma runtime calls that match unanswered until `release`. */
-    stall: (matches: (request: unknown[]) => boolean) => {
-      isStalled = matches
-    },
-    /** Answers the held calls, and holds no more. */
-    release: () => {
-      isStalled = () => false
-      for (const resolve of stalled.splice(0)) resolve()
-    },
-    /** The most gamma runtime calls that were sent and not yet answered at one time */
-    peakCallsInFlight: () => peakCallsInFlight,
-    holdBestBlock: (hold: boolean) => {
-      heldBestBlock = hold ? { ...state } : null
-    },
     /** Pushes every value of every subscription again, as a reconnected endpoint does. */
     reconnect: () => {
       for (const subscription of subscriptions) {
@@ -327,9 +280,11 @@ export const fakeGammaChain = ({
         push(subscription)
       }
     },
-    /** Fails every subscription the way a connector reports a lost endpoint. */
-    failSubscriptions: (error: Error) => {
-      for (const subscription of subscriptions) subscription.callback(error, null)
+    /** Fails the subscriptions to a matching key the way a connector reports a lost endpoint. */
+    failSubscriptions: (error: Error, matches = (_words: string) => true) => {
+      for (const subscription of subscriptions)
+        if (subscription.keys.some((key) => matches(readKey(key).words)))
+          subscription.callback(error, null)
     },
   }
 }

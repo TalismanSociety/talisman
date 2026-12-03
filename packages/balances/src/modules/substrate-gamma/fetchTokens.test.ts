@@ -16,8 +16,8 @@ const HOTKEY = "5ExmGpDd1cziNENNaogDUA6RCNUvtp3aGjag53KRGEUokHns"
 
 const miniMetadata = getMiniMetadata({
   networkId: "bittensor",
-  specVersion: 497,
-  metadataRpc: fixtureHex("metadata-497.scale.gz"),
+  specVersion: 498,
+  metadataRpc: fixtureHex("metadata-498.scale.gz"),
 })
 const { builder } = parseMetadataRpc(miniMetadata.data!)
 const enabled = builder.buildStorage("SubtensorModule", "SubnetGammaEnabled")

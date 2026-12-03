@@ -1,28 +1,16 @@
 import type { IChainConnectorDot } from "@talismn/chain-connectors"
-import PQueue from "p-queue"
 
 import log from "../../log"
 import type { MiniMetadata } from "../../types"
 import type { FetchBalanceResults, IBalanceModule } from "../../types/IBalanceModule"
-import { fetchBestBlockHash, getBalanceDefs } from "../shared"
+import { fetchBestBlockHash, getBalanceDefs, hasStorageItem } from "../shared"
+import { parseMetadataRpcCached } from "../shared/parseMetadataRpcCached"
 import type { BalanceDef } from "../shared/types"
-import {
-  fetchBorrowedGammaDeposits,
-  fetchMetadataRpcAt,
-  fetchOwnedGammaDeposits,
-  type GammaCallLimit,
-} from "./chain"
+import { fetchMetadataRpcAt, GAMMA_BALANCES, PALLET } from "./chain"
 import { MODULE_TYPE } from "./config"
 import { getMiniMetadata } from "./getMiniMetadata"
-import {
-  type GammaPlan,
-  type GammaReads,
-  mergeGammaReads,
-  NO_GAMMA_READS,
-  planGammaReads,
-  toGammaResults,
-} from "./reads"
-import { type GammaPair, type GammaStorage, gammaSlotId, readGammaStorage } from "./storage"
+import { toGammaResults } from "./results"
+import { type GammaPair, readGammaStorage } from "./storage"
 
 type GammaBalanceDef = BalanceDef<typeof MODULE_TYPE>
 
@@ -69,14 +57,42 @@ const getUpgradedMetadataRpc = async (
   return data
 }
 
-type GammaRequest = {
+/**
+ * Mini-metadata published by an older library keeps no `GammaBalances`, at an older spec or at
+ * the spec the chain runs.
+ */
+const isCurrent = (miniMetadata: MiniMetadata, specVersion: number) =>
+  specVersion === miniMetadata.specVersion &&
+  (!miniMetadata.data ||
+    hasStorageItem(
+      parseMetadataRpcCached(miniMetadata.data).unifiedMetadata,
+      PALLET,
+      GAMMA_BALANCES
+    ))
+
+export const fetchBlockNumber = async (
+  connector: IChainConnectorDot,
+  networkId: string,
+  at?: `0x${string}`
+) => {
+  const { number } = await connector.send<{ number: string }>(
+    networkId,
+    "chain_getHeader",
+    at ? [at] : []
+  )
+  return BigInt(number)
+}
+
+/** The best block, its number, and gamma metadata of the spec that block runs. */
+export const pinGammaBlock = async ({
+  connector,
+  networkId,
+  miniMetadata,
+}: {
   connector: IChainConnectorDot
   networkId: string
   miniMetadata: MiniMetadata | undefined
-}
-
-/** The best block, and gamma metadata of the spec that block runs. */
-export const pinGammaBlock = async ({ connector, networkId, miniMetadata }: GammaRequest) => {
+}) => {
   if (!miniMetadata) throw new GammaRequestError("Minimetadata is required for fetching balances")
   if (miniMetadata.source !== MODULE_TYPE)
     throw new GammaRequestError(`Invalid request: miniMetadata source is not ${MODULE_TYPE}`)
@@ -84,83 +100,17 @@ export const pinGammaBlock = async ({ connector, networkId, miniMetadata }: Gamm
     throw new GammaRequestError(`Invalid request: Expected chainId is ${networkId}`)
 
   const at = await fetchBestBlockHash(connector, networkId)
-  const { specVersion } = await connector.send<{ specVersion: number }>(
-    networkId,
-    "state_getRuntimeVersion",
-    [at]
-  )
-  const metadataRpc =
-    specVersion === miniMetadata.specVersion
-      ? miniMetadata.data
-      : await getUpgradedMetadataRpc(connector, networkId, specVersion, at)
+  const [{ specVersion }, now] = await Promise.all([
+    connector.send<{ specVersion: number }>(networkId, "state_getRuntimeVersion", [at]),
+    fetchBlockNumber(connector, networkId, at),
+  ])
+  const metadataRpc = isCurrent(miniMetadata, specVersion)
+    ? miniMetadata.data
+    : await getUpgradedMetadataRpc(connector, networkId, specVersion, at)
   if (!metadataRpc)
     throw new GammaRequestError(`Spec ${specVersion} of ${networkId} has no ${MODULE_TYPE} support`)
 
-  return { connector, networkId, metadataRpc, at }
-}
-
-/** The public finney RPC answers a burst of runtime calls with "RPC work limit exceeded". */
-const RUNTIME_CALLS_IN_FLIGHT = 4
-
-const runGammaPlan = async (
-  block: Awaited<ReturnType<typeof pinGammaBlock>>,
-  { funded, borrowed }: GammaPlan,
-  signal: AbortSignal | undefined
-): Promise<GammaReads> => {
-  const queue = new PQueue({ concurrency: RUNTIME_CALLS_IN_FLIGHT })
-  const limit: GammaCallLimit = (call) => queue.add(call, { signal })
-  const [fundedDeposits, borrowedDeposits] = await Promise.all([
-    fetchOwnedGammaDeposits({ ...block, limit, coldkeys: funded.map(({ account }) => account) }),
-    fetchBorrowedGammaDeposits({
-      ...block,
-      limit,
-      slots: borrowed.map(({ netuid, account }) => ({ netuid, hotkey: account })),
-    }),
-  ])
-  return {
-    funded: new Map(
-      funded.map(({ account, seen }) => [
-        account,
-        {
-          seen,
-          value:
-            fundedDeposits.get(account) ?? new Error(`No ${MODULE_TYPE} answer for ${account}`),
-        },
-      ])
-    ),
-    borrowed: new Map(
-      borrowed.map(({ netuid, account, seen }, i) => [
-        gammaSlotId(netuid, account),
-        { seen, value: borrowedDeposits[i] },
-      ])
-    ),
-  }
-}
-
-/**
- * Brings the reads of `pairs` up to date at one best block: reads their storage, then runs only
- * the runtime calls that storage shows are out of date. The returned reads are marked with the
- * storage of that block, never with a storage push that the block may not hold yet. Once `signal`
- * aborts it sends nothing more and throws.
- */
-export const readGammaBalances = async (
-  request: GammaRequest,
-  pairs: GammaPair[],
-  reads: GammaReads,
-  refresh: boolean,
-  signal?: AbortSignal
-): Promise<{ reads: GammaReads; owners: GammaStorage["owners"] }> => {
-  const block = await pinGammaBlock(request)
-  signal?.throwIfAborted()
-  const storage = await readGammaStorage(block, pairs)
-  signal?.throwIfAborted()
-  const plan = planGammaReads(pairs, storage, reads, refresh)
-  const next = mergeGammaReads(
-    mergeGammaReads(reads, plan.settled),
-    await runGammaPlan(block, plan, signal)
-  )
-  signal?.throwIfAborted()
-  return { reads: next, owners: storage.owners }
+  return { connector, networkId, metadataRpc, at, now }
 }
 
 export const fetchBalances: IBalanceModule<typeof MODULE_TYPE>["fetchBalances"] = async ({
@@ -173,13 +123,12 @@ export const fetchBalances: IBalanceModule<typeof MODULE_TYPE>["fetchBalances"] 
 
   const balanceDefs = getBalanceDefs<typeof MODULE_TYPE>(tokensWithAddresses)
   try {
-    const { reads, owners } = await readGammaBalances(
-      { connector, networkId, miniMetadata },
-      toGammaPairs(balanceDefs),
-      NO_GAMMA_READS,
-      false
+    const block = await pinGammaBlock({ connector, networkId, miniMetadata })
+    return toGammaResults(
+      balanceDefs,
+      await readGammaStorage(block, toGammaPairs(balanceDefs)),
+      block.now
     )
-    return toGammaResults(networkId, balanceDefs, reads, owners)
   } catch (err) {
     return toGammaFailure(networkId, balanceDefs, err)
   }

@@ -18,18 +18,16 @@ import { parseMetadataRpcCached } from "../shared/parseMetadataRpcCached"
 import {
   COLDKEY_GAMMA_HOTKEYS,
   GAMMA_DEPOSITS,
-  type GammaDepositSlot,
   OWNER,
   PALLET,
-  StoredDepositSchema,
+  type StoredGammaDeposit,
+  toStoredGammaDeposit,
 } from "./chain"
 
 /** One requested (gamma token, account) */
 export type GammaPair = { netuid: number; account: string }
 
 export const gammaSlotId = (netuid: number, key: string) => `${netuid}:${key}`
-
-export type StoredGammaDeposit = { raw: `0x${string}`; coldkey: string; balance: bigint }
 
 /** What storage holds for the requested pairs at one block. The maps are keyed by `gammaSlotId`. */
 export type GammaStorage = {
@@ -51,35 +49,15 @@ const joinQueries = <A, B>(a: RpcQueryPack<A>, b: RpcQueryPack<B>): RpcQueryPack
   ],
 })
 
-const depositsQuery = (
+/** One value per pair of the double map `item(netuid, account)`, keyed by `gammaSlotId` */
+const pairsQuery = <T>(
   metadataRpc: `0x${string}`,
-  slots: GammaDepositSlot[]
-): RpcQueryPack<GammaStorage["deposits"]> => {
-  const storage = parseMetadataRpcCached(metadataRpc).builder.buildStorage(PALLET, GAMMA_DEPOSITS)
-  return {
-    stateKeys: slots.map(({ netuid, hotkey }) => storage.keys.enc(netuid, hotkey) as `0x${string}`),
-    decodeResult: (values) =>
-      new Map(
-        slots.map(({ netuid, hotkey }, i) => {
-          const raw = values[i]
-          if (!raw) return [gammaSlotId(netuid, hotkey), null]
-          const { coldkey, balance } = StoredDepositSchema.parse(storage.value.dec(raw))
-          return [gammaSlotId(netuid, hotkey), { raw, coldkey, balance }]
-        })
-      ),
-  }
-}
-
-const FundedKeysSchema = z.array(z.string())
-
-const fundedKeysQuery = (
-  metadataRpc: `0x${string}`,
-  pairs: GammaPair[]
-): RpcQueryPack<GammaStorage["fundedKeys"]> => {
-  const storage = parseMetadataRpcCached(metadataRpc).builder.buildStorage(
-    PALLET,
-    COLDKEY_GAMMA_HOTKEYS
-  )
+  item: string,
+  pairs: GammaPair[],
+  decode: (value: unknown) => T,
+  empty: T
+): RpcQueryPack<ReadonlyMap<string, T>> => {
+  const storage = parseMetadataRpcCached(metadataRpc).builder.buildStorage(PALLET, item)
   return {
     stateKeys: pairs.map(
       ({ netuid, account }) => storage.keys.enc(netuid, account) as `0x${string}`
@@ -88,19 +66,18 @@ const fundedKeysQuery = (
       new Map(
         pairs.map(({ netuid, account }, i) => {
           const raw = values[i]
-          return [
-            gammaSlotId(netuid, account),
-            raw ? FundedKeysSchema.parse(storage.value.dec(raw)) : [],
-          ]
+          return [gammaSlotId(netuid, account), raw ? decode(storage.value.dec(raw)) : empty]
         })
       ),
   }
 }
 
+const FundedKeysSchema = z.array(z.string())
+
 const warnOwnersUnread = (networkId: string, err: unknown) =>
   log.warn(`Failed to read gamma API key owners on ${networkId}: no deposit shows as lent`, { err })
 
-/** The owners only decide the lent label, so an unreadable owner never fails a balance. */
+/** The owners only decide the lent label, so an owner that does not decode never fails a balance. */
 const ownersQuery = (
   networkId: string,
   metadataRpc: `0x${string}`,
@@ -135,11 +112,8 @@ type Stage2 = Pick<GammaStorage, "deposits" | "owners">
 /** The funder index and the own-address deposit of every pair */
 const stage1Query = ({ metadataRpc }: Connection, pairs: GammaPair[]): RpcQueryPack<Stage1> => {
   const query = joinQueries(
-    fundedKeysQuery(metadataRpc, pairs),
-    depositsQuery(
-      metadataRpc,
-      pairs.map(({ netuid, account }) => ({ netuid, hotkey: account }))
-    )
+    pairsQuery(metadataRpc, COLDKEY_GAMMA_HOTKEYS, pairs, FundedKeysSchema.parse, []),
+    pairsQuery(metadataRpc, GAMMA_DEPOSITS, pairs, toStoredGammaDeposit, null)
   )
   return {
     ...query,
@@ -158,14 +132,17 @@ const stage2Query = (
 ): RpcQueryPack<Stage2> => {
   const inStage1 = new Set(pairs.map(({ netuid, account }) => gammaSlotId(netuid, account)))
   const funded = pairs.flatMap(({ netuid, account }) =>
-    (fundedKeys.get(gammaSlotId(netuid, account)) ?? []).map((hotkey) => ({ netuid, hotkey }))
+    (fundedKeys.get(gammaSlotId(netuid, account)) ?? []).map((key) => ({ netuid, account: key }))
   )
   const query = joinQueries(
-    depositsQuery(
+    pairsQuery(
       metadataRpc,
-      funded.filter(({ netuid, hotkey }) => !inStage1.has(gammaSlotId(netuid, hotkey)))
+      GAMMA_DEPOSITS,
+      funded.filter(({ netuid, account }) => !inStage1.has(gammaSlotId(netuid, account))),
+      toStoredGammaDeposit,
+      null
     ),
-    ownersQuery(networkId, metadataRpc, uniq(funded.map(({ hotkey }) => hotkey)))
+    ownersQuery(networkId, metadataRpc, uniq(funded.map(({ account }) => account)))
   )
   return {
     ...query,
@@ -177,7 +154,7 @@ const stage2Query = (
 }
 
 const joinStages = (stage1: Stage1, stage2: Stage2): GammaStorage => ({
-  fundedKeys: stage1.fundedKeys,
+  ...stage1,
   deposits: new Map([...stage1.deposits, ...stage2.deposits]),
   owners: stage2.owners,
 })
@@ -194,18 +171,13 @@ export const readGammaStorage = async (
     [stage1Query(connection, pairs)],
     at
   )
-  try {
-    const [stage2] = await fetchRpcQueryPack(
-      connector,
-      networkId,
-      [stage2Query(connection, pairs, stage1.fundedKeys)],
-      at
-    )
-    return joinStages(stage1, stage2)
-  } catch (err) {
-    warnOwnersUnread(networkId, err)
-    return joinStages(stage1, { deposits: new Map(), owners: null })
-  }
+  const [stage2] = await fetchRpcQueryPack(
+    connector,
+    networkId,
+    [stage2Query(connection, pairs, stage1.fundedKeys)],
+    at
+  )
+  return joinStages(stage1, stage2)
 }
 
 /**
@@ -231,7 +203,7 @@ export const watchGammaStorage = (
     )
   )
   return combineLatest([stage1$, stage2$]).pipe(
-    // Until stage 2 follows a changed index, its owners do not cover the new keys.
+    // Until stage 2 follows a changed index, it holds neither the new keys' deposits nor owners.
     filter(([stage1, stage2]) => isEqual(stage1.fundedKeys, stage2.fundedKeys)),
     map(([stage1, stage2]) => joinStages(stage1, stage2))
   )

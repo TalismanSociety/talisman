@@ -1,7 +1,6 @@
 import { Binary } from "@polkadot-api/substrate-bindings"
 import { toHex } from "@polkadot-api/utils"
 import type { IChainConnectorDot } from "@talismn/chain-connectors"
-import { isAddressEqual } from "@talismn/crypto"
 import {
   fetchStorageKeysPaged,
   MAX_SUPPORTED_METADATA_VERSION,
@@ -16,8 +15,7 @@ import {
 import { u32 } from "scale-ts"
 import z from "zod/v4"
 
-import log from "../../log"
-import { fetchRuntimeCallResult, hasRuntimeApi } from "../shared"
+import { fetchRuntimeCallResult, hasStorageItem } from "../shared"
 import { parseMetadataRpcCached } from "../shared/parseMetadataRpcCached"
 
 export type GammaDeposit = {
@@ -30,161 +28,73 @@ export type GammaDeposit = {
   dailySpendCap: bigint | null
 }
 
-export class GammaWireShapeError extends Error {
-  override name = "GammaWireShapeError"
-
-  constructor(method: string, reason: string, options?: { cause?: unknown }) {
-    super(`unsupported GammaRuntimeApi.${method} shape: ${reason}`, options)
-  }
-}
-
-const RUNTIME_API = "GammaRuntimeApi"
-const DEPOSITS_FOR_COLDKEY = "get_gamma_deposits_for_coldkey"
-const DEPOSIT = "get_gamma_deposit"
 export const PALLET = "SubtensorModule"
 const SUBNET_GAMMA_ENABLED = "SubnetGammaEnabled"
 export const GAMMA_DEPOSITS = "GammaDeposits"
+export const GAMMA_BALANCES = "GammaBalances"
 export const OWNER = "Owner"
 export const COLDKEY_GAMMA_HOTKEYS = "ColdkeyGammaHotkeys"
 const SUBNET_INFO_API = "SubnetInfoRuntimeApi"
 const ALL_DYNAMIC_INFO = "get_all_dynamic_info"
 
-export const StoredDepositSchema = z.object({
+const StoredDepositSchema = z.object({
   coldkey: z.string(),
   balance: z.bigint(),
-  daily_spend_cap: z.object({ cap: z.bigint() }).optional(),
+  daily_spend_cap: z
+    .object({ cap: z.bigint(), bucket: z.tuple([z.bigint(), z.bigint()]) })
+    .optional(),
 })
 
-const DepositInfoSchema = z.object({
-  netuid: z.number(),
-  hotkey: z.string(),
-  deposit: StoredDepositSchema,
-  spendable: z.bigint(),
-})
-
-const DepositsForColdkeySchema = z.array(DepositInfoSchema)
-
-const parseWireShape = <T extends z.ZodType>(method: string, schema: T, decoded: unknown) => {
-  const parsed = schema.safeParse(decoded)
-  if (!parsed.success)
-    throw new GammaWireShapeError(method, z.prettifyError(parsed.error), { cause: parsed.error })
-  return parsed.data as z.infer<T>
+/** A `GammaDeposits` value. The cap's allowance was `available` at `block`. */
+export type StoredGammaDeposit = {
+  coldkey: string
+  balance: bigint
+  dailySpendCap: { cap: bigint; available: bigint; block: bigint } | null
 }
 
-const toGammaDeposit = (
-  method: string,
-  { netuid, hotkey, deposit, spendable }: z.infer<typeof DepositInfoSchema>
-): GammaDeposit => {
-  if (spendable > deposit.balance)
-    throw new GammaWireShapeError(
-      method,
-      `spendable ${spendable} exceeds balance ${deposit.balance}`
-    )
+export const toStoredGammaDeposit = (decoded: unknown): StoredGammaDeposit => {
+  const { coldkey, balance, daily_spend_cap } = StoredDepositSchema.parse(decoded)
+  if (!daily_spend_cap) return { coldkey, balance, dailySpendCap: null }
+  const { cap, bucket } = daily_spend_cap
+  return { coldkey, balance, dailySpendCap: { cap, available: bucket[0], block: bucket[1] } }
+}
 
+const GAMMA_REFILL_BLOCKS = 7200n
+const MIN_GAMMA_AMOUNT = 100_000_000n
+
+const min = (a: bigint, b: bigint) => (a < b ? a : b)
+
+/** The runtime's `gamma_allowance`: the cap refills in full over 7200 blocks. */
+const allowance = (
+  { cap, available, block }: NonNullable<StoredGammaDeposit["dailySpendCap"]>,
+  now: bigint
+) => min(cap, available + (cap * (now > block ? now - block : 0n)) / GAMMA_REFILL_BLOCKS)
+
+/** The deposit as the runtime's `get_gamma_deposit` reports it at block `now`. */
+export const toGammaDeposit = (
+  netuid: number,
+  hotkey: string,
+  { coldkey, balance, dailySpendCap }: StoredGammaDeposit,
+  now: bigint
+): GammaDeposit => {
+  const spendable = dailySpendCap ? min(allowance(dailySpendCap, now), balance) : balance
   return {
     netuid,
     hotkey,
-    coldkey: deposit.coldkey,
-    balance: deposit.balance,
-    spendable,
-    dailySpendCap: deposit.daily_spend_cap?.cap ?? null,
+    coldkey,
+    balance,
+    // The runtime refuses a spend below its minimum unless the spend empties the deposit.
+    spendable: spendable < MIN_GAMMA_AMOUNT && spendable !== balance ? 0n : spendable,
+    dailySpendCap: dailySpendCap?.cap ?? null,
   }
 }
 
-const parseDepositsForColdkey = (coldkey: string, decoded: unknown): GammaDeposit[] =>
-  parseWireShape(DEPOSITS_FOR_COLDKEY, DepositsForColdkeySchema, decoded).map((info) => {
-    if (!isAddressEqual(info.deposit.coldkey, coldkey))
-      throw new GammaWireShapeError(
-        DEPOSITS_FOR_COLDKEY,
-        `deposit coldkey ${info.deposit.coldkey} is not the queried coldkey ${coldkey}`
-      )
-    return toGammaDeposit(DEPOSITS_FOR_COLDKEY, info)
-  })
-
-/** Runs a runtime call when the batch has room for it */
-export type GammaCallLimit = <T>(call: () => Promise<T>) => Promise<T>
-
-export const fetchOwnedGammaDeposits = async ({
-  connector,
-  networkId,
-  metadataRpc,
-  coldkeys,
-  at,
-  limit,
-}: {
-  connector: IChainConnectorDot
-  networkId: string
-  metadataRpc: `0x${string}`
-  coldkeys: string[]
-  at: `0x${string}`
-  limit: GammaCallLimit
-}): Promise<Map<string, GammaDeposit[] | Error>> =>
-  new Map(
-    await Promise.all(
-      coldkeys.map(async (coldkey): Promise<[string, GammaDeposit[] | Error]> => {
-        try {
-          const decoded = await limit(() =>
-            fetchRuntimeCallResult<unknown>(
-              connector,
-              networkId,
-              metadataRpc,
-              RUNTIME_API,
-              DEPOSITS_FOR_COLDKEY,
-              [coldkey],
-              at
-            )
-          )
-          return [coldkey, parseDepositsForColdkey(coldkey, decoded)]
-        } catch (error) {
-          return [coldkey, error instanceof Error ? error : new Error(String(error))]
-        }
-      })
-    )
-  )
-
-export type GammaDepositSlot = { netuid: number; hotkey: string }
-
-/**
- * The deposit on each slot with its cap-aware spendable, in the order of `slots`. `null`: the
- * runtime reports no deposit there. An `Error`: that slot's call failed.
- */
-export const fetchBorrowedGammaDeposits = ({
-  connector,
-  networkId,
-  metadataRpc,
-  slots,
-  at,
-  limit,
-}: {
-  connector: IChainConnectorDot
-  networkId: string
-  metadataRpc: `0x${string}`
-  slots: GammaDepositSlot[]
-  at: `0x${string}`
-  limit: GammaCallLimit
-}): Promise<(GammaDeposit | null | Error)[]> =>
-  Promise.all(
-    slots.map(async ({ netuid, hotkey }) => {
-      try {
-        const decoded = await limit(() =>
-          fetchRuntimeCallResult<unknown>(
-            connector,
-            networkId,
-            metadataRpc,
-            RUNTIME_API,
-            DEPOSIT,
-            [netuid, hotkey],
-            at
-          )
-        )
-        const info = parseWireShape(DEPOSIT, DepositInfoSchema.optional(), decoded)
-        return info ? { ...toGammaDeposit(DEPOSIT, info), netuid, hotkey } : null
-      } catch (err) {
-        log.warn(`Failed to read borrowed gamma on ${networkId}`, { err })
-        return err instanceof Error ? err : new Error(String(err))
-      }
-    })
-  )
+/** A deposit whose spendable amount grows with the block number */
+export const refills = ({ balance, dailySpendCap }: StoredGammaDeposit, now: bigint) => {
+  if (!dailySpendCap) return false
+  const allowed = allowance(dailySpendCap, now)
+  return allowed < dailySpendCap.cap && allowed < balance
+}
 
 export const fetchMetadataRpcAt = (
   connector: IChainConnectorDot,
@@ -203,24 +113,24 @@ export const compactGammaMetadata = ({
 }: Pick<ReturnType<typeof parseMetadataRpc>, "metadata" | "unifiedMetadata">):
   | `0x${string}`
   | null => {
-  if (!hasRuntimeApi(unifiedMetadata, RUNTIME_API, DEPOSITS_FOR_COLDKEY)) return null
+  if (!hasStorageItem(unifiedMetadata, PALLET, GAMMA_BALANCES)) return null
 
-  const gammaMethods =
-    unifiedMetadata.apis
-      .find(({ name }) => name === RUNTIME_API)
-      ?.methods.map(({ name }) => name) ?? []
   compactMetadata(
     metadata,
     [
       {
         pallet: PALLET,
-        items: ["GammaEnabled", SUBNET_GAMMA_ENABLED, GAMMA_DEPOSITS, COLDKEY_GAMMA_HOTKEYS, OWNER],
+        items: [
+          "GammaEnabled",
+          SUBNET_GAMMA_ENABLED,
+          GAMMA_DEPOSITS,
+          COLDKEY_GAMMA_HOTKEYS,
+          OWNER,
+          GAMMA_BALANCES,
+        ],
       },
     ],
-    [
-      { runtimeApi: RUNTIME_API, methods: gammaMethods },
-      { runtimeApi: SUBNET_INFO_API, methods: [ALL_DYNAMIC_INFO] },
-    ]
+    [{ runtimeApi: SUBNET_INFO_API, methods: [ALL_DYNAMIC_INFO] }]
   )
   return encodeMetadata(metadata)
 }

@@ -2,7 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import log from "../../log"
 import { fixtureHex } from "./__fixtures__"
-import { AT, type ChainDeposit, fakeGammaChain } from "./__fixtures__/fakeGammaChain"
+import {
+  AT,
+  type ChainDeposit,
+  fakeGammaChain,
+  metadataWithU64Owner,
+} from "./__fixtures__/fakeGammaChain"
 import { getMiniMetadata } from "./getMiniMetadata"
 import { type GammaPair, type GammaStorage, readGammaStorage, watchGammaStorage } from "./storage"
 
@@ -31,12 +36,12 @@ const PAIRS: GammaPair[] = [LENDER, BORROWER, IDLE].flatMap((account) =>
 
 const METADATA = getMiniMetadata({
   networkId: "bittensor",
-  specVersion: 497,
-  metadataRpc: fixtureHex("metadata-497.scale.gz"),
+  specVersion: 498,
+  metadataRpc: fixtureHex("metadata-498.scale.gz"),
 }).data as `0x${string}`
 
 const view = ({ fundedKeys, deposits, owners }: GammaStorage) => ({
-  fundedKeys: fundedKeys && Object.fromEntries(fundedKeys),
+  fundedKeys: Object.fromEntries(fundedKeys),
   deposits: Object.fromEntries(
     [...deposits].map(([slot, deposit]) => [slot, deposit && [deposit.coldkey, deposit.balance]])
   ),
@@ -109,41 +114,36 @@ describe("readGammaStorage", () => {
     expect(chain.takeRequests()).toEqual([["state_queryStorageAt", ...STAGE_1]])
   })
 
-  it("keeps the deposit bytes, so a top-up shows as a change", async () => {
-    const chain = fakeGammaChain({ deposits: DEPOSITS })
-    const before = (await read(chain)).deposits.get(`51:${API_KEY}`)
-    chain.set({ deposits: [...DEPOSITS.slice(0, 2), { ...DEPOSITS[2], balance: 298302656n }] })
-    const after = (await read(chain)).deposits.get(`51:${API_KEY}`)
+  it("decodes a daily cap with the allowance it had at a block", async () => {
+    const chain = fakeGammaChain({
+      deposits: [{ ...DEPOSITS[0], cap: 100000000n, bucket: [40000000n, 900n] }],
+    })
 
-    expect([before, after]).toEqual([
-      {
-        coldkey: LENDER,
-        balance: 198302656n,
-        raw: "0x183982ce80e4b52f2e80aaf36d18b1eba1a32005ffbefd952962227f2f4db309c0dbd10b0000000000",
-      },
-      {
-        coldkey: LENDER,
-        balance: 298302656n,
-        raw: "0x183982ce80e4b52f2e80aaf36d18b1eba1a32005ffbefd952962227f2f4db309c0bcc7110000000000",
-      },
-    ])
+    expect((await read(chain)).deposits.get(`51:${LENDER}`)).toEqual({
+      coldkey: LENDER,
+      balance: 204530599n,
+      dailySpendCap: { cap: 100000000n, available: 40000000n, block: 900n },
+    })
   })
 
-  it("reads no owners and warns when the second request fails, and keeps stage 1", async () => {
+  it("fails when the second request fails, because it holds the funded deposits", async () => {
     const chain = fakeGammaChain({ deposits: DEPOSITS, owners: OWNERS })
     chain.failOn((request) => request.includes(`owner ${LENDER}`))
 
-    expect(view(await read(chain))).toEqual({
+    await expect(read(chain)).rejects.toThrow("rpc down")
+  })
+
+  it("reads no owners and warns when an owner does not decode to an address", async () => {
+    const chain = fakeGammaChain({ deposits: DEPOSITS, owners: OWNERS })
+
+    expect(view(await read(chain, { metadataRpc: metadataWithU64Owner(METADATA) }))).toEqual({
       ...LENT_STORAGE,
-      deposits: Object.fromEntries(
-        Object.entries(LENT_STORAGE.deposits).filter(([slot]) => slot !== `51:${API_KEY}`)
-      ),
       owners: null,
     })
     expect(vi.mocked(log.warn).mock.calls).toEqual([
       [
         "Failed to read gamma API key owners on bittensor: no deposit shows as lent",
-        { err: new Error("rpc down") },
+        { err: new Error(`SubtensorModule.Owner of ${API_KEY} is not an address`) },
       ],
     ])
   })
