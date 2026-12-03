@@ -5,7 +5,7 @@ import type { PropsWithChildren } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { BuiltSwap } from "../buildSwapTransaction"
 import { SwapConfirmActions } from "../components/SwapConfirmActions"
-import type { BaseQuote } from "../swap-modules/common.swap-module"
+import type { BaseQuote, QuoteFee } from "../swap-modules/common.swap-module"
 import { quoteFromLegs } from "../swap-modules/helpers"
 
 const ETH = "8453:evm-native"
@@ -17,7 +17,8 @@ const USDC = "8453:evm-erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
 const APPROVAL_GAS = 100_000_000_000_000n
 const BRIDGE_FEE = 2_000_000_000_000_000n
 
-const { swap, feeCheck, sentApproval, held } = vi.hoisted(() => ({
+const { swap, feeCheck, sentApproval, held, valueAfterFees } = vi.hoisted(() => ({
+  valueAfterFees: { feesPaidOnTop: [] as unknown[] },
   swap: { selectedQuote: null as BaseQuote | null, built: null as BuiltSwap | null },
   held: (() => {
     const balancesOf = (planckByTokenId: Record<string, bigint>, status = "live") => ({
@@ -156,7 +157,10 @@ vi.mock("../components/SwapOtherFees", () => ({
 }))
 vi.mock("../components/SwapValueAfterFees", () => ({
   SwapValueAfterFeesRow: () => null,
-  useValueAfterFees: () => null,
+  useValueAfterFees: (_tokenId: unknown, _planck: unknown, fees: unknown) => {
+    valueAfterFees.feesPaidOnTop.push(fees)
+    return null
+  },
 }))
 vi.mock("../components/BittensorLegDetails", () => ({
   BittensorLegDetails: () => null,
@@ -532,5 +536,100 @@ describe("SwapConfirmActions approval", () => {
     renderConfirmActions()
 
     expect(screen.queryByText("Estimated TX Fee")).toBeNull()
+  })
+})
+
+describe("SwapConfirmActions value after fees", () => {
+  const quote = quoteFromLegs(
+    [
+      {
+        ...quoteWithSameNetworkLaterLeg.legs[0],
+        fees: [
+          { name: "Gas", tokenId: ETH, amount: BigNumber("0.0007"), gas: true },
+          { name: "Bridge Fee", tokenId: ETH, amount: BigNumber("0.002"), additional: true },
+          { name: "Provider Fee", tokenId: USDC, amount: BigNumber("0.003") },
+        ],
+      },
+      {
+        ...quoteWithLaterLegGas.legs[1],
+        fromTokenId: BASE_WETH,
+        fees: [
+          {
+            name: "Gas",
+            tokenId: OP_ETH,
+            amount: BigNumber("0.00002"),
+            reserve: BigNumber("0.00009"),
+            gas: true,
+          },
+          { name: "Relayer Fee", tokenId: OP_ETH, amount: BigNumber("0.00001"), additional: true },
+          { name: "LIFI Fixed Fee", tokenId: BASE_WETH, amount: BigNumber("0.0005") },
+        ],
+      },
+    ],
+    quoteWithLaterLegGas
+  )
+  const describeFees = (fees: unknown) =>
+    fees === null
+      ? null
+      : (fees as QuoteFee[]).map((fee) => `${fee.name} ${fee.amount.toFixed()} ${fee.tokenId}`)
+  const lastFeesPaidOnTop = () => describeFees(valueAfterFees.feesPaidOnTop.at(-1))
+
+  beforeEach(() => {
+    valueAfterFees.feesPaidOnTop = []
+    swap.built = null
+    feeCheck.calls = []
+    feeCheck.available = 10n ** 18n
+    sentApproval.current = null
+    held.set({ [OP_ETH]: 10n ** 18n, [ETH]: 10n ** 18n })
+  })
+
+  it("takes the quoted gas while the approval is pending, not the approval's gas", () => {
+    swap.selectedQuote = quote
+    renderConfirmActions()
+
+    expect(lastFeesPaidOnTop()).toEqual([
+      `Gas 0.0007 ${ETH}`,
+      `Bridge Fee 0.002 ${ETH}`,
+      `Gas 0.00002 ${OP_ETH}`,
+      `Relayer Fee 0.00001 ${OP_ETH}`,
+    ])
+  })
+
+  it("takes the live gas estimate and the built fees once the swap is built", async () => {
+    swap.selectedQuote = quote
+    swap.built = {
+      quote,
+      leg: {
+        transaction: { platform: "ethereum", transaction: { to: ACCOUNT, data: "0x" } },
+        fees: [
+          { name: "Gas", tokenId: ETH, amount: BigNumber("0.0008"), gas: true },
+          { name: "Bridge Fee", tokenId: ETH, amount: BigNumber("0.0025"), additional: true },
+          { name: "Provider Fee", tokenId: USDC, amount: BigNumber("0.003") },
+        ],
+        expectedOutput: 1n,
+        txInfo: {},
+      },
+    } as unknown as BuiltSwap
+    renderConfirmActions()
+
+    expect(lastFeesPaidOnTop()).toBeNull()
+    await waitFor(() =>
+      expect(lastFeesPaidOnTop()).toEqual([
+        `ETH 0.0001 ${ETH}`,
+        `Bridge Fee 0.0025 ${ETH}`,
+        `Gas 0.00002 ${OP_ETH}`,
+        `Relayer Fee 0.00001 ${OP_ETH}`,
+      ])
+    )
+  })
+
+  it("leaves the value out while the first leg's gas is unknown", () => {
+    swap.selectedQuote = quoteFromLegs(
+      [{ ...quote.legs[0], fees: quote.legs[0].fees.filter((fee) => !fee.gas) }, quote.legs[1]],
+      quote
+    )
+    renderConfirmActions()
+
+    expect(lastFeesPaidOnTop()).toBeNull()
   })
 })

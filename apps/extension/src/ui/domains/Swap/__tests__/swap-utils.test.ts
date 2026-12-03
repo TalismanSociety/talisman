@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  formatSwapExchangeRate,
   getAmountRefusal,
   parseUserInputToPlanck,
   parseUserInputToPlanckOrUndefined,
@@ -75,5 +76,26 @@ describe("getAmountRefusal", () => {
 
   it("has nothing to say about other errors", () => {
     expect(getAmountRefusal(["Failed to fetch", "Bittensor minimum is 0.002 TAO"])).toBeNull()
+  })
+})
+
+describe("formatSwapExchangeRate", () => {
+  const rate = (fromAmount: bigint, outputAmountBN: bigint) =>
+    formatSwapExchangeRate({
+      fromAmount,
+      fromDecimals: 6,
+      fromSymbol: "USDC",
+      toDecimals: 18,
+      toSymbol: "ETH",
+      outputAmountBN,
+    })
+
+  it("formats one input unit in output units", () => {
+    expect(rate(10_000_000n, 3_000_000_000_000_000n)).toBe("1 USDC = 0.000300 ETH")
+  })
+
+  it("has no rate when fees take the whole input or more", () => {
+    expect(rate(0n, 3_000_000_000_000_000n)).toBeUndefined()
+    expect(rate(-1_000_000n, 300_000_000_000_000n)).toBeUndefined()
   })
 })
