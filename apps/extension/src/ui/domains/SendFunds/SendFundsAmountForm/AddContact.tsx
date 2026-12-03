@@ -12,15 +12,15 @@ import { useSendFunds } from "../useSendFunds"
 
 export const AddContact = ({ tokenGenesisHash }: { tokenGenesisHash?: HexString }) => {
   const { t } = useTranslation()
-  const { to } = useSendFunds()
+  const { to, receivingRecipient } = useSendFunds()
   const account = useAccountByAddress(to)
   const contacts = useContacts()
   const addressBookContactDrawer = useOpenClose()
 
   const canAdd = useMemo(() => {
-    if (account || !to) return false
+    if (account || !to || receivingRecipient) return false
     return !contacts?.find((c) => isAddressEqual(c.address, to))
-  }, [account, contacts, to])
+  }, [account, contacts, to, receivingRecipient])
 
   if (!canAdd || !to) return null
 
