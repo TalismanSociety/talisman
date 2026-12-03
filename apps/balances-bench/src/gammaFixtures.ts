@@ -12,19 +12,14 @@ const FIXTURES_DIR = path.resolve(
   "../../../packages/balances/src/modules/substrate-gamma/__fixtures__"
 )
 
-const SINGLE_DEPOSIT_COLDKEY = "5Fo2v1deBHBzANPFNHf9rCYfGcgSLy8PbPJUg4vwqCN1wzG3"
-const SINGLE_DEPOSIT_HOTKEY = "5ExmGpDd1cziNENNaogDUA6RCNUvtp3aGjag53KRGEUokHns"
-
 /** Pinned blocks: a capped deposit's spendable refills every block, so a recording at the live head drifts and its statuses change. */
 const SPECS = [
-  { spec: 488, block: 9478216, coldkeys: ["5GeRaijjCS9pHHgHFid4MuAqMRtW1imS7arBuxeQRvgSgzyC"] },
   {
     spec: 497,
     block: 9597631,
     coldkeys: [
-      SINGLE_DEPOSIT_COLDKEY,
+      "5Fo2v1deBHBzANPFNHf9rCYfGcgSLy8PbPJUg4vwqCN1wzG3",
       "5CLWmDjLwkDtLQ86y9aiwfzrUCrtnnSWS9oEXianj2jMDCAo",
-      "5DbyUgRHKtebU6QwbyNpYHiUqLDAZ9xHo12A84U9ER228JDM",
     ],
     recordOwners: true,
   },
@@ -36,18 +31,16 @@ const SPECS = [
     recordOwners: true,
   },
 ]
-const CAPPED_SYNTHETIC_SPEC = 497
 
 const RUNTIME_API = "GammaRuntimeApi"
 const METHOD = "get_gamma_deposits_for_coldkey"
 const PALLET = "SubtensorModule"
 const OWNER = "Owner"
-const CAPPED_SYNTHETIC = "capped.synthetic.bin.gz"
 
 const metadataName = (spec: number) => `metadata-${spec}.scale.gz`
 const responseName = (spec: number, coldkey: string) => `${spec}.${coldkey}.bin.gz`
 const ownersName = (spec: number, coldkey: string) => `${spec}.${coldkey}.owners.json.gz`
-const SPEC_FILE = /^(metadata-)?\d+\./
+const RESPONSE_FILE = /^\d+\.\w+\.(bin|owners\.json)\.gz$/
 const EXPECTED = new Set(
   SPECS.flatMap(({ spec, coldkeys, recordOwners }) => [
     metadataName(spec),
@@ -95,24 +88,6 @@ const record = async (
     const changeSets = await connector.send("bittensor", "state_queryStorageAt", [ownerKeys, at])
     fixtures.set(ownersName(spec, coldkey), new TextEncoder().encode(JSON.stringify(changeSets)))
   }
-  return metadataRpc
-}
-
-const cappedSynthetic = (metadataRpc: `0x${string}`) => {
-  const call = parseMetadataRpc(metadataRpc).builder.buildRuntimeCall(RUNTIME_API, METHOD)
-  const response = call.value.enc([
-    {
-      netuid: 25,
-      hotkey: SINGLE_DEPOSIT_HOTKEY,
-      deposit: {
-        coldkey: SINGLE_DEPOSIT_COLDKEY,
-        balance: 154770370n,
-        daily_spend_cap: { cap: 100000000n, bucket: [0n, 9597000n] },
-      },
-      spendable: 100000000n,
-    },
-  ])
-  return toHex(response)
 }
 
 const recordAll = async (): Promise<Fixtures | null> => {
@@ -128,9 +103,7 @@ const recordAll = async (): Promise<Fixtures | null> => {
     const fixtures: Fixtures = new Map()
     for (const [i, spec] of SPECS.entries()) {
       log.log(`recording spec ${spec.spec} at block ${spec.block} from ${FINNEY_ARCHIVE_RPC}`)
-      const metadataRpc = await record(archive, hashes[i], spec, fixtures)
-      if (spec.spec === CAPPED_SYNTHETIC_SPEC)
-        fixtures.set(CAPPED_SYNTHETIC, fromHex(cappedSynthetic(metadataRpc)))
+      await record(archive, hashes[i], spec, fixtures)
     }
     return fixtures
   } finally {
@@ -144,7 +117,7 @@ const writeFixtures = (fixtures: Fixtures) => {
     log.log("wrote", name)
   }
   for (const name of readdirSync(FIXTURES_DIR))
-    if (SPEC_FILE.test(name) && !EXPECTED.has(name)) {
+    if (RESPONSE_FILE.test(name) && !EXPECTED.has(name)) {
       rmSync(path.join(FIXTURES_DIR, name))
       log.log("removed", name)
     }

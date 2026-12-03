@@ -38,17 +38,20 @@ const COLDKEYS = [
   "5C7LYpP2ZH3tpKbvVvwiVe54AapxErdPBbvkYhe6y9ZBkqWt",
   "5CBHb3LfgN2Shc25gnSHwpvNCPZMe6QAaFR77C5nkVvkAK1o",
 ]
-/** funds deposits with a daily cap above zero, which the timer refreshes. Added by GAMMA_CAPPED=1. */
+/** funds deposits with a daily cap above zero, whose refill polls the block number. Added by GAMMA_CAPPED=1. */
 const CAPPED_COLDKEY = "5DbyUgRHKtebU6QwbyNpYHiUqLDAZ9xHo12A84U9ER228JDM"
-/** the timer first ticks 30 s after the subscription starts */
+/** a refill poll first ticks 30 s after the subscription starts */
 const FIRST_SNAPSHOT_MS = 29_000
 const QUIET_MS = 60_000
+const GAMMA_RUNTIME_CALL = "state_call GammaRuntimeApi_"
 
 const countRequests = (connector: ChainConnectorDotStub) => {
   const counts: Record<string, number> = {}
+  let gammaRuntimeCalls = 0
   const count = (method: string, params: unknown[]) => {
     const key = method === "state_call" ? `state_call ${params[0]}` : method
     counts[key] = (counts[key] ?? 0) + 1
+    if (key.startsWith(GAMMA_RUNTIME_CALL)) gammaRuntimeCalls++
   }
   const send = connector.send.bind(connector)
   connector.send = ((networkId: string, method: string, params: unknown[], ...rest: unknown[]) => {
@@ -70,19 +73,20 @@ const countRequests = (connector: ChainConnectorDotStub) => {
       timeout
     )
   }) as typeof connector.subscribe
-  return () => {
-    const taken = { ...counts }
-    for (const key of Object.keys(counts)) delete counts[key]
-    return taken
+  return {
+    takeRequests: () => {
+      const taken = { ...counts }
+      for (const key of Object.keys(counts)) delete counts[key]
+      return taken
+    },
+    gammaRuntimeCalls: () => gammaRuntimeCalls,
   }
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-const printBalances = ({ success, errors, dynamicTokens }: FetchBalanceResults) => {
-  log.log(
-    `balances ${success.length}, errors ${errors.length}, dynamic tokens ${dynamicTokens?.length ?? 0}`
-  )
+const printBalances = ({ success, errors }: FetchBalanceResults) => {
+  log.log(`balances ${success.length}, errors ${errors.length}`)
   for (const balance of success) {
     const deposits = getGammaDeposits(balance)
     const sum = (list: typeof deposits) => list.reduce((total, { balance }) => total + balance, 0n)
@@ -92,6 +96,8 @@ const printBalances = ({ success, errors, dynamicTokens }: FetchBalanceResults) 
       log.log(
         `    ${hotkey} balance ${amount} spendable ${spendable} cap ${dailySpendCap} ${status} ${ownership}`
       )
+    const held = balance.values?.find(({ type }) => type === "free")
+    if (held) log.log(`    held ${held.amount}`)
     const borrowed = getGammaBorrowed(balance)
     if (borrowed)
       log.log(
@@ -100,12 +106,11 @@ const printBalances = ({ success, errors, dynamicTokens }: FetchBalanceResults) 
   }
   for (const { tokenId, address, error } of errors)
     log.log(`  error ${address} ${tokenId}: ${error.message}`)
-  for (const token of dynamicTokens ?? []) log.log(`  dynamic token ${token.id}`)
 }
 
 const main = async () => {
   const connector = connectFinney(FINNEY_RPC)
-  const takeRequests = countRequests(connector)
+  const { takeRequests, gammaRuntimeCalls } = countRequests(connector)
   try {
     const { specVersion } = await connector.send<{ specVersion: number }>(
       NETWORK_ID,
@@ -174,6 +179,8 @@ const main = async () => {
       `subscribeBalances, following ${QUIET_MS} ms: ${emits.length} emits in all, requests`,
       takeRequests()
     )
+    log.log(`${GAMMA_RUNTIME_CALL}* requests in all: ${gammaRuntimeCalls()}`)
+    if (gammaRuntimeCalls()) throw new Error("the gamma module sent gamma runtime calls")
     const last = emits.at(-1)
     if (last) {
       const operators = [LENDER, ...BORROWERS]
