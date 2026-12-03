@@ -24,16 +24,18 @@ import { isEqualModuleResults } from "../../types/fingerprint"
 import type { IBalanceModule } from "../../types/IBalanceModule"
 import { getBalanceDefs } from "../shared"
 import { stabilizeModuleResults } from "../shared/stabilizeBalances"
+import { fetchBlockNumber, pinGammaBlock } from "./block"
+import { refills } from "./chain"
 import type { MODULE_TYPE } from "./config"
-import { fetchBlockNumber, pinGammaBlock, toGammaFailure, toGammaPairs } from "./fetchBalances"
-import { anyRefills, toGammaResults } from "./results"
+import { toGammaFailure, toGammaPairs } from "./fetchBalances"
+import { toGammaResults } from "./results"
 import { watchGammaStorage } from "./storage"
 
 const SUBSCRIPTION_INTERVAL = 30_000
 
 /**
  * Storage is the trigger and the source of values: the chain pushes the funder index, the
- * deposits and the key owners of the request, then only their changes. Only a capped deposit's
+ * deposits, the key owners and the held gamma of the request, then only their changes. Only a capped deposit's
  * spendable amount changes without a storage write, as the block number grows, so the block
  * number is fetched on each tick while a deposit refills, and never otherwise.
  */
@@ -57,7 +59,9 @@ export const subscribeBalances: IBalanceModule<typeof MODULE_TYPE>["subscribeBal
       let latest = block.now
       const now$ = interval(SUBSCRIPTION_INTERVAL).pipe(
         withLatestFrom(storage$),
-        filter(([, storage]) => anyRefills(storage, latest)),
+        filter(([, { deposits }]) =>
+          [...deposits.values()].some((deposit) => !!deposit && refills(deposit, latest))
+        ),
         exhaustMap(() =>
           from(fetchBlockNumber(connector, networkId)).pipe(
             catchError((err) => {

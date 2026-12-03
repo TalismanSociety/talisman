@@ -2,14 +2,10 @@ import { isAddressEqual } from "@talismn/crypto"
 
 import type { FetchBalanceResults } from "../../types/IBalanceModule"
 import type { BalanceDef } from "../shared/types"
-import { refills, toGammaDeposit } from "./chain"
+import { toGammaDeposit } from "./chain"
 import type { MODULE_TYPE } from "./config"
 import { toGammaBalance } from "./deposits"
 import { type GammaStorage, gammaSlotId } from "./storage"
-
-/** Any deposit in `storage` whose spendable amount grows with the block number */
-export const anyRefills = ({ deposits }: GammaStorage, now: bigint) =>
-  [...deposits.values()].some((deposit) => !!deposit && refills(deposit, now))
 
 export const toGammaResults = (
   balanceDefs: BalanceDef<typeof MODULE_TYPE>[],
