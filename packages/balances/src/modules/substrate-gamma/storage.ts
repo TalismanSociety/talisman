@@ -13,7 +13,7 @@ import {
 import z from "zod/v4"
 
 import log from "../../log"
-import { fetchRpcQueryPack, getRpcQueryPack$, hasStorageItem, type RpcQueryPack } from "../shared"
+import { fetchRpcQueryPack, getRpcQueryPack$, type RpcQueryPack } from "../shared"
 import { parseMetadataRpcCached } from "../shared/parseMetadataRpcCached"
 import {
   COLDKEY_GAMMA_HOTKEYS,
@@ -33,8 +33,8 @@ export type StoredGammaDeposit = { raw: `0x${string}`; coldkey: string; balance:
 
 /** What storage holds for the requested pairs at one block. The maps are keyed by `gammaSlotId`. */
 export type GammaStorage = {
-  /** The keys each pair funds. `null`: the metadata has no funder index, so nobody knows. */
-  fundedKeys: ReadonlyMap<string, string[]> | null
+  /** The keys each pair funds */
+  fundedKeys: ReadonlyMap<string, string[]>
   /** The deposit on each pair's own address and on every funded key */
   deposits: ReadonlyMap<string, StoredGammaDeposit | null>
   /** The coldkey each funded key is linked to, `null` when linked to none. `null`: not readable. */
@@ -72,24 +72,14 @@ const depositsQuery = (
 
 const FundedKeysSchema = z.array(z.string())
 
-const networksWithoutFunderIndex = new Set<string>()
-
 const fundedKeysQuery = (
-  networkId: string,
   metadataRpc: `0x${string}`,
   pairs: GammaPair[]
 ): RpcQueryPack<GammaStorage["fundedKeys"]> => {
-  const { unifiedMetadata, builder } = parseMetadataRpcCached(metadataRpc)
-  if (!hasStorageItem(unifiedMetadata, PALLET, COLDKEY_GAMMA_HOTKEYS)) {
-    if (!networksWithoutFunderIndex.has(networkId))
-      log.warn(
-        `No ${PALLET}.${COLDKEY_GAMMA_HOTKEYS} in the gamma metadata of ${networkId}: every account's deposits are polled`
-      )
-    networksWithoutFunderIndex.add(networkId)
-    return { stateKeys: [], decodeResult: () => null }
-  }
-
-  const storage = builder.buildStorage(PALLET, COLDKEY_GAMMA_HOTKEYS)
+  const storage = parseMetadataRpcCached(metadataRpc).builder.buildStorage(
+    PALLET,
+    COLDKEY_GAMMA_HOTKEYS
+  )
   return {
     stateKeys: pairs.map(
       ({ netuid, account }) => storage.keys.enc(netuid, account) as `0x${string}`
@@ -107,8 +97,6 @@ const fundedKeysQuery = (
   }
 }
 
-const networksWithoutOwner = new Set<string>()
-
 const warnOwnersUnread = (networkId: string, err: unknown) =>
   log.warn(`Failed to read gamma API key owners on ${networkId}: no deposit shows as lent`, { err })
 
@@ -118,17 +106,7 @@ const ownersQuery = (
   metadataRpc: `0x${string}`,
   keys: string[]
 ): RpcQueryPack<GammaStorage["owners"]> => {
-  const { unifiedMetadata, builder } = parseMetadataRpcCached(metadataRpc)
-  if (!hasStorageItem(unifiedMetadata, PALLET, OWNER)) {
-    if (!networksWithoutOwner.has(networkId))
-      log.warn(
-        `No ${PALLET}.${OWNER} in the gamma metadata of ${networkId}: no deposit shows as lent`
-      )
-    networksWithoutOwner.add(networkId)
-    return { stateKeys: [], decodeResult: () => null }
-  }
-
-  const storage = builder.buildStorage(PALLET, OWNER)
+  const storage = parseMetadataRpcCached(metadataRpc).builder.buildStorage(PALLET, OWNER)
   return {
     stateKeys: keys.map((key) => storage.keys.enc(key) as `0x${string}`),
     decodeResult: (values) => {
@@ -155,12 +133,9 @@ type Stage1 = Pick<GammaStorage, "fundedKeys" | "deposits">
 type Stage2 = Pick<GammaStorage, "deposits" | "owners">
 
 /** The funder index and the own-address deposit of every pair */
-const stage1Query = (
-  { networkId, metadataRpc }: Connection,
-  pairs: GammaPair[]
-): RpcQueryPack<Stage1> => {
+const stage1Query = ({ metadataRpc }: Connection, pairs: GammaPair[]): RpcQueryPack<Stage1> => {
   const query = joinQueries(
-    fundedKeysQuery(networkId, metadataRpc, pairs),
+    fundedKeysQuery(metadataRpc, pairs),
     depositsQuery(
       metadataRpc,
       pairs.map(({ netuid, account }) => ({ netuid, hotkey: account }))
@@ -183,7 +158,7 @@ const stage2Query = (
 ): RpcQueryPack<Stage2> => {
   const inStage1 = new Set(pairs.map(({ netuid, account }) => gammaSlotId(netuid, account)))
   const funded = pairs.flatMap(({ netuid, account }) =>
-    (fundedKeys?.get(gammaSlotId(netuid, account)) ?? []).map((hotkey) => ({ netuid, hotkey }))
+    (fundedKeys.get(gammaSlotId(netuid, account)) ?? []).map((hotkey) => ({ netuid, hotkey }))
   )
   const query = joinQueries(
     depositsQuery(
@@ -260,23 +235,4 @@ export const watchGammaStorage = (
     filter(([stage1, stage2]) => isEqual(stage1.fundedKeys, stage2.fundedKeys)),
     map(([stage1, stage2]) => joinStages(stage1, stage2))
   )
-}
-
-/** For a chain without the funder index, where the funded keys come from the runtime call. */
-export const readGammaKeyOwners = async (
-  { connector, networkId, metadataRpc, at }: Connection & { at: `0x${string}` },
-  keys: string[]
-): Promise<GammaStorage["owners"]> => {
-  try {
-    const [owners] = await fetchRpcQueryPack(
-      connector,
-      networkId,
-      [ownersQuery(networkId, metadataRpc, keys)],
-      at
-    )
-    return owners
-  } catch (err) {
-    warnOwnersUnread(networkId, err)
-    return null
-  }
 }

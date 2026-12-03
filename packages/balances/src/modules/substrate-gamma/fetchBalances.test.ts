@@ -7,7 +7,6 @@ import {
   type ChainDeposit,
   fakeGammaChain,
   fifteenGammaAccounts,
-  gammaMetadataWith,
   metadataAtVersion,
   recordedDeposits,
   recordedOwnerLinks,
@@ -262,37 +261,6 @@ describe("substrate-gamma fetchBalances", () => {
     expect(chain.takeRequests()).toEqual([...PIN, ["Metadata_metadata_at_version"], ...SINGLE_READ])
   })
 
-  it("reads deposits without owners from mini-metadata published before it kept Owner, and warns once", async () => {
-    const chain = recordedChain()
-    const options = {
-      networkId: "no-owner",
-      metadata: {
-        ...miniMetadata,
-        data: gammaMetadataWith(["GammaDeposits", "ColdkeyGammaHotkeys"]),
-      },
-    }
-
-    const first = await run(chain, [SINGLE], options)
-    const second = await run(chain, [SINGLE], options)
-
-    for (const result of [first, second]) {
-      expect(result.success.map(({ tokenId, values }) => [tokenId, values])).toEqual([
-        ["no-owner:substrate-gamma:25", [deposit(SINGLE_HOTKEY, "154770370")]],
-      ])
-      expect(result.errors).toEqual([])
-    }
-    const read = [
-      ...PIN,
-      stage1([25, 28], [SINGLE]),
-      ["state_queryStorageAt", `deposit 25 ${SINGLE_HOTKEY}`],
-      ["get_gamma_deposits_for_coldkey", SINGLE],
-    ]
-    expect(chain.takeRequests()).toEqual([...read, ...read])
-    expect(vi.mocked(log.warn).mock.calls).toEqual([
-      ["No SubtensorModule.Owner in the gamma metadata of no-owner: no deposit shows as lent"],
-    ])
-  })
-
   it("emits the deposits without owners when the owner read fails", async () => {
     const chain = recordedChain()
     chain.failOn((request) => request.includes(`owner ${SINGLE_HOTKEY}`))
@@ -420,52 +388,6 @@ describe("substrate-gamma fetchBalances", () => {
       ])
     )
     expect(second.takeRequests()).toEqual([...PIN, ["Metadata_metadata_at_version"]])
-  })
-})
-
-describe("substrate-gamma fetchBalances without the funder index", () => {
-  const metadata = { ...miniMetadata, data: gammaMetadataWith(["GammaDeposits", "Owner"]) }
-
-  it("runs the deposits call for every account, reads the owners of the keys it returns, and warns once", async () => {
-    const chain = recordedChain()
-    const options = { networkId: "no-index", metadata }
-
-    const first = await run(chain, [ALICE, PAUSED], options)
-    const second = await run(chain, [ALICE, PAUSED], options)
-
-    for (const result of [first, second]) {
-      expect(
-        result.success.map(({ address, tokenId, values }) => [address, tokenId, values])
-      ).toEqual([
-        [
-          PAUSED,
-          "no-index:substrate-gamma:28",
-          [
-            deposit(PAUSED_UNLINKED_KEY, "9966901290", null),
-            deposit(PAUSED_OWN_KEY, "250035491412", PAUSED),
-          ],
-        ],
-      ])
-      expect(result.errors).toEqual([])
-    }
-    const read = [
-      ...PIN,
-      ["state_queryStorageAt", ...stage1([25, 28], [ALICE, PAUSED]).slice(5)],
-      ["get_gamma_deposits_for_coldkey", ALICE],
-      ["get_gamma_deposits_for_coldkey", PAUSED],
-      [
-        "state_queryStorageAt",
-        `owner ${PAUSED_UNLINKED_KEY}`,
-        `owner ${PAUSED_OWN_KEY}`,
-        "owner 5Co2v4ET4pZ4ikB7s5CDDSxjhaGuTf2rUqRhrjt8H8WTTQ1A",
-      ],
-    ]
-    expect(chain.takeRequests()).toEqual([...read, ...read])
-    expect(vi.mocked(log.warn).mock.calls).toEqual([
-      [
-        "No SubtensorModule.ColdkeyGammaHotkeys in the gamma metadata of no-index: every account's deposits are polled",
-      ],
-    ])
   })
 })
 

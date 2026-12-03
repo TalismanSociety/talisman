@@ -96,8 +96,6 @@ export const subscribeBalances: IBalanceModule<typeof MODULE_TYPE>["subscribeBal
     switchMap((block) => {
       let storage: GammaStorage | undefined
       let reads = NO_GAMMA_READS
-      /** the owners of the last read, for a chain whose storage does not list the funded keys */
-      let polledOwners: GammaStorage["owners"] = null
 
       const read = async (refresh: boolean, signal: AbortSignal) => {
         const pushed = storage
@@ -116,7 +114,6 @@ export const subscribeBalances: IBalanceModule<typeof MODULE_TYPE>["subscribeBal
               signal
             )
             reads = fresh.reads
-            polledOwners = fresh.owners
           } catch (err) {
             if (signal.aborted) return null
             log.warn(`Failed to read ${MODULE_TYPE} on ${networkId}`, { err })
@@ -126,12 +123,7 @@ export const subscribeBalances: IBalanceModule<typeof MODULE_TYPE>["subscribeBal
             )
           }
 
-        const results = toGammaResults(
-          networkId,
-          balanceDefs,
-          reads,
-          pushed.fundedKeys ? pushed.owners : polledOwners
-        )
+        const results = toGammaResults(networkId, balanceDefs, reads, pushed.owners)
         reportJsActivity(`read ${MODULE_TYPE} ${networkId} (${results.success.length})`)
         return results
       }

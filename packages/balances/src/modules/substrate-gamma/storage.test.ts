@@ -1,23 +1,10 @@
-import { decAnyMetadata, encodeMetadata } from "@talismn/scale"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import log from "../../log"
 import { fixtureHex } from "./__fixtures__"
-import {
-  AT,
-  type ChainDeposit,
-  fakeGammaChain,
-  gammaMetadataWith,
-  recordedOwnerLinks,
-} from "./__fixtures__/fakeGammaChain"
+import { AT, type ChainDeposit, fakeGammaChain } from "./__fixtures__/fakeGammaChain"
 import { getMiniMetadata } from "./getMiniMetadata"
-import {
-  type GammaPair,
-  type GammaStorage,
-  readGammaKeyOwners,
-  readGammaStorage,
-  watchGammaStorage,
-} from "./storage"
+import { type GammaPair, type GammaStorage, readGammaStorage, watchGammaStorage } from "./storage"
 
 vi.mock("../../log", () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -153,118 +140,6 @@ describe("readGammaStorage", () => {
       ),
       owners: null,
     })
-    expect(vi.mocked(log.warn).mock.calls).toEqual([
-      [
-        "Failed to read gamma API key owners on bittensor: no deposit shows as lent",
-        { err: new Error("rpc down") },
-      ],
-    ])
-  })
-
-  it("reads no funder index from mini-metadata published before it kept one, and warns once per network", async () => {
-    const chain = fakeGammaChain({ deposits: DEPOSITS, owners: OWNERS })
-    const options = {
-      networkId: "no-index",
-      metadataRpc: gammaMetadataWith(["GammaDeposits", "Owner"]),
-    }
-
-    for (const _ of [1, 2])
-      expect(view(await read(chain, options))).toEqual({
-        fundedKeys: null,
-        deposits: Object.fromEntries(
-          Object.entries(LENT_STORAGE.deposits).filter(([slot]) => slot !== `51:${API_KEY}`)
-        ),
-        owners: {},
-      })
-    expect(chain.takeRequests()).toEqual([
-      ["state_queryStorageAt", ...STAGE_1.slice(6)],
-      ["state_queryStorageAt", ...STAGE_1.slice(6)],
-    ])
-    expect(vi.mocked(log.warn).mock.calls).toEqual([
-      [
-        "No SubtensorModule.ColdkeyGammaHotkeys in the gamma metadata of no-index: every account's deposits are polled",
-      ],
-    ])
-  })
-
-  it("reads no owners from mini-metadata published before it kept Owner, and warns once per network", async () => {
-    const chain = fakeGammaChain({ deposits: DEPOSITS, owners: OWNERS })
-    const options = {
-      networkId: "no-owner",
-      metadataRpc: gammaMetadataWith(["GammaDeposits", "ColdkeyGammaHotkeys"]),
-    }
-
-    for (const _ of [1, 2])
-      expect(view(await read(chain, options))).toEqual({ ...LENT_STORAGE, owners: null })
-    expect(chain.takeRequests()).toEqual([
-      ["state_queryStorageAt", ...STAGE_1],
-      ["state_queryStorageAt", `deposit 51 ${API_KEY}`],
-      ["state_queryStorageAt", ...STAGE_1],
-      ["state_queryStorageAt", `deposit 51 ${API_KEY}`],
-    ])
-    expect(vi.mocked(log.warn).mock.calls).toEqual([
-      ["No SubtensorModule.Owner in the gamma metadata of no-owner: no deposit shows as lent"],
-    ])
-  })
-})
-
-const metadataWithU64Owner = () => {
-  const metadata = decAnyMetadata(fixtureHex("metadata-497.scale.gz"))
-  if (metadata.metadata.tag !== "v15") throw new Error("expected v15 metadata")
-  const { lookup, pallets } = metadata.metadata.value
-  const u64 = lookup.find(({ def }) => def.tag === "primitive" && def.value.tag === "u64")
-  const owner = pallets
-    .find(({ name }) => name === "SubtensorModule")
-    ?.storage?.items.find(({ name }) => name === "Owner")
-  if (!u64 || owner?.type.tag !== "map") throw new Error("Owner or u64 not found")
-  owner.type.value.value = u64.id
-  return encodeMetadata(metadata)
-}
-
-describe("readGammaKeyOwners", () => {
-  const PAUSED = "5CLWmDjLwkDtLQ86y9aiwfzrUCrtnnSWS9oEXianj2jMDCAo"
-  const LENT_KEY_FUNDER = "5CcGQCrAR5ktztYHRcj5izk5jmxSVdxbTdTxAva428iC83Qp"
-  const LENT_KEY = "5CPkt5tjuFfQDENcm2PCWz9vc5KesW9b4oRfg8zVNX9vC51F"
-  const UNLINKED_KEY = "5Cw8VV3Hu78XGCCPm3kAjFPNadwnadgRQiAH5QeYNNnCbTGG"
-  const recorded = () =>
-    fakeGammaChain({ owners: recordedOwnerLinks([LENT_KEY_FUNDER, SINGLE, PAUSED]) })
-  const readOwners = (chain: ReturnType<typeof fakeGammaChain>, metadataRpc = METADATA) =>
-    readGammaKeyOwners(
-      { connector: chain.connector, networkId: "bittensor", metadataRpc, at: AT },
-      [LENT_KEY, API_KEY, UNLINKED_KEY]
-    )
-
-  it("reads the recorded owners of a lent, an own-linked and an unlinked API key in one request", async () => {
-    const chain = recorded()
-
-    expect(await readOwners(chain)).toEqual(
-      new Map([
-        [LENT_KEY, "5F4oDYTCPv7MbVspR74DHfPRG7jXC45hC32NakodepKmgvT6"],
-        [API_KEY, SINGLE],
-        [UNLINKED_KEY, null],
-      ])
-    )
-    expect(chain.takeRequests()).toEqual([
-      ["state_queryStorageAt", `owner ${LENT_KEY}`, `owner ${API_KEY}`, `owner ${UNLINKED_KEY}`],
-    ])
-  })
-
-  it("reads nothing without a request when the metadata has no Owner item", async () => {
-    const chain = recorded()
-
-    expect(await readOwners(chain, fixtureHex("polkadot-metadata-v15.scale.gz"))).toBeNull()
-    expect(chain.takeRequests()).toEqual([])
-  })
-
-  it("reads nothing when an owner does not decode to an address", async () => {
-    expect(await readOwners(recorded(), metadataWithU64Owner())).toBeNull()
-  })
-
-  it("reads nothing and warns when the request fails", async () => {
-    const chain = recorded()
-    chain.failOn(() => true)
-
-    expect(await readOwners(chain)).toBeNull()
     expect(vi.mocked(log.warn).mock.calls).toEqual([
       [
         "Failed to read gamma API key owners on bittensor: no deposit shows as lent",

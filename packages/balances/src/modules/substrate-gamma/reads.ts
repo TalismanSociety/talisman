@@ -46,7 +46,7 @@ const refills = ({ dailySpendCap }: GammaDeposit) => !!dailySpendCap
 /**
  * The reads that `storage` shows are out of date. `refresh` also plans the reads that go out of
  * date while storage stays the same: a failed read, and a capped deposit, whose allowance refills
- * with time. Without the funder index every account's funded read is one of those.
+ * with time.
  */
 export const planGammaReads = (
   pairs: GammaPair[],
@@ -61,22 +61,17 @@ export const planGammaReads = (
   const borrowed: GammaPlan["borrowed"] = []
 
   for (const [account, accountPairs] of Object.entries(groupBy(pairs, "account"))) {
-    const slots =
-      fundedKeys &&
-      accountPairs.flatMap(({ netuid }) =>
-        (fundedKeys.get(gammaSlotId(netuid, account)) ?? []).map((key) => gammaSlotId(netuid, key))
-      )
-    const seen = JSON.stringify(
-      slots?.map((slot) => [slot, storage.deposits.get(slot)?.raw ?? null]) ?? null
+    const slots = accountPairs.flatMap(({ netuid }) =>
+      (fundedKeys.get(gammaSlotId(netuid, account)) ?? []).map((key) => gammaSlotId(netuid, key))
     )
-    const due = isDue(
-      reads.funded.get(account),
-      seen,
-      refresh,
-      (deposits) => !slots || deposits.some(refills)
+    const seen = JSON.stringify(
+      slots.map((slot) => [slot, storage.deposits.get(slot)?.raw ?? null])
+    )
+    const due = isDue(reads.funded.get(account), seen, refresh, (deposits) =>
+      deposits.some(refills)
     )
     if (!due) continue
-    if (!slots || slots.length) funded.push({ account, seen })
+    if (slots.length) funded.push({ account, seen })
     else settledFunded.set(account, { seen, value: [] })
   }
 

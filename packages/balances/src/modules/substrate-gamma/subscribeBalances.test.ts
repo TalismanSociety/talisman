@@ -7,7 +7,6 @@ import {
   type ChainDeposit,
   fakeGammaChain,
   fifteenGammaAccounts,
-  gammaMetadataWith,
 } from "./__fixtures__/fakeGammaChain"
 import { getGammaBorrowed, getGammaDeposits } from "./deposits"
 import { getMiniMetadata } from "./getMiniMetadata"
@@ -623,43 +622,6 @@ describe("substrate-gamma subscribeBalances during a read", () => {
       ["state_unsubscribeStorage"],
     ])
     expect(emits).toEqual([])
-  })
-})
-
-describe("substrate-gamma subscribeBalances without the funder index", () => {
-  it("runs the deposits call for every account at first and on each tick, keeps the lent labels and warns once", async () => {
-    const chain = fakeGammaChain({ deposits })
-    const { emits, subscription } = subscribe(chain, {
-      networkId: "no-index-sub",
-      metadata: { ...miniMetadata, data: gammaMetadataWith(["GammaDeposits", "Owner"]) },
-    })
-    await settle()
-
-    const polled = [
-      ...PIN,
-      ["state_queryStorageAt", ...stage1(accounts).slice(15)],
-      ...accounts.map((account) => ["get_gamma_deposits_for_coldkey", account]),
-    ]
-    const ownersRead = ["state_queryStorageAt", ...owners(f0, b0, f1, apiKey, f2, f3, f4)]
-    expect(chain.takeRequests()).toEqual([
-      ...PIN,
-      ["state_subscribeStorage", ...stage1(accounts).slice(15)],
-      ...polled,
-      ["get_gamma_deposit", 51, b0],
-      ["get_gamma_deposit", 51, b1],
-      ownersRead,
-    ])
-
-    await tick()
-    expect(chain.takeRequests()).toEqual([...polled, ownersRead])
-
-    expect(emits.map(view)).toEqual([{ balances: BALANCES, errors: [] }])
-    expect(vi.mocked(log.warn).mock.calls).toEqual([
-      [
-        "No SubtensorModule.ColdkeyGammaHotkeys in the gamma metadata of no-index-sub: every account's deposits are polled",
-      ],
-    ])
-    subscription.unsubscribe()
   })
 })
 

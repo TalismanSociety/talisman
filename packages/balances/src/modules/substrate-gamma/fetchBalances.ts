@@ -1,5 +1,4 @@
 import type { IChainConnectorDot } from "@talismn/chain-connectors"
-import { uniq } from "lodash-es"
 import PQueue from "p-queue"
 
 import log from "../../log"
@@ -23,13 +22,7 @@ import {
   planGammaReads,
   toGammaResults,
 } from "./reads"
-import {
-  type GammaPair,
-  type GammaStorage,
-  gammaSlotId,
-  readGammaKeyOwners,
-  readGammaStorage,
-} from "./storage"
+import { type GammaPair, type GammaStorage, gammaSlotId, readGammaStorage } from "./storage"
 
 type GammaBalanceDef = BalanceDef<typeof MODULE_TYPE>
 
@@ -167,12 +160,7 @@ export const readGammaBalances = async (
     await runGammaPlan(block, plan, signal)
   )
   signal?.throwIfAborted()
-  if (storage.fundedKeys) return { reads: next, owners: storage.owners }
-
-  const fundedKeys = [...next.funded.values()].flatMap(({ value }) =>
-    value instanceof Error ? [] : value.map(({ hotkey }) => hotkey)
-  )
-  return { reads: next, owners: await readGammaKeyOwners(block, uniq(fundedKeys)) }
+  return { reads: next, owners: storage.owners }
 }
 
 export const fetchBalances: IBalanceModule<typeof MODULE_TYPE>["fetchBalances"] = async ({

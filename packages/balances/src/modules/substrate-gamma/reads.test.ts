@@ -31,10 +31,10 @@ const stored = (coldkey: string, balance: bigint, raw: `0x${string}`): StoredGam
 })
 
 const storageOf = (
-  fundedKeys: Record<string, string[]> | null,
+  fundedKeys: Record<string, string[]>,
   deposits: Record<string, StoredGammaDeposit>
 ): GammaStorage => ({
-  fundedKeys: fundedKeys && new Map(Object.entries(fundedKeys)),
+  fundedKeys: new Map(Object.entries(fundedKeys)),
   deposits: new Map(Object.entries(deposits)),
   owners: new Map(),
 })
@@ -260,27 +260,6 @@ describe("planGammaReads", () => {
     )
 
     expect(calls(planGammaReads(PAIRS, LENT, reads, true))).toEqual({ funded: [], borrowed: [] })
-  })
-
-  it("without the funder index, plans every account's funded call at first and on each refresh", () => {
-    const unindexed = storageOf(null, { [`51:${BORROWER}`]: stored(LENDER, 198130878n, "0x02") })
-    const first = planGammaReads(PAIRS, unindexed, NO_GAMMA_READS, false)
-    const reads = answered(
-      NO_GAMMA_READS,
-      first,
-      { [LENDER]: LENDER_DEPOSITS, [BORROWER]: [], [IDLE]: [] },
-      { [`51:${BORROWER}`]: BORROWED }
-    )
-
-    expect(calls(first)).toEqual({ funded: [LENDER, BORROWER, IDLE], borrowed: [[51, BORROWER]] })
-    expect(calls(planGammaReads(PAIRS, unindexed, reads, false))).toEqual({
-      funded: [],
-      borrowed: [],
-    })
-    expect(calls(planGammaReads(PAIRS, unindexed, reads, true))).toEqual({
-      funded: [LENDER, BORROWER, IDLE],
-      borrowed: [],
-    })
   })
 })
 
