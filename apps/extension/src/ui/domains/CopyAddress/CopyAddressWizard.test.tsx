@@ -1,4 +1,5 @@
 import type { Account } from "@core/domains/keyring/exports"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -71,7 +72,11 @@ vi.mock("../Networks/NetworkLogo", () => ({ NetworkLogo: () => null }))
 
 const renderWizard = (inputs: CopyAddressWizardInputs) =>
   act(async () => {
-    render(<CopyAddressWizard inputs={inputs} />)
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CopyAddressWizard inputs={inputs} />
+      </QueryClientProvider>
+    )
   })
 
 const click = (element: Element) =>
