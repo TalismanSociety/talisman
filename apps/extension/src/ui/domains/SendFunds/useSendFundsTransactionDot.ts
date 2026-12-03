@@ -89,6 +89,7 @@ export const useSendFundsTransactionDot = ({
   const qPayload = usePayload({
     ...payloadInputs,
     sapi: qSapi?.data,
+    requireNonZero: isRegistering,
     value:
       isRegistering && sendMax
         ? (getMaxAmount(qRegistrationFee.data?.partialFee) ?? undefined)
@@ -180,6 +181,7 @@ const usePayload = ({
   tip,
   receivingRecipient,
   registration,
+  requireNonZero = false,
 }: {
   sapi: ScaleApi | null | undefined
   token: Token | null | undefined
@@ -191,6 +193,7 @@ const usePayload = ({
   tip: string | undefined
   receivingRecipient: ReceivingRecipient | null | undefined
   registration: RecipientRegistration | null | undefined
+  requireNonZero?: boolean
 }) => {
   const { t } = useTranslation()
 
@@ -209,6 +212,7 @@ const usePayload = ({
       receivingRecipient?.receivingAddress,
       registration?.status,
       registration?.status === "unregistered" ? String(registration.deposit) : null,
+      requireNonZero,
     ],
     queryFn: async () => {
       if (!token?.networkId || network?.platform !== "polkadot" || !from || !to || !sapi || !method)
@@ -220,6 +224,7 @@ const usePayload = ({
           })
         )
       if (receivingRecipient && !registration) return null
+      if (requireNonZero && !BigInt(value)) return null
 
       const mod = BALANCE_MODULES.find((mod) => mod.type === token.type)
       if (mod?.platform !== "polkadot") throw new Error(`Unsupported module type: ${mod?.type}`)
