@@ -612,7 +612,7 @@ const gasCostAtLivePrice = (gas: lifiSdk.GasCost, gasPrices: GasPrices) => {
  * The step's fees and gas. LI.FI reports its own fee and the integrator fee passed to `getRoutes`
  * together, as one `feeCosts` entry ("LIFI Fixed Fee": `percentage` is LIFI_FEE plus that fee, and
  * `feeSplit` gives each recipient's share). The Talisman fee has no line of its own: when the quote
- * charges it, that entry takes its name, which the confirm screen lists under "Other Fees".
+ * charges it, that entry takes its name, which the confirm screen lists under "Fees already deducted".
  */
 const stepFees = async (
   env: SwapEnv,
