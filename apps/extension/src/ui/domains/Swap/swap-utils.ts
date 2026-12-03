@@ -3,7 +3,7 @@ import { planckToTokens } from "@talismn/util"
 /**
  * Format a swap exchange rate as "1 fromSymbol = X toSymbol".
  * When `reversed` is true, displays as "1 toSymbol = X fromSymbol".
- * Returns undefined when the rate cannot be computed (e.g. zero output).
+ * Returns undefined when the rate cannot be computed (e.g. zero output, or fees above the input).
  */
 export function formatSwapExchangeRate(params: {
   fromAmount: bigint
@@ -18,7 +18,7 @@ export function formatSwapExchangeRate(params: {
     params
   const toNum = Number(planckToTokens(outputAmountBN.toString(), toDecimals) ?? "0")
   const fromNum = Number(planckToTokens(fromAmount.toString(), fromDecimals) ?? "1")
-  if (!toNum || !fromNum) return undefined
+  if (!(toNum > 0 && fromNum > 0)) return undefined
 
   const [baseSymbol, quoteSymbol, rate] = reversed
     ? [toSymbol, fromSymbol, fromNum / toNum]

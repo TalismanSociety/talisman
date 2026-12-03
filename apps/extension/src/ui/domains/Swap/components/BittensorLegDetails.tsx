@@ -22,10 +22,11 @@ import { useToken } from "@ui/state/chaindata"
 import { cn } from "@ui/util/cn"
 import type { FC, ReactNode } from "react"
 import { useTranslation } from "react-i18next"
+import { getDeductedFees } from "../hooks/quote-sorting"
 import { useSwapModal } from "../hooks/useSwapModal"
 import { useSwap } from "../SwapProvider"
 import type { QuoteFee, QuoteLeg } from "../swap-modules/common.swap-module"
-import { SwapOtherFees } from "./SwapOtherFees"
+import { SwapFeesRow } from "./SwapOtherFees"
 import { SwapTxRow } from "./SwapTxCard"
 import type { SwapTxProvider } from "./SwapTxDetails"
 
@@ -174,8 +175,8 @@ export const BittensorLegDetails: FC<{
   const costs = (
     <>
       {feeRows}
-      <SwapOtherFees
-        fees={fees}
+      <SwapFeesRow
+        fees={getDeductedFees(fees)}
         isLoading={feesLoading}
         label={
           <BittensorConfirmTalismanFeeLabel

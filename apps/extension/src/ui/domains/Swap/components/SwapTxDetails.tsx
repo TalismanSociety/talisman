@@ -20,9 +20,11 @@ import { shortenAddress } from "@ui/util/shortenAddress"
 import { type FC, type ReactNode, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { Hex } from "viem"
+import { useRateBeforeFees } from "../hooks/useRateBeforeFees"
 import { useSentTxFee } from "../hooks/useSentTxFee"
-import type { QuoteLeg } from "../swap-modules/common.swap-module"
-import { formatSwapDuration, formatSwapExchangeRate } from "../swap-utils"
+import type { NonEmpty, QuoteFee, QuoteLeg } from "../swap-modules/common.swap-module"
+import { formatSwapDuration } from "../swap-utils"
+import { SwapDeductedFees } from "./SwapOtherFees"
 import { SwapTxRow } from "./SwapTxCard"
 
 export type SwapTxProvider = { name: string; logo: string; note?: string; notice?: string }
@@ -40,23 +42,10 @@ const Amount: FC<{ tokenId: TokenId; planck: bigint }> = ({ tokenId, planck }) =
   />
 )
 
-const ExchangeRate: FC<{ leg: QuoteLeg }> = ({ leg }) => {
-  const fromToken = useToken(leg.fromTokenId)
-  const toToken = useToken(leg.toTokenId)
+const RateBeforeFees: FC<{ leg: QuoteLeg; fees: QuoteFee[] }> = ({ leg, fees }) => {
   const [reversed, setReversed] = useState(false)
-
-  const rate = useMemo(() => {
-    if (!fromToken || !toToken) return undefined
-    return formatSwapExchangeRate({
-      fromAmount: leg.inputAmount,
-      fromDecimals: fromToken.decimals,
-      fromSymbol: fromToken.symbol,
-      toDecimals: toToken.decimals,
-      toSymbol: toToken.symbol,
-      outputAmountBN: leg.outputAmount,
-      reversed,
-    })
-  }, [fromToken, leg.inputAmount, leg.outputAmount, reversed, toToken])
+  const legs = useMemo((): NonEmpty<QuoteLeg> => [{ ...leg, fees }], [leg, fees])
+  const rate = useRateBeforeFees(legs, reversed)
 
   if (rate === undefined) return null
 
@@ -83,10 +72,13 @@ const Notice: FC<{ children: ReactNode }> = ({ children }) => (
 
 export const SwapLegDetails: FC<{
   leg: QuoteLeg
+  /** the leg's fees as built, when they differ from the quote's */
+  fees?: QuoteFee[]
+  feesLoading?: boolean
   received?: bigint
   provider?: SwapTxProvider
   children?: ReactNode
-}> = ({ leg, received, provider, children }) => {
+}> = ({ leg, fees = leg.fees, feesLoading = false, received, provider, children }) => {
   const { t } = useTranslation()
 
   return (
@@ -94,6 +86,7 @@ export const SwapLegDetails: FC<{
       <SwapTxRow label={t("You swap")}>
         <Amount tokenId={leg.fromTokenId} planck={leg.inputAmount} />
       </SwapTxRow>
+      <SwapDeductedFees fees={fees} isLoading={feesLoading} />
       <SwapTxRow label={received === undefined ? t("You receive") : t("You received")}>
         <Amount tokenId={leg.toTokenId} planck={received ?? leg.outputAmount} />
       </SwapTxRow>
@@ -104,8 +97,8 @@ export const SwapLegDetails: FC<{
         </SwapTxRow>
       ) : null}
       <SwapTxRow label={t("Duration")}>{formatSwapDuration(leg.timeInSec, t("Instant"))}</SwapTxRow>
-      <SwapTxRow label={t("Exchange Rate")}>
-        <ExchangeRate leg={leg} />
+      <SwapTxRow label={t("Rate before fees")}>
+        <RateBeforeFees leg={leg} fees={fees} />
       </SwapTxRow>
       {children}
       {provider?.note ? <div className="text-body-secondary text-xs">{provider.note}</div> : null}

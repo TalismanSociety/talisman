@@ -1,11 +1,11 @@
 import { AlertCircleIcon, ChevronRightIcon } from "@talismn/icons"
-import { useToken } from "@ui/state/chaindata"
 import { memo, Suspense, useCallback, useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { isSelectionAvailable } from "../hooks/quote-sorting"
+import { useRateBeforeFees } from "../hooks/useRateBeforeFees"
 import { useSwap } from "../SwapProvider"
 import type { BaseQuote } from "../swap-modules/common.swap-module"
-import { formatSwapExchangeRate, getAmountRefusal } from "../swap-utils"
+import { getAmountRefusal } from "../swap-utils"
 import { SwapProviderPickerModal } from "./SwapProviderPickerModal"
 
 export const SwapProviderPickerButton = () => {
@@ -174,24 +174,7 @@ const SwapProviderButton = memo(
   }) => {
     const { t } = useTranslation()
 
-    const { toTokenId, fromTokenId, fromAmount } = useSwap()
-
-    const fromToken = useToken(fromTokenId ?? undefined)
-    const toToken = useToken(toTokenId ?? undefined)
-
-    const exchangeRate = useMemo(() => {
-      if (!fromAmount || !fromToken || !toToken) return undefined
-      return formatSwapExchangeRate({
-        fromAmount,
-        fromDecimals: fromToken.decimals,
-        fromSymbol: fromToken.symbol,
-        toDecimals: toToken.decimals,
-        toSymbol: toToken.symbol,
-        outputAmountBN: quote.outputAmountBN,
-      })
-    }, [fromAmount, fromToken, toToken, quote.outputAmountBN])
-
-    if (!toToken) return null
+    const rate = useRateBeforeFees(quote.legs)
 
     return (
       <button
@@ -209,7 +192,9 @@ const SwapProviderButton = memo(
           <span className="truncate font-semibold text-[14px] text-white">
             {quote.providerName}
           </span>
-          <span className="truncate text-[12px] text-body-secondary">{exchangeRate}</span>
+          <span className="truncate text-[12px] text-body-secondary">
+            {rate ? t("{{rate}} before fees", { rate }) : null}
+          </span>
         </div>
         {showBestRate && (
           <div className="shrink-0 whitespace-nowrap rounded-full bg-primary/10 px-4 py-2 text-primary text-xs">

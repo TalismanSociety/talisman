@@ -1,9 +1,10 @@
 import type { TokenId } from "@talismn/chaindata-provider"
 import { isAddressEqual } from "@talismn/crypto"
-import type { TokenRatesList } from "@talismn/token-rates"
+import type { TokenRateCurrency, TokenRatesList } from "@talismn/token-rates"
 import BigNumber from "bignumber.js"
 import type {
   BaseQuote,
+  NonEmpty,
   QuoteFee,
   QuoteLeg,
   SupportedSwapProtocol,
@@ -54,10 +55,79 @@ const sumUsd = (fees: QuoteFee[], tokenRates: TokenRatesList) =>
 export const calculateQuoteFees = (quote: BaseQuote, tokenRates: TokenRatesList): number =>
   sumUsd(quote.fees, tokenRates).toNumber()
 
-const isPaidOnTop = (fee: QuoteFee) => !!(fee.additional || fee.gas)
+export const isPaidOnTop = (fee: QuoteFee) => !!(fee.additional || fee.gas)
 
 /** The network fees and the provider fees charged on top of the swap: what the ranking weighs against the output */
 export const getFeesPaidOnTop = (quote: BaseQuote) => quote.fees.filter(isPaidOnTop)
+
+/** The fees the provider takes out of the amounts it quotes */
+export const getDeductedFees = (fees: QuoteFee[]) =>
+  fees.filter((fee) => !isPaidOnTop(fee) && fee.amount.gt(0))
+
+type FeeAmountsLeg = Pick<
+  QuoteLeg,
+  "fromTokenId" | "toTokenId" | "inputAmount" | "outputAmount" | "fees"
+>
+
+const toPlanckRounded = (amount: BigNumber, decimals: number) =>
+  BigInt(amount.shiftedBy(decimals).integerValue().toFixed())
+
+/**
+ * What the route swaps and delivers with its deducted fees put back: the amounts the rate before fees divides.
+ * A fee in neither token counts in the output token at USD prices, or not at all without them.
+ */
+export const getAmountsBeforeFees = (
+  legs: NonEmpty<FeeAmountsLeg>,
+  decimals: { from: number; to: number },
+  tokenRates: TokenRatesList
+): { input: bigint; output: bigint } => {
+  const fromTokenId = legs[0].fromTokenId
+  const lastLeg = legs[legs.length - 1] ?? legs[0]
+  const toTokenId = lastLeg.toTokenId
+  const toPrice = tokenRates[toTokenId]?.usd?.price
+
+  const toOutputToken = (fee: QuoteFee) => {
+    if (fee.tokenId === toTokenId) return fee.amount
+    const feePrice = tokenRates[fee.tokenId]?.usd?.price
+    return feePrice && toPrice ? fee.amount.times(feePrice).div(toPrice) : BigNumber(0)
+  }
+
+  const fees = legs.flatMap((leg) => getDeductedFees(leg.fees))
+  const inputFees = fees.filter((fee) => fee.tokenId === fromTokenId)
+  const outputFees = fees.filter((fee) => fee.tokenId !== fromTokenId)
+  const sum = (amounts: BigNumber[]) =>
+    amounts.reduce((total, amount) => total.plus(amount), BigNumber(0))
+
+  return {
+    input:
+      legs[0].inputAmount - toPlanckRounded(sum(inputFees.map((fee) => fee.amount)), decimals.from),
+    output: lastLeg.outputAmount + toPlanckRounded(sum(outputFees.map(toOutputToken)), decimals.to),
+  }
+}
+
+/**
+ * What the output is worth in `currency`, what the fees paid on top cost, and the difference.
+ * Null when the output token or a fee has no price in `currency`.
+ */
+export const getValueAfterFees = (
+  output: { tokenId: TokenId; decimals: number; planck: bigint },
+  feesPaidOnTop: QuoteFee[],
+  tokenRates: TokenRatesList,
+  currency: TokenRateCurrency
+): { received: BigNumber; fees: BigNumber; net: BigNumber } | null => {
+  const priceOf = (tokenId: TokenId) => tokenRates[tokenId]?.[currency]?.price
+  const outputPrice = priceOf(output.tokenId)
+  if (!outputPrice || feesPaidOnTop.some((fee) => !priceOf(fee.tokenId))) return null
+
+  const received = BigNumber(output.planck.toString())
+    .shiftedBy(-output.decimals)
+    .times(outputPrice)
+  const fees = feesPaidOnTop.reduce(
+    (total, fee) => total.plus(fee.amount.times(priceOf(fee.tokenId) ?? 0)),
+    BigNumber(0)
+  )
+  return { received, fees, net: received.minus(fees) }
+}
 
 /**
  * What the quote delivers in USD, less every fee the user pays on top of the swap.
@@ -66,14 +136,15 @@ const calculateNetUsd = (
   quote: BaseQuote,
   tokenRates: TokenRatesList,
   toToken: { id: string; decimals: number } | null
-): number | null => {
-  const rate = toToken ? tokenRates[toToken.id]?.usd?.price : undefined
-  const paidOnTop = getFeesPaidOnTop(quote)
-  if (!toToken || !rate || paidOnTop.some((fee) => !tokenRates[fee.tokenId]?.usd?.price))
-    return null
-  const output = BigNumber(quote.outputAmountBN.toString()).shiftedBy(-toToken.decimals).times(rate)
-  return output.minus(sumUsd(paidOnTop, tokenRates)).toNumber()
-}
+): number | null =>
+  toToken
+    ? (getValueAfterFees(
+        { tokenId: toToken.id, decimals: toToken.decimals, planck: quote.outputAmountBN },
+        getFeesPaidOnTop(quote),
+        tokenRates,
+        "usd"
+      )?.net.toNumber() ?? null)
+    : null
 
 /**
  * Attach USD fee totals and net USD values to each quote.

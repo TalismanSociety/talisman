@@ -6,7 +6,7 @@ import { signerOf } from "@common/analytics/transactions"
 import { BalanceFormatter } from "@talismn/balances"
 import { networkIdFromTokenId } from "@talismn/chaindata-provider"
 import { serializeTransaction } from "@talismn/solana"
-import { getErrorMessage } from "@talismn/util"
+import { getErrorMessage, planckToTokens } from "@talismn/util"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Button } from "@ui/components/Button"
 import { useEthTransaction } from "@ui/domains/Ethereum/useEthTransaction"
@@ -28,6 +28,7 @@ import { useAccountByAddress } from "@ui/state/accounts"
 import { useNetworkById, useToken } from "@ui/state/chaindata"
 import { useTokenRates } from "@ui/state/tokenRates"
 import { useSolanaRpc } from "@ui/util/solana/useSolanaRpc"
+import BigNumber from "bignumber.js"
 import { type FC, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { Hex } from "viem"
@@ -36,6 +37,7 @@ import {
   getAdditionalFeePlanck,
   getLaterLegHoldingKeys,
   getShortfall,
+  isPaidOnTop,
 } from "../hooks/quote-sorting"
 import { useHoldings } from "../hooks/useHoldings"
 import { useLaterLegApprovals } from "../hooks/useLegApprovals"
@@ -51,6 +53,7 @@ import {
 } from "../swap-errors"
 import type {
   BaseQuote,
+  QuoteFee,
   SwapModule,
   SwapModuleTransaction,
   SwapTransactionContext,
@@ -73,6 +76,7 @@ import {
   SwapTxSentFeeRows,
 } from "./SwapTxDetails"
 import { SwapTxSubmitButton } from "./SwapTxSubmitButton"
+import { SwapValueAfterFeesRow, useValueAfterFees } from "./SwapValueAfterFees"
 import {
   activeSwapTxKey,
   type SwapTxCardModel,
@@ -469,6 +473,32 @@ export const SwapConfirmActions: FC<{ containerId: string; children?: ReactNode 
     [built, selectedQuote]
   )
 
+  const feesPaidOnTop = useMemo((): QuoteFee[] | null => {
+    if (!selectedQuote || (!needsApproval && isFeeLoading)) return null
+    const [firstLeg, ...laterLegs] = selectedQuote.legs
+    const firstLegGas: QuoteFee[] =
+      !needsApproval && !hasFeeError && feeToken && feePlanck !== null
+        ? [
+            {
+              name: feeToken.symbol,
+              tokenId: feeToken.id,
+              amount: BigNumber(planckToTokens(feePlanck.toString(), feeToken.decimals)),
+              gas: true,
+            },
+          ]
+        : firstLeg.fees.filter((fee) => fee.gas)
+    return [
+      ...firstLegGas,
+      ...(built?.leg.fees ?? firstLeg.fees).filter((fee) => fee.additional && !fee.gas),
+      ...laterLegs.flatMap((leg) => leg.fees.filter(isPaidOnTop)),
+    ]
+  }, [built, feePlanck, feeToken, hasFeeError, isFeeLoading, needsApproval, selectedQuote])
+  const valueAfterFees = useValueAfterFees(
+    toTokenId ?? undefined,
+    selectedQuote?.outputAmountBN,
+    feesPaidOnTop
+  )
+
   // the swap draws the additional fees, so an approval is only worth paying for if they are covered too
   const additionalFeePlanck = useMemo(() => {
     if (!feeToken) return 0n
@@ -811,7 +841,12 @@ export const SwapConfirmActions: FC<{ containerId: string; children?: ReactNode 
       )
 
     return (
-      <SwapLegDetails leg={leg} provider={legProvider}>
+      <SwapLegDetails
+        leg={leg}
+        fees={legFees}
+        feesLoading={isFirstLeg && isExchangeLoading}
+        provider={legProvider}
+      >
         {slippageRow}
         {feeRows}
         <SwapOtherFees fees={legFees} isLoading={isFirstLeg && isExchangeLoading} />
@@ -879,6 +914,7 @@ export const SwapConfirmActions: FC<{ containerId: string; children?: ReactNode 
         ) : (
           <SwapTxCards cards={cards} legs={legs} renderBody={renderBody} />
         )}
+        {valueAfterFees ? <SwapValueAfterFeesRow net={valueAfterFees.net} /> : null}
       </SwapTxLayout>
       {supportsSlippage ? (
         <SwapSlippageDrawer

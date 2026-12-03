@@ -12,9 +12,10 @@ import { type FC, memo, useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { getFeesPaidOnTop, type Shortfall } from "../hooks/quote-sorting"
 import { useFiatValueForAmount } from "../hooks/useFiatValueForAmount"
+import { useRateBeforeFees } from "../hooks/useRateBeforeFees"
 import { useSwap } from "../SwapProvider"
 import type { BaseQuote } from "../swap-modules/common.swap-module"
-import { formatSwapDuration, formatSwapExchangeRate } from "../swap-utils"
+import { formatSwapDuration } from "../swap-utils"
 
 export const SwapProviderPickerModal: FC<{
   isOpen: boolean
@@ -70,7 +71,7 @@ const SwapProviderQuoteButton: FC<{
   onClick: () => void
 }> = memo(({ quote, isSelected, isBestRate, shortfall, onClick }) => {
   const { t } = useTranslation()
-  const { fromTokenId, toTokenId, fromAmount } = useSwap()
+  const { fromTokenId, toTokenId } = useSwap()
   const fromToken = useToken(fromTokenId ?? undefined)
   const toToken = useToken(toTokenId ?? undefined)
 
@@ -84,19 +85,7 @@ const SwapProviderQuoteButton: FC<{
     return planckToTokens(quote.outputAmountBN.toString(), toToken.decimals)
   }, [toToken, quote.outputAmountBN])
 
-  const exchangeRate = useMemo(() => {
-    if (!fromAmount || !fromToken || !toToken) return undefined
-    return (
-      formatSwapExchangeRate({
-        fromAmount,
-        fromDecimals: fromToken.decimals,
-        fromSymbol: fromToken.symbol,
-        toDecimals: toToken.decimals,
-        toSymbol: toToken.symbol,
-        outputAmountBN: quote.outputAmountBN,
-      }) ?? t("N/A")
-    )
-  }, [fromAmount, fromToken, toToken, quote.outputAmountBN, t])
+  const exchangeRate = useRateBeforeFees(quote.legs) ?? t("N/A")
 
   const duration = useMemo(
     () => formatSwapDuration(quote.timeInSec, t("Instant")),
@@ -147,7 +136,7 @@ const SwapProviderQuoteButton: FC<{
 
         <div className="mt-[10px] flex w-full items-center gap-[24px]">
           <div className="flex flex-col items-start gap-[2px]">
-            <span className="text-body-disabled text-xs">{t("Rate")}</span>
+            <span className="text-body-disabled text-xs">{t("Rate before fees")}</span>
             <span className="text-white text-xs">{exchangeRate}</span>
           </div>
 

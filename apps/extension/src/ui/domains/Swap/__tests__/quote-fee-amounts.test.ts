@@ -2,7 +2,7 @@ import type { TokenRatesList } from "@talismn/token-rates"
 import BigNumber from "bignumber.js"
 import { describe, expect, it } from "vitest"
 import { getAmountsBeforeFees, getDeductedFees, getValueAfterFees } from "../hooks/quote-sorting"
-import type { QuoteFee, QuoteLeg } from "../swap-modules/common.swap-module"
+import type { NonEmpty, QuoteFee, QuoteLeg } from "../swap-modules/common.swap-module"
 
 const USDC = "1:erc20:0xusdc"
 const ETH = "1:evm-native"
@@ -43,7 +43,9 @@ const rates = (prices: Record<string, Record<string, number>>): TokenRatesList =
 
 describe("getAmountsBeforeFees", () => {
   it("keeps the amounts when no fee is deducted", () => {
-    const legs = [leg([fee(ETH, "0.001", { gas: true }), fee(ETH, "0.002", { additional: true })])]
+    const legs: NonEmpty<QuoteLeg> = [
+      leg([fee(ETH, "0.001", { gas: true }), fee(ETH, "0.002", { additional: true })]),
+    ]
 
     expect(getAmountsBeforeFees(legs, decimals, rates({}))).toEqual({
       input: 1_000_000_000n,
@@ -75,7 +77,7 @@ describe("getAmountsBeforeFees", () => {
   })
 
   it("skips a fee in a third token without a price for it or for the output token", () => {
-    const legs = [leg([fee(DOT, "2"), fee(USDC, "3")])]
+    const legs: NonEmpty<QuoteLeg> = [leg([fee(DOT, "2"), fee(USDC, "3")])]
     const expected = { input: 997_000_000n, output: 300_000_000_000_000_000n }
 
     expect(getAmountsBeforeFees(legs, decimals, rates({ [ETH]: { usd: 2500 } }))).toEqual(expected)

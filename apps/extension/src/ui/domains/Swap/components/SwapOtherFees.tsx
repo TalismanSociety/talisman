@@ -9,54 +9,77 @@ import { useTokenRatesMap } from "@ui/state/tokenRates"
 import BigNumber from "bignumber.js"
 import type { ComponentProps, FC, ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { toPlanck } from "../hooks/quote-sorting"
+import { getDeductedFees, toPlanck } from "../hooks/quote-sorting"
 import type { QuoteFee } from "../swap-modules/common.swap-module"
-import { TALISMAN_FEE_NAME } from "../swap-modules/helpers"
 
-const isTalismanFee = (fee: QuoteFee) => fee.name === TALISMAN_FEE_NAME && fee.amount.gt(0)
-
-const getOtherFees = (fees: QuoteFee[]) =>
-  fees.filter((fee) => fee.additional || isTalismanFee(fee))
-
-export const SwapOtherFees: FC<{
+/** A row of fees with their total, or nothing without fees */
+export const SwapFeesRow: FC<{
   fees: QuoteFee[]
   isLoading: boolean
-  /** replaces the "Other Fees" label and its breakdown tooltip */
-  label?: ReactNode
-}> = ({ fees, isLoading, label }) => {
-  const { t } = useTranslation()
-  const otherFees = getOtherFees(fees)
-  if (!otherFees.length) return null
-
-  return (
+  label: ReactNode
+}> = ({ fees, isLoading, label }) =>
+  fees.length ? (
     <div className="flex min-h-11 items-center justify-between gap-8">
-      <div className="whitespace-nowrap text-body-secondary text-xs">
-        {label ?? (
-          <>
-            {t("Other Fees")}
-            <Tooltip placement="top">
-              <TooltipTrigger asChild>
-                <span className="ml-2">
-                  <InfoIcon className="inline align-text-top" />
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>
-                <OtherFeesBreakdown fees={otherFees} />
-              </TooltipContent>
-            </Tooltip>
-          </>
-        )}
-      </div>
+      <div className="whitespace-nowrap text-body-secondary text-xs">{label}</div>
       {isLoading ? (
         <Skeleton className="text-xs">0.0000 TKN ($0.00)</Skeleton>
       ) : (
-        <OtherFeesTotal fees={otherFees} />
+        <FeesTotal fees={fees} />
       )}
     </div>
+  ) : null
+
+const BreakdownLabel: FC<{ label: string; fees: QuoteFee[] }> = ({ label, fees }) => (
+  <>
+    {label}
+    <Tooltip placement="top">
+      <TooltipTrigger asChild>
+        <span className="ml-2">
+          <InfoIcon className="inline align-text-top" />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>
+        <FeesBreakdown fees={fees} />
+      </TooltipContent>
+    </Tooltip>
+  </>
+)
+
+/** The fees charged on top of the swap other than gas */
+export const SwapOtherFees: FC<{ fees: QuoteFee[]; isLoading: boolean }> = ({
+  fees,
+  isLoading,
+}) => {
+  const { t } = useTranslation()
+  const otherFees = fees.filter((fee) => fee.additional && !fee.gas)
+
+  return (
+    <SwapFeesRow
+      fees={otherFees}
+      isLoading={isLoading}
+      label={<BreakdownLabel label={t("Other Fees")} fees={otherFees} />}
+    />
   )
 }
 
-const OtherFeesBreakdown: FC<{ fees: QuoteFee[] }> = ({ fees }) => (
+/** The fees taken out of the amounts the swap shows */
+export const SwapDeductedFees: FC<{ fees: QuoteFee[]; isLoading: boolean }> = ({
+  fees,
+  isLoading,
+}) => {
+  const { t } = useTranslation()
+  const deductedFees = getDeductedFees(fees)
+
+  return (
+    <SwapFeesRow
+      fees={deductedFees}
+      isLoading={isLoading}
+      label={<BreakdownLabel label={t("Fees already deducted")} fees={deductedFees} />}
+    />
+  )
+}
+
+const FeesBreakdown: FC<{ fees: QuoteFee[] }> = ({ fees }) => (
   <div className="flex flex-col gap-2 whitespace-nowrap text-sm">
     {fees.map((fee) => (
       <div key={`${fee.name}-${fee.tokenId}`} className="flex w-full justify-between gap-8">
@@ -67,7 +90,7 @@ const OtherFeesBreakdown: FC<{ fees: QuoteFee[] }> = ({ fees }) => (
   </div>
 )
 
-const OtherFeesTotal: FC<{ fees: QuoteFee[] }> = ({ fees }) => {
+const FeesTotal: FC<{ fees: QuoteFee[] }> = ({ fees }) => {
   const [firstFee] = fees
   const isSingleToken = fees.every((fee) => fee.tokenId === firstFee?.tokenId)
 

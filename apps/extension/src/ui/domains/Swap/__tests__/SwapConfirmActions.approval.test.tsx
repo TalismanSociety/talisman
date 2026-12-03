@@ -120,7 +120,10 @@ vi.mock("@ui/state/accounts", () => ({
 }))
 vi.mock("@ui/state/balances", () => ({ useBalance: () => null }))
 vi.mock("@ui/hooks/useBalancesByParams", () => ({ useBalancesByParams: () => held.balances }))
-vi.mock("@ui/state/tokenRates", () => ({ useTokenRates: () => null }))
+vi.mock("@ui/state/tokenRates", () => ({
+  useTokenRates: () => null,
+  useTokenRatesMap: () => ({}),
+}))
 vi.mock("@ui/state/chaindata", () => ({
   useTokensMap: () => tokens,
   useToken: (id?: string) => (id ? (tokens[id] ?? null) : null),
@@ -147,7 +150,14 @@ vi.mock("@ui/hooks/useFeeBalanceCheck", () => ({
         }
   },
 }))
-vi.mock("../components/SwapOtherFees", () => ({ SwapOtherFees: () => null }))
+vi.mock("../components/SwapOtherFees", () => ({
+  SwapOtherFees: () => null,
+  SwapDeductedFees: () => null,
+}))
+vi.mock("../components/SwapValueAfterFees", () => ({
+  SwapValueAfterFeesRow: () => null,
+  useValueAfterFees: () => null,
+}))
 vi.mock("../components/BittensorLegDetails", () => ({
   BittensorLegDetails: () => null,
   useLegMevShield: () => ({

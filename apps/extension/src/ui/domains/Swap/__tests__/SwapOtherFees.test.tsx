@@ -2,7 +2,7 @@ import { render } from "@testing-library/react"
 import BigNumber from "bignumber.js"
 import type { ReactNode } from "react"
 import { describe, expect, it, vi } from "vitest"
-import { SwapOtherFees } from "../components/SwapOtherFees"
+import { SwapDeductedFees, SwapOtherFees } from "../components/SwapOtherFees"
 import { getAdditionalFeePlanck } from "../hooks/quote-sorting"
 import type { QuoteFee } from "../swap-modules/common.swap-module"
 import { TALISMAN_FEE_NAME } from "../swap-modules/helpers"
@@ -62,10 +62,17 @@ const ccipFee: QuoteFee = {
   amount: BigNumber("0.00102"),
   additional: true,
 }
+const relayerFee: QuoteFee = { ...ccipFee, name: "Relayer Fee", amount: BigNumber("0.00001") }
 const gasFee: QuoteFee = {
   name: "Est. Gas Fees",
   tokenId: "8453:evm-native",
   amount: BigNumber("0.000001"),
+  gas: true,
+}
+const providerFee: QuoteFee = {
+  name: "LIFI Fixed Fee",
+  tokenId: "8453:evm-native",
+  amount: BigNumber("0.0005"),
 }
 const talismanFee: QuoteFee = {
   name: TALISMAN_FEE_NAME,
@@ -84,51 +91,45 @@ const getBreakdown = (container: HTMLElement) =>
   )
 
 describe("SwapOtherFees", () => {
-  it("renders nothing without additional or talisman fees", () => {
-    const { container } = render(<SwapOtherFees fees={[gasFee]} isLoading={false} />)
-
-    expect(container.innerHTML).toBe("")
-  })
-
-  it("renders nothing for a zero talisman fee", () => {
+  it("renders nothing without additional fees", () => {
     const { container } = render(
-      <SwapOtherFees fees={[{ ...talismanFee, amount: BigNumber(0) }]} isLoading={false} />
+      <SwapOtherFees fees={[gasFee, talismanFee, providerFee]} isLoading={false} />
     )
 
     expect(container.innerHTML).toBe("")
   })
 
-  it("totals the additional and talisman fees in one row, gas excluded", () => {
+  it("totals the additional fees in one row, gas and deducted fees excluded", () => {
     const { container, getAllByText } = render(
-      <SwapOtherFees fees={[talismanFee, ccipFee, gasFee]} isLoading={false} />
+      <SwapOtherFees fees={[talismanFee, ccipFee, relayerFee, gasFee]} isLoading={false} />
     )
 
     expect(getAllByText("Other Fees")).toHaveLength(1)
-    expect(getTotal(container)).toBe("4020000000000000 8453:evm-native")
+    expect(getTotal(container)).toBe("1030000000000000 8453:evm-native")
   })
 
-  it("breaks the fees down in the tooltip, gas excluded", () => {
+  it("breaks the fees down in the tooltip, gas and deducted fees excluded", () => {
     const { container } = render(
-      <SwapOtherFees fees={[ccipFee, talismanFee, gasFee]} isLoading={false} />
+      <SwapOtherFees fees={[ccipFee, talismanFee, relayerFee, gasFee]} isLoading={false} />
     )
 
     expect(getBreakdown(container)).toEqual([
       "Chainlink CCIP Fee:1020000000000000 8453:evm-native",
-      "Talisman Fee:3000000000000000 8453:evm-native",
+      "Relayer Fee:10000000000000 8453:evm-native",
     ])
   })
 
   it("totals in fiat and breaks down per token when the fees are in different tokens", () => {
     const { container } = render(
       <SwapOtherFees
-        fees={[{ ...talismanFee, tokenId: "8453:erc20:0xwtao", amount: BigNumber("2") }, ccipFee]}
+        fees={[{ ...relayerFee, tokenId: "8453:erc20:0xwtao", amount: BigNumber("2") }, ccipFee]}
         isLoading={false}
       />
     )
 
     expect(getTotal(container)).toBe("602.04")
     expect(getBreakdown(container)).toEqual([
-      "Talisman Fee:2000000000000000000 8453:erc20:0xwtao",
+      "Relayer Fee:2000000000000000000 8453:erc20:0xwtao",
       "Chainlink CCIP Fee:1020000000000000 8453:evm-native",
     ])
   })
@@ -150,10 +151,35 @@ describe("SwapOtherFees", () => {
   })
 })
 
+describe("SwapDeductedFees", () => {
+  it("renders nothing without a deducted fee above zero", () => {
+    const { container } = render(
+      <SwapDeductedFees
+        fees={[gasFee, ccipFee, { ...talismanFee, amount: BigNumber(0) }]}
+        isLoading={false}
+      />
+    )
+
+    expect(container.innerHTML).toBe("")
+  })
+
+  it("totals the deducted fees and breaks them down, fees paid on top excluded", () => {
+    const { container, getAllByText } = render(
+      <SwapDeductedFees fees={[talismanFee, ccipFee, providerFee, gasFee]} isLoading={false} />
+    )
+
+    expect(getAllByText("Fees already deducted")).toHaveLength(1)
+    expect(getTotal(container)).toBe("3500000000000000 8453:evm-native")
+    expect(getBreakdown(container)).toEqual([
+      "Talisman Fee:3000000000000000 8453:evm-native",
+      "LIFI Fixed Fee:500000000000000 8453:evm-native",
+    ])
+  })
+})
+
 describe("getAdditionalFeePlanck", () => {
   it("sums the additional fees charged in the given token", () => {
     const otherToken: QuoteFee = { ...ccipFee, tokenId: "1:evm-native", amount: BigNumber("1") }
-    const relayerFee: QuoteFee = { ...ccipFee, name: "Relayer Fee", amount: BigNumber("0.00001") }
 
     expect(
       getAdditionalFeePlanck([ccipFee, gasFee, otherToken, relayerFee], "8453:evm-native", 18)
