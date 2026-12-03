@@ -438,6 +438,7 @@ const useSendFundsProvider = () => {
         }
 
       if (registrationDeposit !== null && token) {
+        if (!transfer?.planck) return { isValid: false, error: undefined }
         const required =
           (transfer?.planck ?? 0n) +
           BigInt(transaction.estimatedFee) +

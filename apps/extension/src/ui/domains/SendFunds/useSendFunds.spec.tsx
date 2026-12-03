@@ -452,6 +452,14 @@ describe("useSendFunds", () => {
       )
     })
 
+    it("refuses to pay the deposit for an empty transfer", async () => {
+      sendDot(0n)
+      const result = render()
+
+      await waitFor(() => expect(result.current.registrationDeposit).toBe(2n * DOT_UNIT))
+      expect(result.current).toMatchObject({ isValid: false, error: undefined })
+    })
+
     it("accepts an amount that leaves room for the deposit", async () => {
       const result = render()
 
