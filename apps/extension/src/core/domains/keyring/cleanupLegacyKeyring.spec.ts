@@ -1,6 +1,7 @@
 import { secp256k1 } from "@noble/curves/secp256k1.js"
 import {
   base64,
+  decodeSs58Address,
   deriveKeypair,
   entropyToSeed,
   type KeypairCurve,
@@ -12,8 +13,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { getMessageSenderFn } from "../../../../tests/core/util"
 import Extension from "../../handlers/Extension"
 import { extensionStores } from "../../handlers/stores"
+import { passwordStore } from "../app/store.password"
 import { encryptMnemonic, mnemonicsStore } from "../mnemonics/legacy/store.mnemonics"
-import { cleanupLegacyKeyring } from "./cleanupLegacyKeyring"
+import { cleanupLegacyKeyring, cleanupLegacyKeyringOnEachUnlock } from "./cleanupLegacyKeyring"
 import { migrateFromPjsKeyring } from "./migrations/migrateFromPjsKeyring"
 import { encodePjsKeyringPairJson } from "./pjsKeystore"
 import { keyringStore } from "./store"
@@ -88,15 +90,17 @@ const addLegacyEthereumKeystore = async (password: string, meta: Record<string, 
 
 /** polkadot-js saved an account without a secret (watched, ledger, QR) as an unencrypted pkcs8 with an empty secret */
 const addLegacyWatchedAccount = async (address: string) => {
-  const publicKey = new Uint8Array(32).fill(1)
+  const [publicKey] = decodeSs58Address(address)
+  const key = `account:${u8aToHex(publicKey)}`
   await chrome.storage.local.set({
-    [`account:${u8aToHex(publicKey)}`]: {
+    [key]: {
       address,
       encoded: base64.encode(u8aConcat(PKCS8_HEADER, PKCS8_DIVIDER, publicKey)),
       encoding: { content: ["pkcs8", "sr25519"], type: ["none"], version: "3" },
       meta: { name: "Watched", origin: "WATCHED" },
     },
   })
+  return { key }
 }
 
 /** What a wallet held before the keyring migration, which older versions kept after it */
@@ -114,7 +118,7 @@ const addLegacyData = async (password: string) => {
     derivedMnemonicId: mnemonicId,
     derivationPath: `/${ETHEREUM_PATH}`,
   })
-  await addLegacyWatchedAccount(WATCHED_ADDRESS)
+  const watched = await addLegacyWatchedAccount(WATCHED_ADDRESS)
   await chrome.storage.local.set({
     nursery: { cipher: await encryptMnemonic(MNEMONIC, password), confirmed: true },
     addressBook: {
@@ -122,7 +126,7 @@ const addLegacyData = async (password: string) => {
     },
     passwordPjsBackup: await extensionStores.password.get(),
   })
-  return { derived, imported, root, ethereum }
+  return { derived, imported, root, ethereum, watched }
 }
 
 describe("cleanupLegacyKeyring", () => {
@@ -196,6 +200,16 @@ describe("cleanupLegacyKeyring", () => {
       ].sort()
     )
     expect(Object.keys(await mnemonicsStore.get())).toEqual([unmigratedId])
+  })
+
+  it("keeps an account without a secret and a contact that the keyring doesn't hold", async () => {
+    const { watched } = await addMigratedLegacyData()
+    await keyringStore.removeAccount(WATCHED_ADDRESS)
+    await keyringStore.removeAccount(CONTACT_ADDRESS)
+
+    expect(await cleanupLegacyKeyring(password)).toBe(true)
+
+    expect(await getLegacyKeys()).toEqual([watched.key, "addressBook", "passwordPjsBackup"].sort())
   })
 
   it("keeps a keystore that holds a secret whatever its label, unless the keyring opens it", async () => {
@@ -275,6 +289,10 @@ describe("cleanupLegacyKeyring", () => {
     expect(await cleanupLegacyKeyring(password)).toBe(false)
     expect(await getLegacyKeys()).toEqual(legacyKeys)
 
+    vi.spyOn(chrome.storage.local, "get").mockRejectedValueOnce(new Error("unavailable"))
+    expect(await cleanupLegacyKeyring(password)).toBe(false)
+    expect(await getLegacyKeys()).toEqual(legacyKeys)
+
     expect(await cleanupLegacyKeyring(password)).toBe(true)
     expect(await getLegacyKeys()).toEqual([])
 
@@ -292,5 +310,56 @@ describe("cleanupLegacyKeyring", () => {
     const { legacyKeyringCleanedUp, ...after } = await chrome.storage.local.get(null)
     expect(legacyKeyringCleanedUp).toBe(true)
     expect(after).toEqual(storage)
+  })
+
+  describe("at each unlock", () => {
+    const unlock = async () => {
+      await passwordStore.clearPassword("manual")
+      await passwordStore.setPassword(password, { method: "password", legacyPassword: false })
+    }
+
+    it("runs at unlock and stops listening once it's done", async () => {
+      await addMigratedLegacyData()
+
+      cleanupLegacyKeyringOnEachUnlock()
+      await vi.waitFor(async () => expect(await getLegacyKeys()).toEqual([]))
+
+      await chrome.storage.local.remove("legacyKeyringCleanedUp")
+      await addLegacyData(password)
+      const legacyKeys = await getLegacyKeys()
+      await unlock()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(await getLegacyKeys()).toEqual(legacyKeys)
+    })
+
+    it("retries at the next unlock until it's done", async () => {
+      await addMigratedLegacyData()
+      const legacyKeys = await getLegacyKeys()
+      const passwordRecord = await extensionStores.password.get()
+      await extensionStores.password.set({ secret: undefined, check: undefined })
+
+      cleanupLegacyKeyringOnEachUnlock()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(await getLegacyKeys()).toEqual(legacyKeys)
+
+      await extensionStores.password.set(passwordRecord)
+      await unlock()
+      await vi.waitFor(async () => expect(await getLegacyKeys()).toEqual([]))
+    })
+
+    it("runs once at a time, however many times it's started", async () => {
+      await addMigratedLegacyData()
+      const storageGet = vi.spyOn(chrome.storage.local, "get")
+
+      cleanupLegacyKeyringOnEachUnlock()
+      cleanupLegacyKeyringOnEachUnlock()
+      await vi.waitFor(async () => expect(await getLegacyKeys()).toEqual([]))
+
+      const doneFlagReads = storageGet.mock.calls.filter(
+        ([key]) => key === "legacyKeyringCleanedUp"
+      )
+      expect(doneFlagReads).toHaveLength(1)
+      storageGet.mockRestore()
+    })
   })
 })

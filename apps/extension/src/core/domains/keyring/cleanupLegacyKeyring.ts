@@ -1,6 +1,7 @@
 import { log } from "@common/log"
 import { base64 } from "@talismn/crypto"
 import { hexToU8a, isHexString, u8aConcat, u8aEq } from "@talismn/util"
+import type { Subscription } from "rxjs"
 
 import { reportError } from "../analytics/errorReporting"
 import { passwordStore } from "../app/store.password"
@@ -123,11 +124,11 @@ const isLoginRecordFor = (password: string) =>
  * run again at a later unlock: the login record doesn't match `password` yet, or storage failed.
  */
 export const cleanupLegacyKeyring = async (password: string) => {
-  const { [CLEANUP_DONE_KEY]: isDone } = await chrome.storage.local.get(CLEANUP_DONE_KEY)
-  if (isDone) return true
-  if (!(await isLoginRecordFor(password))) return false
-
   try {
+    const { [CLEANUP_DONE_KEY]: isDone } = await chrome.storage.local.get(CLEANUP_DONE_KEY)
+    if (isDone) return true
+    if (!(await isLoginRecordFor(password))) return false
+
     const keptAccounts = await removeAccountsInKeyring(password)
 
     let keptMnemonics = await removeRecordEntries<LegacyEncryptedMnemonic>(
@@ -158,15 +159,22 @@ export const cleanupLegacyKeyring = async (password: string) => {
   }
 }
 
+let unlockSubscription: Subscription | undefined
+
 /** Runs the cleanup at this unlock and at each later one, until it's done. */
 export const cleanupLegacyKeyringOnEachUnlock = () => {
+  if (unlockSubscription) return
+
   let isRunning = false
-  const subscription = passwordStore.isLoggedIn.subscribe(async (isLoggedIn) => {
+  unlockSubscription = passwordStore.isLoggedIn.subscribe(async (isLoggedIn) => {
     if (isLoggedIn !== "TRUE" || isRunning) return
     isRunning = true
     try {
       const password = await passwordStore.getPassword()
-      if (password && (await cleanupLegacyKeyring(password))) subscription.unsubscribe()
+      if (password && (await cleanupLegacyKeyring(password))) {
+        unlockSubscription?.unsubscribe()
+        unlockSubscription = undefined
+      }
     } finally {
       isRunning = false
     }
