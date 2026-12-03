@@ -162,10 +162,6 @@ const acceptsMlDsaProfile = (
   return hexToU8a(profiles).includes(profile)
 }
 
-/**
- * ML-DSA signs the whole payload, never its hash, and the extrinsic carries the proof in its signer
- * field. The signature field holds a fixed placeholder, so the extrinsic cannot be rebuilt from it.
- */
 const getMlDsaSigningKey = (
   master: Uint8Array,
   profile: MlDsaProfile,
@@ -177,6 +173,10 @@ const getMlDsaSigningKey = (
   return getRotatingMlDsaKey(master, generation)
 }
 
+/**
+ * ML-DSA signs the whole payload, never its hash, and the extrinsic carries the proof in its signer
+ * field. The signature field holds a fixed placeholder, so the extrinsic cannot be rebuilt from it.
+ */
 const signMlDsaPayload = (
   key: MlDsaKey,
   payload: Uint8Array,
