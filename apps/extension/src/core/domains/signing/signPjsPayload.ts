@@ -5,6 +5,7 @@ import {
   findFixedMlDsaKeyIndex,
   getFixedMlDsaKey,
   type KeypairCurve,
+  MLDSA_FIXED_PROFILE,
   SIGNATURE_TYPE_PREFIX,
   signMlDsaTransaction,
   signSubstrate,
@@ -17,7 +18,12 @@ import {
   MLDSA_SIGNATURE_PLACEHOLDER,
   type SignerPayloadJSON,
 } from "@talismn/sapi"
-import { parseMetadataRpc, type UnifiedMetadata } from "@talismn/scale"
+import {
+  getConstantValueFromMetadata,
+  type MetadataBuilder,
+  parseMetadataRpc,
+  type UnifiedMetadata,
+} from "@talismn/scale"
 import type { HexString } from "@talismn/util"
 import { assert, hexToU8a, u8aConcat, u8aToHex } from "@talismn/util"
 
@@ -54,6 +60,7 @@ const getHasSignatureTypePrefix = (metadata: UnifiedMetadata, lookupFn: LookupFn
 type ParsedMetadata = {
   metadataRpc: HexString
   txHelper: ReturnType<typeof getPjsTxHelper>
+  builder: MetadataBuilder
   unifiedMetadata: UnifiedMetadata
   hasSignatureTypePrefix: boolean
 }
@@ -64,10 +71,11 @@ let lastParsed: ParsedMetadata | undefined
 const getParsedMetadata = (metadataRpc: HexString): ParsedMetadata => {
   if (lastParsed?.metadataRpc === metadataRpc) return lastParsed
 
-  const { unifiedMetadata, lookupFn } = parseMetadataRpc(metadataRpc)
+  const { builder, unifiedMetadata, lookupFn } = parseMetadataRpc(metadataRpc)
   lastParsed = {
     metadataRpc,
     txHelper: getPjsTxHelper(metadataRpc, CUSTOM_SIGNED_EXTENSIONS),
+    builder,
     unifiedMetadata,
     hasSignatureTypePrefix: getHasSignatureTypePrefix(unifiedMetadata, lookupFn),
   }
@@ -90,16 +98,19 @@ export const signPjsPayload = async (
     hasExtrinsicSignatureTypePrefix?: boolean
   }
 ): Promise<SignPjsPayloadResult> => {
-  const { txHelper, unifiedMetadata, hasSignatureTypePrefix } = getParsedMetadata(metadataRpc)
+  const parsed = getParsedMetadata(metadataRpc)
+  const { txHelper, unifiedMetadata, hasSignatureTypePrefix } = parsed
   const { callData, extra, additionalSigned } = txHelper(payload)
 
-  if (curve === "bittensor-mldsa65")
+  if (curve === "bittensor-mldsa65") {
+    assert(acceptsFixedMlDsaAccounts(parsed), MLDSA_UNSUPPORTED_RUNTIME_ERROR)
     return signMlDsaPayload(
       secretKey,
       u8aConcat(callData, extra, additionalSigned),
       extra,
       callData
     )
+  }
 
   // substrate signing rule: payloads over 256 bytes are blake2b-256 hashed before signing
   const fullPayload = u8aConcat(callData, extra, additionalSigned)
@@ -128,6 +139,22 @@ export const signPjsPayload = async (
     signedTransaction: u8aToHex(signedTransactionBytes),
     signedTransactionBytes,
   }
+}
+
+const MLDSA_UNSUPPORTED_RUNTIME_ERROR = "This network does not accept quantum-resistant accounts"
+
+const acceptsFixedMlDsaAccounts = ({ builder, unifiedMetadata }: ParsedMetadata) => {
+  const declaresProfiles = unifiedMetadata.pallets
+    .find(({ name }) => name === "HashedAccounts")
+    ?.constants.some(({ name }) => name === "MldsaAccountProfiles")
+  if (!declaresProfiles) return false
+
+  const profiles = getConstantValueFromMetadata<HexString>(
+    { builder, unifiedMetadata },
+    "HashedAccounts",
+    "MldsaAccountProfiles"
+  )
+  return hexToU8a(profiles).includes(MLDSA_FIXED_PROFILE)
 }
 
 /**

@@ -9,7 +9,7 @@ import {
   MLDSA_PROOF_LENGTH,
   MLDSA_SIGNATURE_PLACEHOLDER,
 } from "@talismn/sapi"
-import { hexToU8a, u8aConcat, u8aToHex } from "@talismn/util"
+import { assert, hexToU8a, u8aConcat, u8aToHex } from "@talismn/util"
 import { describe, expect, it } from "vitest"
 
 import type { SignerPayloadJSON } from "../../types/pjsInterop"
@@ -108,5 +108,14 @@ describe("signPjsPayload (Bittensor ML-DSA-65)", () => {
     expect(verifyMlDsaTransaction(proof, u8aConcat(callData, extra, additionalSigned))).toBe(true)
     expect(result.signature).toBe(u8aToHex(MLDSA_SIGNATURE_PLACEHOLDER))
     expect(result.signedTransaction).toBe(u8aToHex(signed))
+  })
+
+  it("refuses to sign for a runtime without quantum-resistant accounts", async () => {
+    const polkadotTransfer = FIXTURES.find(({ chain }) => chain === "polkadot")
+    assert(polkadotTransfer, "Missing polkadot fixture")
+
+    await expect(
+      signPjsPayload(METADATA.polkadot, polkadotTransfer.payload, master, "bittensor-mldsa65")
+    ).rejects.toThrow("This network does not accept quantum-resistant accounts")
   })
 })

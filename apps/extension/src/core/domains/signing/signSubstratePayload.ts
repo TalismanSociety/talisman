@@ -1,7 +1,10 @@
+import { Twox128 } from "@polkadot-api/substrate-bindings"
 import type { KeypairCurve } from "@talismn/crypto"
 import type { SignerPayloadJSON } from "@talismn/sapi"
-import { assert } from "@talismn/util"
+import { assert, u8aConcat, u8aToHex } from "@talismn/util"
 
+import { chainConnectorDot } from "../../rpcs/chain-connector-dot"
+import { chaindataProvider } from "../../rpcs/chaindata"
 import { getMetadataDef } from "../metadata/getMetadataDef"
 import { getMetadataRpcFromDef } from "../metadata/helpers"
 import { assemblePjsTransaction, type SignPjsPayloadResult, signPjsPayload } from "./signPjsPayload"
@@ -43,6 +46,28 @@ export const signSubstratePayload = async (
   }
 ): Promise<SignPjsPayloadResult> => {
   const metadataRpc = await getPayloadMetadataRpc(payload)
+  if (curve === "bittensor-mldsa65") await assertHashedAccountsEnabled(payload)
 
   return signPjsPayload(metadataRpc, payload, secretKey, curve, options)
+}
+
+const HASHED_ACCOUNTS_ENABLED_KEY = u8aToHex(
+  u8aConcat(
+    Twox128(new TextEncoder().encode("AdminUtils")),
+    Twox128(new TextEncoder().encode("HashedAccountsEnabled"))
+  )
+)
+const SCALE_TRUE = "0x01"
+
+const assertHashedAccountsEnabled = async (payload: SignerPayloadJSON) => {
+  const chain = await chaindataProvider.getNetworkByGenesisHash(payload.genesisHash)
+  assert(chain, `Chain not found for genesis hash ${payload.genesisHash}`)
+
+  const enabled = await chainConnectorDot.send<string | null>(
+    chain.id,
+    "state_getStorage",
+    [HASHED_ACCOUNTS_ENABLED_KEY],
+    false
+  )
+  assert(enabled === SCALE_TRUE, "Quantum-resistant accounts are switched off on this network")
 }
