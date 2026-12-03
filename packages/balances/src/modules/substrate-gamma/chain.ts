@@ -19,7 +19,6 @@ import { fetchRuntimeCallResult, hasStorageItem } from "../shared"
 import { parseMetadataRpcCached } from "../shared/parseMetadataRpcCached"
 
 export type GammaDeposit = {
-  netuid: number
   hotkey: string
   /** the funder */
   coldkey: string
@@ -72,14 +71,12 @@ const allowance = (
 
 /** The deposit as the runtime's `get_gamma_deposit` reports it at block `now`. */
 export const toGammaDeposit = (
-  netuid: number,
   hotkey: string,
   { coldkey, balance, dailySpendCap }: StoredGammaDeposit,
   now: bigint
 ): GammaDeposit => {
   const spendable = dailySpendCap ? min(allowance(dailySpendCap, now), balance) : balance
   return {
-    netuid,
     hotkey,
     coldkey,
     balance,

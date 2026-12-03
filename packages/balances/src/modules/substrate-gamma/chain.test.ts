@@ -65,7 +65,7 @@ describe("toGammaDeposit on recorded deposits", () => {
 
   it("reports the spendable amount the runtime reported for every deposit", () => {
     const differing = deposits.flatMap(({ netuid, hotkey, now, stored, runtimeSpendable }) => {
-      const { spendable } = toGammaDeposit(netuid, hotkey, stored, now)
+      const { spendable } = toGammaDeposit(hotkey, stored, now)
       return spendable === runtimeSpendable
         ? []
         : [[netuid, hotkey, now, spendable, runtimeSpendable]]

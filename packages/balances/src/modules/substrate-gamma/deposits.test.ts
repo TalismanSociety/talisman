@@ -15,8 +15,8 @@ const HOTKEY_C = "5GpE6BzryYDYxfnhjbQWWCj7Th1B9ak2ztoo5hBC9HEnwhUi"
 const funded = (
   hotkey: string,
   balance: bigint,
-  { netuid = 25, spendable = balance, dailySpendCap = null as bigint | null } = {}
-): GammaDeposit => ({ netuid, hotkey, coldkey: COLDKEY, balance, spendable, dailySpendCap })
+  { spendable = balance, dailySpendCap = null as bigint | null } = {}
+): GammaDeposit => ({ hotkey, coldkey: COLDKEY, balance, spendable, dailySpendCap })
 
 describe("gamma deposits", () => {
   it("round-trips open, capped and paused deposits", () => {
@@ -76,7 +76,7 @@ describe("gamma deposits", () => {
     const json = toGammaBalance(
       COLDKEY,
       subGammaTokenId("bittensor", 51),
-      [funded(HOTKEY_A, 0n, { netuid: 51 }), funded(HOTKEY_B, 5n, { netuid: 51 })],
+      [funded(HOTKEY_A, 0n), funded(HOTKEY_B, 5n)],
       null,
       null
     )
@@ -98,7 +98,7 @@ describe("gamma deposits", () => {
     const json = toGammaBalance(
       COLDKEY,
       subGammaTokenId("bittensor", 80),
-      [funded(HOTKEY_A, 10n, { netuid: 80 }), funded(HOTKEY_B, 20n, { netuid: 80 })],
+      [funded(HOTKEY_A, 10n), funded(HOTKEY_B, 20n)],
       null,
       null
     )
@@ -116,7 +116,6 @@ const BORROWER_A = "5G24oH9LoJkBDuR4Hm7EUWiy2rPrsUSCTzY7fRcmxQNu6R1C"
 const BORROWER_B = "5Cou1EAFXrBYm74AQwE5N6zYWK1ZHrkPdDVYdeKWfKJrrNyD"
 const SN51 = subGammaTokenId("bittensor", 51)
 const lenderDeposit = (hotkey: string, balance: bigint): GammaDeposit => ({
-  netuid: 51,
   hotkey,
   coldkey: LENDER,
   balance,
@@ -161,7 +160,7 @@ describe("gamma deposit ownership", () => {
       const json = toGammaBalance(
         account,
         subGammaTokenId("bittensor", 117),
-        [{ ...funded(hotkey, 10n, { netuid: 117 }), coldkey: account }],
+        [{ ...funded(hotkey, 10n), coldkey: account }],
         new Map(hotkeyOwner ? [[hotkey, hotkeyOwner]] : []),
         null
       )
@@ -191,7 +190,7 @@ describe("gamma deposit ownership", () => {
     const json = toGammaBalance(
       COLDKEY,
       subGammaTokenId("bittensor", 117),
-      [funded(HOTKEY_A, 10n, { netuid: 117 }), funded(HOTKEY_B, 20n, { netuid: 117 })],
+      [funded(HOTKEY_A, 10n), funded(HOTKEY_B, 20n)],
       new Map([[HOTKEY_B, OTHER_COLDKEY]]),
       null
     )
@@ -205,7 +204,6 @@ describe("gamma deposit ownership", () => {
 
 describe("borrowed gamma", () => {
   const borrowed = (balance: bigint, spendable = balance, dailySpendCap: bigint | null = null) => ({
-    netuid: 51,
     hotkey: BORROWER_A,
     coldkey: LENDER,
     balance,

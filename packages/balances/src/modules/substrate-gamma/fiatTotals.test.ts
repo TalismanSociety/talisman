@@ -55,7 +55,6 @@ describe("gamma credits in fiat totals", () => {
       gamma.id,
       [
         {
-          netuid: 25,
           hotkey: HOTKEY,
           coldkey: COLDKEY,
           balance: 2_500_000_000n,
@@ -94,7 +93,6 @@ describe("gamma credits in fiat totals", () => {
     const BORROWER_A = "5G24oH9LoJkBDuR4Hm7EUWiy2rPrsUSCTzY7fRcmxQNu6R1C"
     const BORROWER_B = "5Cou1EAFXrBYm74AQwE5N6zYWK1ZHrkPdDVYdeKWfKJrrNyD"
     const deposit = (hotkey: string, balance: bigint) => ({
-      netuid: 25,
       hotkey,
       coldkey: LENDER,
       balance,
@@ -147,7 +145,6 @@ describe("gamma credits in fiat totals", () => {
       gamma.id,
       [
         {
-          netuid: 25,
           hotkey: HOTKEY,
           coldkey: COLDKEY,
           balance: 2_000_000_000n,

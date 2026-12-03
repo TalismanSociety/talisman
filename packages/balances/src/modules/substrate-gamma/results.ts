@@ -21,13 +21,11 @@ export const toGammaResults = (
     const slot = gammaSlotId(netuid, address)
     const funded = (fundedKeys.get(slot) ?? []).flatMap((hotkey) => {
       const stored = deposits.get(gammaSlotId(netuid, hotkey))
-      return stored ? [toGammaDeposit(netuid, hotkey, stored, now)] : []
+      return stored ? [toGammaDeposit(hotkey, stored, now)] : []
     })
     const own = deposits.get(slot)
     const borrowed =
-      own && !isAddressEqual(own.coldkey, address)
-        ? toGammaDeposit(netuid, address, own, now)
-        : null
+      own && !isAddressEqual(own.coldkey, address) ? toGammaDeposit(address, own, now) : null
     const balance = toGammaBalance(address, token.id, funded, owners, borrowed, held.get(slot))
     return balance ? [balance] : []
   }),
