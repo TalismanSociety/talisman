@@ -159,6 +159,9 @@ export const properties = {
     "Leading zero bits the proof of work had to find, set by the server per challenge.",
     { min: 0, max: 256 }
   ),
+  replaces_lost_install: p.bool(
+    "The server no longer knew the install's earlier registration, so the wallet registered it again."
+  ),
   ready_at_unlock: p.bool(
     "Balances had already loaded when the page started measuring, so duration_ms is 0."
   ),
