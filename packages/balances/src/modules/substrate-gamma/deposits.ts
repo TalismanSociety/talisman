@@ -77,7 +77,7 @@ export const toGammaBalance = (
   address: string,
   tokenId: string,
   funded: GammaDeposit[],
-  hotkeyOwners: ReadonlyMap<string, string> | null,
+  hotkeyOwners: ReadonlyMap<string, string | null> | null,
   borrowed: GammaDeposit | null,
   /** gamma the account holds at no key: its own, with no cap */
   held = 0n
