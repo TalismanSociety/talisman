@@ -9,6 +9,7 @@ import { AccountExportModal } from "@ui/domains/Account/AccountExportModal"
 import { AccountExportPrivateKeyModal } from "@ui/domains/Account/AccountExportPrivateKeyModal"
 import { AccountRemoveModal } from "@ui/domains/Account/AccountRemoveModal"
 import { AccountRenameModal } from "@ui/domains/Account/AccountRenameModal"
+import { BittensorRegisterModal } from "@ui/domains/Account/BittensorRegistration/BittensorRegisterModal"
 import { DeleteFolderModal } from "@ui/domains/Account/DeleteFolderModal"
 import { RenameFolderModal } from "@ui/domains/Account/RenameFolderModal"
 import { AddProxyModal } from "@ui/domains/AccountProxies/AddProxy/AddProxyModal"
@@ -135,6 +136,7 @@ const PopupRoutes = () => {
         <BittensorChangeLockHotkeyModal />
         <BittensorChangeValidatorModal />
         <BittensorSettingsModal />
+        <BittensorRegisterModal />
         <BittensorClaimModal />
         <CopyAddressModal />
         <ExplorerNetworkPickerModal />
