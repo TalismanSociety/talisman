@@ -184,6 +184,16 @@ export const isAccountBittensorMlDsa = (
 ): account is AccountKeypair & { curve: "bittensor-mldsa65" | "bittensor-mldsa65-rotating" } =>
   isAccountOfType(account, "keypair") && isMlDsaCurve(account.curve)
 
+export const isAccountBittensorMlDsaRotating = (
+  account: Account | null | undefined
+): account is AccountKeypair & {
+  curve: "bittensor-mldsa65-rotating"
+  mlDsaDescriptor: `0x${string}`
+} =>
+  isAccountOfType(account, "keypair") &&
+  account.curve === "bittensor-mldsa65-rotating" &&
+  !!account.mlDsaDescriptor
+
 export const getAccountMlDsaProfile = (account: Account | null | undefined) =>
   isAccountOfType(account, "keypair") ? getMlDsaCurveProfile(account.curve) : null
 
