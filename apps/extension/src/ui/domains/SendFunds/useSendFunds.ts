@@ -438,7 +438,6 @@ const useSendFundsProvider = () => {
         }
 
       if (registrationDeposit !== null && token) {
-        if (!transfer?.planck) return { isValid: false, error: undefined }
         const required =
           (transfer?.planck ?? 0n) +
           BigInt(transaction.estimatedFee) +
@@ -452,6 +451,7 @@ const useSendFundsProvider = () => {
             }),
             errorCategory: "insufficient_balance",
           }
+        if (!transfer?.planck) return { isValid: false, error: undefined }
       }
 
       for (const cost of maxCostBreakdown)

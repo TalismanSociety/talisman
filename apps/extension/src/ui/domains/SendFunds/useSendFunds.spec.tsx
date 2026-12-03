@@ -452,6 +452,19 @@ describe("useSendFunds", () => {
       )
     })
 
+    it("explains a shortfall when Max leaves nothing to send", async () => {
+      state.transferable = { [DOT.id]: DOT_UNIT + DOT_UNIT / 2n }
+      state.transaction = dotTransaction({ registrationDeposit: 2n * DOT_UNIT, maxAmount: "0" })
+      sendDot(0n, { amount: undefined, sendMax: true })
+
+      await waitFor(() =>
+        expect(render().current).toMatchObject({
+          isValid: false,
+          error: "Insufficient DOT to pay for the registration deposit and fees",
+        })
+      )
+    })
+
     it("refuses to pay the deposit for an empty transfer", async () => {
       sendDot(0n)
       const result = render()
