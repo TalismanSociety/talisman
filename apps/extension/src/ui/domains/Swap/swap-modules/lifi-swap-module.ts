@@ -540,6 +540,38 @@ const getAdditionalNativeFeeWei = (
     .reduce((total, fee) => total + BigInt(fee.amount), 0n)
 }
 
+/** The live gas price of each EVM network a set of routes pays gas on, keyed by LI.FI chain id */
+type GasPrices = ReadonlyMap<number, bigint>
+
+/**
+ * LI.FI prices gas on Ethereum well above the network's own price (35 gwei when the network asked 7),
+ * which overstates the gas of every route there and lets it outweigh their outputs.
+ */
+const getLiveGasPrices = async (env: SwapEnv, routes: lifiSdk.Route[]): Promise<GasPrices> => {
+  const chainIds = new Set(
+    routes.flatMap((route) =>
+      route.steps.flatMap((step) => (step.estimate.gasCosts ?? []).map((gas) => gas.token.chainId))
+    )
+  )
+  const prices = await Promise.all(
+    [...chainIds].map(async (chainId) => {
+      try {
+        const client = await env.findEvmClient(String(chainId))
+        return client ? ([chainId, await client.getGasPrice()] as const) : null
+      } catch (err) {
+        log.warn(`Could not read the gas price of network ${chainId}`, err)
+        return null
+      }
+    })
+  )
+  return new Map(prices.filter((price) => price !== null))
+}
+
+const gasCostAtLivePrice = (gas: lifiSdk.GasCost, gasPrices: GasPrices) => {
+  const price = gasPrices.get(gas.token.chainId)
+  return price !== undefined && gas.estimate ? (BigInt(gas.estimate) * price).toString() : undefined
+}
+
 /**
  * The step's fees and gas. LI.FI reports its own fee and the integrator fee passed to `getRoutes`
  * together, as one `feeCosts` entry ("LIFI Fixed Fee": `percentage` is LIFI_FEE plus that fee, and
@@ -549,7 +581,8 @@ const getAdditionalNativeFeeWei = (
 const stepFees = async (
   env: SwapEnv,
   step: lifiSdk.LiFiStep,
-  chargesTalismanFee: boolean
+  chargesTalismanFee: boolean,
+  gasPrices: GasPrices
 ): Promise<QuoteFee[]> => {
   const fees: QuoteFee[] = await Promise.all(
     step.estimate.feeCosts?.map(async (fee) => ({
@@ -561,7 +594,9 @@ const stepFees = async (
   )
   for (const gas of step.estimate.gasCosts ?? []) {
     fees.push({
-      amount: BigNumber(gas.amount).times(10 ** -gas.token.decimals),
+      amount: BigNumber(gasCostAtLivePrice(gas, gasPrices) ?? gas.amount).times(
+        10 ** -gas.token.decimals
+      ),
       name: "Gas",
       gas: true,
       tokenId: await feeTokenId(env, gas.token),
@@ -604,7 +639,8 @@ const getRouteQuote = async (
     fromAddress,
     toAddress,
   }: QuoteParams & { fromTokenId: TokenId; toTokenId: TokenId },
-  talismanFee: number | null
+  talismanFee: number | null,
+  gasPrices: GasPrices
 ): Promise<BaseQuote | null> => {
   const [firstStep, ...laterSteps] = route.steps
   if (!firstStep) return null
@@ -623,7 +659,7 @@ const getRouteQuote = async (
       recipient,
       inputAmount: BigInt(step.action.fromAmount),
       outputAmount: BigInt(step.estimate.toAmountMin),
-      fees: await stepFees(env, step, talismanFee !== null),
+      fees: await stepFees(env, step, talismanFee !== null, gasPrices),
       timeInSec: step.estimate.executionDuration,
       data: stepRoute(route, step, index, fromAddress, recipient),
     }
@@ -675,9 +711,12 @@ const quoteRoutes = async (
   const routes = await getRoutes(env, params, slippage, talismanFee ?? 0, request, signal)
   if (!routes || signal?.aborted) return null
 
+  const gasPrices = await getLiveGasPrices(env, routes.routes)
+  if (signal?.aborted) return null
+
   const quotes = await Promise.allSettled(
     routes.routes.map((route) =>
-      getRouteQuote(env, route, { ...params, fromTokenId, toTokenId }, talismanFee)
+      getRouteQuote(env, route, { ...params, fromTokenId, toTokenId }, talismanFee, gasPrices)
     )
   )
   if (signal?.aborted) return null
