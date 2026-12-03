@@ -3,6 +3,7 @@ import { log } from "@common/log"
 import { type Migration, MigrationFunction } from "../../../libs/migrations/types"
 import { LegacyAccountOrigin } from "../../accounts/types"
 import { reportError } from "../../analytics/errorReporting"
+import { passwordStore } from "../../app/store.password"
 import { decryptMnemonic } from "../../mnemonics/legacy/helpers"
 import {
   getLegacyPjsAccountAddress,
@@ -15,6 +16,8 @@ const LEGACY_MNEMONICS_KEY = "mnemonics"
 const LEGACY_SINGLE_MNEMONIC_KEYS = ["nursery", "verifierCertificateMnemonic"] as const
 const LEGACY_CONTACTS_KEY = "addressBook"
 const LEGACY_PASSWORD_BACKUP_KEY = "passwordPjsBackup"
+
+const LEGACY_LOGIN_ORIGIN = "ROOT"
 
 type LegacyEncryptedMnemonic = { cipher?: string }
 
@@ -35,12 +38,21 @@ const isInKeyring = async (address: string) => {
   }
 }
 
-const isAccountInKeyring = async (json: LegacyPjsAccountJson) => {
-  const account = await keyringStore.getAccount(getLegacyPjsAccountAddress(json))
-  if (!account) return false
-  return (
-    account.type === "keypair" || LEGACY_ORIGINS_WITHOUT_SECRET.includes(json.meta.origin as string)
-  )
+const keyringOpensAccountSecret = async (address: string, password: string) => {
+  try {
+    const secretKey = await keyringStore.getAccountSecretKey(address, password)
+    secretKey.fill(0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+const isAccountInKeyring = async (json: LegacyPjsAccountJson, password: string) => {
+  const address = getLegacyPjsAccountAddress(json)
+  if (LEGACY_ORIGINS_WITHOUT_SECRET.includes(json.meta.origin as string))
+    return isInKeyring(address)
+  return keyringOpensAccountSecret(address, password)
 }
 
 const isMnemonicInKeyring = async ({ cipher }: LegacyEncryptedMnemonic, password: string) => {
@@ -48,17 +60,29 @@ const isMnemonicInKeyring = async ({ cipher }: LegacyEncryptedMnemonic, password
   const decrypted = await decryptMnemonic(cipher, password)
   if (decrypted.err) return false
   try {
-    return !!(await keyringStore.getExistingMnemonicId(decrypted.val))
+    const mnemonicId = await keyringStore.getExistingMnemonicId(decrypted.val)
+    if (!mnemonicId) return false
+    await keyringStore.getMnemonicText(mnemonicId, password)
+    return true
   } catch {
     return false
   }
 }
 
-const removeAccountsInKeyring = async () => {
+const isLoginRecordFor = (password: string) =>
+  passwordStore.checkHashedPassword(password).then(
+    () => true,
+    () => false
+  )
+
+const removeAccountsInKeyring = async (password: string) => {
   const entries = await getLegacyPjsAccountEntries()
+  const canRemoveLoginKeystore = await isLoginRecordFor(password)
   const keysToRemove: string[] = []
-  for (const [key, json] of entries)
-    if (await isAccountInKeyring(json).catch(() => false)) keysToRemove.push(key)
+  for (const [key, json] of entries) {
+    if (json.meta.origin === LEGACY_LOGIN_ORIGIN && !canRemoveLoginKeystore) continue
+    if (await isAccountInKeyring(json, password).catch(() => false)) keysToRemove.push(key)
+  }
 
   await chrome.storage.local.remove(keysToRemove)
   return entries.length - keysToRemove.length
@@ -94,7 +118,7 @@ const removeSingleMnemonic = async (storageKey: string, password: string) => {
  */
 export const cleanupLegacyKeyring = async (password: string) => {
   try {
-    const keptAccounts = await removeAccountsInKeyring()
+    const keptAccounts = await removeAccountsInKeyring(password)
 
     let keptMnemonics = await removeRecordEntries<LegacyEncryptedMnemonic>(
       LEGACY_MNEMONICS_KEY,

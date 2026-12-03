@@ -1,5 +1,12 @@
-import { deriveKeypair, entropyToSeed, mnemonicToEntropy } from "@talismn/crypto"
-import { u8aToHex } from "@talismn/util"
+import { secp256k1 } from "@noble/curves/secp256k1.js"
+import {
+  base64,
+  deriveKeypair,
+  entropyToSeed,
+  type KeypairCurve,
+  mnemonicToEntropy,
+} from "@talismn/crypto"
+import { u8aConcat, u8aToHex } from "@talismn/util"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { getMessageSenderFn } from "../../../../../tests/core/util"
@@ -52,8 +59,12 @@ const getLegacyKeys = async () =>
     .filter(isLegacyKey)
     .sort()
 
-const deriveAccount = async (path: string) =>
-  deriveKeypair(await entropyToSeed(mnemonicToEntropy(MNEMONIC), "sr25519"), path, "sr25519")
+const ETHEREUM_PATH = "m/44'/60'/0'/0/0"
+const PKCS8_HEADER = new Uint8Array([48, 83, 2, 1, 1, 48, 5, 6, 3, 43, 101, 112, 4, 34, 4, 32])
+const PKCS8_DIVIDER = new Uint8Array([161, 35, 3, 33, 0])
+
+const deriveAccount = async (path: string, curve: KeypairCurve = "sr25519") =>
+  deriveKeypair(await entropyToSeed(mnemonicToEntropy(MNEMONIC), curve), path, curve)
 
 const addLegacyKeystore = async (password: string, path: string, meta: Record<string, unknown>) => {
   const { address, publicKey, secretKey } = await deriveAccount(path)
@@ -61,6 +72,31 @@ const addLegacyKeystore = async (password: string, path: string, meta: Record<st
   const json = encodePjsKeyringPairJson({ address, curve: "sr25519" }, secretKey, password)
   await chrome.storage.local.set({ [key]: { ...json, meta: { name: path, ...meta } } })
   return { key, address }
+}
+
+/** polkadot-js stores an ethereum keystore under its address, with its compressed public key as `address` */
+const addLegacyEthereumKeystore = async (password: string, meta: Record<string, unknown>) => {
+  const { address, publicKey, secretKey } = await deriveAccount(ETHEREUM_PATH, "ethereum")
+  const key = `account:${address.toLowerCase()}`
+  const json = encodePjsKeyringPairJson({ address, curve: "ethereum" }, secretKey, password)
+  const compressedPublicKey = u8aToHex(secp256k1.Point.fromBytes(publicKey).toBytes(true))
+  await chrome.storage.local.set({
+    [key]: { ...json, address: compressedPublicKey, meta: { name: "Ethereum", ...meta } },
+  })
+  return { key, address }
+}
+
+/** polkadot-js saved an account without a secret (watched, ledger, QR) as an unencrypted pkcs8 with an empty secret */
+const addLegacyWatchedAccount = async (address: string) => {
+  const publicKey = new Uint8Array(32).fill(1)
+  await chrome.storage.local.set({
+    [`account:${u8aToHex(publicKey)}`]: {
+      address,
+      encoded: base64.encode(u8aConcat(PKCS8_HEADER, PKCS8_DIVIDER, publicKey)),
+      encoding: { content: ["pkcs8", "sr25519"], type: ["none"], version: "3" },
+      meta: { name: "Watched", origin: "WATCHED" },
+    },
+  })
 }
 
 /** What a wallet held before the keyring migration, which older versions kept after it */
@@ -72,20 +108,21 @@ const addLegacyData = async (password: string) => {
     derivationPath: "//0",
   })
   const imported = await addLegacyKeystore(password, "//1", { origin: "JSON" })
+  const root = await addLegacyKeystore(password, "//2", { origin: "ROOT" })
+  const ethereum = await addLegacyEthereumKeystore(password, {
+    origin: "DERIVED",
+    derivedMnemonicId: mnemonicId,
+    derivationPath: `/${ETHEREUM_PATH}`,
+  })
+  await addLegacyWatchedAccount(WATCHED_ADDRESS)
   await chrome.storage.local.set({
-    [`account:${u8aToHex(new Uint8Array(32).fill(1))}`]: {
-      address: WATCHED_ADDRESS,
-      encoded: "",
-      encoding: { content: ["pkcs8", "sr25519"], type: "none", version: "3" },
-      meta: { name: "Watched", origin: "WATCHED" },
-    },
     nursery: { cipher: await encryptMnemonic(MNEMONIC, password), confirmed: true },
     addressBook: {
       [CONTACT_ADDRESS]: { address: CONTACT_ADDRESS, addressType: "ss58", name: "Contact" },
     },
     passwordPjsBackup: await extensionStores.password.get(),
   })
-  return { derived, imported }
+  return { derived, imported, root, ethereum }
 }
 
 const ALL_LEGACY_KEYS_PATTERN = expect.arrayContaining([
@@ -114,15 +151,15 @@ describe("cleanupLegacyKeyring", () => {
   })
 
   it("deletes the legacy data at the end of the keyring migration", async () => {
-    const { derived, imported } = await addLegacyData(password)
-    expect(await getLegacyKeys()).toEqual(ALL_LEGACY_KEYS_PATTERN)
+    const { derived, imported, root, ethereum } = await addLegacyData(password)
+    expect(await getLegacyKeys()).toHaveLength(9)
 
     expect(await migrateFromPjsKeyring.forward.apply({ password })).toBe(true)
 
     expect(await getLegacyKeys()).toEqual([])
     const mnemonicId = (await keyringStore.getExistingMnemonicId(MNEMONIC)) as string
     expect(await keyringStore.getMnemonicText(mnemonicId, password)).toBe(MNEMONIC)
-    for (const address of [derived.address, imported.address])
+    for (const { address } of [derived, imported, root, ethereum])
       expect(await keyringStore.getAccount(address)).toMatchObject({ type: "keypair" })
     expect(await keyringStore.getAccount(WATCHED_ADDRESS)).toMatchObject({ type: "watch-only" })
     expect(await keyringStore.getAccount(CONTACT_ADDRESS)).toMatchObject({ type: "contact" })
@@ -132,7 +169,7 @@ describe("cleanupLegacyKeyring", () => {
     await addLegacyData(password)
     await migrateFromPjsKeyring.forward.apply({ password })
     await addLegacyData(password)
-    expect(await getLegacyKeys()).toHaveLength(7)
+    expect(await getLegacyKeys()).toHaveLength(9)
 
     expect(await migrateCleanupLegacyKeyring.forward.apply({ password })).toBe(true)
 
@@ -173,6 +210,38 @@ describe("cleanupLegacyKeyring", () => {
       ].sort()
     )
     expect(Object.keys(await mnemonicsStore.get())).toEqual([unmigratedId])
+  })
+
+  it("keeps the copies that the session password can't open in the keyring", async () => {
+    await addLegacyData(password)
+    await migrateFromPjsKeyring.forward.apply({ password })
+    const { derived, imported, root, ethereum } = await addLegacyData(password)
+    await keyringStore.changePassword(password, "a newer password")
+
+    expect(await migrateCleanupLegacyKeyring.forward.apply({ password })).toBe(true)
+
+    expect(await getLegacyKeys()).toEqual(
+      [
+        derived.key,
+        imported.key,
+        root.key,
+        ethereum.key,
+        "mnemonics",
+        "nursery",
+        "passwordPjsBackup",
+      ].sort()
+    )
+  })
+
+  it("keeps the login keystore while the login record doesn't match the password", async () => {
+    await addLegacyData(password)
+    await migrateFromPjsKeyring.forward.apply({ password })
+    const { root } = await addLegacyData(password)
+    await extensionStores.password.set({ secret: undefined, check: undefined })
+
+    expect(await migrateCleanupLegacyKeyring.forward.apply({ password })).toBe(true)
+
+    expect(await getLegacyKeys()).toEqual([root.key, "passwordPjsBackup"].sort())
   })
 
   it("changes nothing when the legacy data is already gone", async () => {
