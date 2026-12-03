@@ -1,3 +1,4 @@
+import { BalanceFormatter } from "@talismn/balances"
 import { isTokenEth, isTokenOfType } from "@talismn/chaindata-provider"
 import { AlertCircleIcon, LoaderIcon } from "@talismn/icons"
 import { getErrorMessage } from "@talismn/util"
@@ -85,6 +86,8 @@ const TotalAmountRow = () => {
     tip,
     feeTokenRates,
     tipTokenRates,
+    registrationDeposit,
+    token,
   } = useSendFunds()
   const amount = sendMax ? maxAmount : transfer
 
@@ -104,9 +107,24 @@ const TotalAmountRow = () => {
     const fiatAmount = amount.fiat(currency) ?? 0
     const fiatFee = estimatedFee.fiat(currency) ?? 0
     const fiatTip = tip?.fiat(currency) ?? 0
+    const fiatDeposit =
+      registrationDeposit !== null && token
+        ? (new BalanceFormatter(registrationDeposit, token.decimals, tokenRates).fiat(currency) ??
+          0)
+        : 0
 
-    return fiatAmount + fiatFee + fiatTip
-  }, [amount, currency, estimatedFee, feeTokenRates, tip, tipTokenRates, tokenRates])
+    return fiatAmount + fiatFee + fiatTip + fiatDeposit
+  }, [
+    amount,
+    currency,
+    estimatedFee,
+    feeTokenRates,
+    tip,
+    tipTokenRates,
+    tokenRates,
+    registrationDeposit,
+    token,
+  ])
 
   if (!totalValue) return null
 
