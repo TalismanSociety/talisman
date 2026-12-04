@@ -275,6 +275,7 @@ const mockLifiGetRoutes = vi.fn()
 const mockGetStepTransaction = vi.fn()
 const mockPrepare = vi.fn()
 const mockGetGasPrice = vi.fn()
+const mockFindEvmClient = vi.fn()
 const mockGetToken$ = vi.fn((tokenId: string) => of(tokens[tokenId] ?? null))
 const mockGetNetworksMapById$ = vi.fn(() => of(networks))
 
@@ -309,9 +310,7 @@ vi.mock("@ui/domains/Ethereum/usePublicClient", () => ({
 }))
 
 vi.mock("../evm-network", () => ({
-  findEvmPublicClient: async (networkId: string) => ({
-    getGasPrice: () => mockGetGasPrice(networkId),
-  }),
+  findEvmPublicClient: (networkId: string) => mockFindEvmClient(networkId),
 }))
 
 vi.mock("@ui/state/chaindata", () => ({
@@ -357,6 +356,9 @@ beforeEach(async () => {
   mockGetStepTransaction.mockReset()
   mockPrepare.mockReset()
   mockGetGasPrice.mockReset().mockResolvedValue(1_000_000_000n)
+  mockFindEvmClient.mockReset().mockImplementation(async (networkId: string) => ({
+    getGasPrice: () => mockGetGasPrice(networkId),
+  }))
   mockGetToken$.mockClear()
   mockGetNetworksMapById$.mockReturnValue(of(networks))
   await lifiSwapModule.getFromAssets(signal)
@@ -571,6 +573,47 @@ describe("LI.FI gas", () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it("keeps LI.FI's gas cost when the network's client takes too long to find", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    try {
+      mockFindEvmClient.mockReturnValue(new Promise(() => {}))
+      const quotes = quotesFor([relayGas()])
+      await vi.advanceTimersByTimeAsync(2_000)
+      const [quote] = await quotes
+
+      expect(gasOf(quote)).toBe("0.008331")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("reads no gas price once the quote is cancelled", async () => {
+    const { promise: client, resolve: findClient } = Promise.withResolvers<unknown>()
+    mockFindEvmClient.mockReturnValue(client)
+    mockLifiGetRoutes.mockResolvedValueOnce({
+      routes: [relayGas()],
+      unavailableRoutes: { failed: [], filteredOut: [] },
+    } satisfies RoutesResponse)
+    const controller = new AbortController()
+    const quote = lifiSwapModule.getQuote(
+      {
+        fromTokenId: USDT_ID,
+        toTokenId: TRUMP_ID,
+        fromAmount: 100_000_000n,
+        fromAddress: ALICE,
+        toAddress: BOB,
+        input: "exact",
+      },
+      controller.signal
+    )
+    await vi.waitFor(() => expect(mockFindEvmClient).toHaveBeenCalled())
+    controller.abort()
+    findClient({ getGasPrice: () => mockGetGasPrice("1") })
+
+    await quote
+    expect(mockGetGasPrice).not.toHaveBeenCalled()
   })
 
   it("keeps LI.FI's gas cost when it is not a native amount of gas units", async () => {

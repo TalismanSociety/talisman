@@ -548,22 +548,28 @@ const GAS_PRICE_TIMEOUT_MS = 2_000
 const isPricedInGasUnits = (gas: lifiSdk.GasCost) =>
   gas.token.address === zeroAddress && /^\d+$/.test(gas.estimate) && BigInt(gas.estimate) > 0n
 
-const readGasPrice = async (env: SwapEnv, chainId: number, signal?: AbortSignal) => {
-  const client = await env.findEvmClient(String(chainId))
-  if (!client) return null
-  return new Promise<bigint | null>((resolve, reject) => {
-    const giveUp = () => resolve(null)
+const readGasPrice = (env: SwapEnv, chainId: number, signal?: AbortSignal) =>
+  new Promise<bigint | null>((resolve, reject) => {
+    let hasGivenUp = false
+    const giveUp = () => {
+      hasGivenUp = true
+      resolve(null)
+    }
+    if (signal?.aborted) {
+      giveUp()
+      return
+    }
     const timer = setTimeout(giveUp, GAS_PRICE_TIMEOUT_MS)
     signal?.addEventListener("abort", giveUp, { once: true })
-    client
-      .getGasPrice()
+    env
+      .findEvmClient(String(chainId))
+      .then((client) => (client && !hasGivenUp ? client.getGasPrice() : null))
       .then(resolve, reject)
       .finally(() => {
         clearTimeout(timer)
         signal?.removeEventListener("abort", giveUp)
       })
   })
-}
 
 /**
  * LI.FI prices gas on Ethereum well above the network's own price (35 gwei when the network asked 7),
