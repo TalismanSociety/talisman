@@ -1,90 +1,565 @@
-import type { IChainConnectorDot } from "@talismn/chain-connectors"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import log from "../../log"
 import type { FetchBalanceResults, TokensWithAddresses } from "../../types/IBalanceModule"
-import { fetchOwnedGammaDeposits, type GammaDeposit } from "./chain"
-import { getGammaSpendable } from "./deposits"
+import { fixtureHex } from "./__fixtures__"
+import {
+  type ChainDeposit,
+  fakeGammaChain,
+  fifteenGammaAccounts,
+  metadataAtVersion,
+} from "./__fixtures__/fakeGammaChain"
+import { getGammaBorrowed, getGammaDeposits } from "./deposits"
+import { getMiniMetadata } from "./getMiniMetadata"
 import { subscribeBalances } from "./subscribeBalances"
 
-vi.mock("./chain", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./chain")>()),
-  fetchOwnedGammaDeposits: vi.fn(),
+vi.mock("../../log", () => ({
+  default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }))
 
-const COLDKEY = "5Fo2v1deBHBzANPFNHf9rCYfGcgSLy8PbPJUg4vwqCN1wzG3"
+const miniMetadata = getMiniMetadata({
+  networkId: "bittensor",
+  specVersion: 498,
+  metadataRpc: fixtureHex("metadata-498.scale.gz"),
+})
 
-const depositsWithSpendable = (spendable: bigint): GammaDeposit[] => [
-  {
-    netuid: 25,
-    hotkey: "5ExmGpDd1cziNENNaogDUA6RCNUvtp3aGjag53KRGEUokHns",
-    balance: 154770370n,
-    spendable,
-    dailySpendCap: 154770370n,
-  },
-]
+const { accounts, funders, borrowers, apiKey, newKey, deposits } = fifteenGammaAccounts()
+const [f0, f1, f2, f3, f4] = funders
+const [b0, b1] = borrowers
 
-const connector = {
-  send: async (_networkId: string, method: string) => {
-    if (method === "chain_getBlockHash") return "0x01"
-    if (method === "state_getRuntimeVersion") return { specVersion: 497 }
-    throw new Error(`unexpected ${method}`)
-  },
-} as unknown as IChainConnectorDot
-
-const subscribe = () =>
-  subscribeBalances({
-    networkId: "bittensor",
+const subscribe = (
+  chain: ReturnType<typeof fakeGammaChain>,
+  { networkId = "bittensor", metadata = miniMetadata } = {}
+) => {
+  const emits: FetchBalanceResults[] = []
+  const subscription = subscribeBalances({
+    networkId,
     tokensWithAddresses: [
       [
         {
-          id: "bittensor:substrate-gamma:25",
+          id: `${networkId}:substrate-gamma:51`,
           type: "substrate-gamma",
           platform: "polkadot",
-          networkId: "bittensor",
-          netuid: 25,
+          networkId,
+          netuid: 51,
         } as TokensWithAddresses[number][0],
-        [COLDKEY],
+        accounts,
       ],
     ],
-    connector,
-    miniMetadata: {
-      id: "gamma-497",
-      source: "substrate-gamma",
-      chainId: "bittensor",
-      specVersion: 497,
-      version: "v16",
-      data: "0x00",
-      extra: null,
-    },
-  })
+    connector: chain.connector,
+    miniMetadata: { ...metadata, chainId: networkId },
+  }).subscribe((results) => emits.push(results))
+  return { emits, subscription }
+}
+
+const view = ({ success, errors }: FetchBalanceResults) => ({
+  balances: success.map((balance) => [
+    balance.address,
+    getGammaDeposits(balance).map(({ hotkey, balance, ownership }) => [hotkey, balance, ownership]),
+    getGammaBorrowed(balance)?.balance ?? null,
+  ]),
+  errors: errors.map(({ address, error }) => [address, error.message]),
+})
+
+const settle = async () => {
+  for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve))
+}
+const tick = async () => {
+  await vi.advanceTimersByTimeAsync(30_000)
+  await settle()
+}
+
+const withDeposit = (changed: ChainDeposit) =>
+  deposits.map((deposit) => (deposit.hotkey === changed.hotkey ? changed : deposit))
+const depositOn = (hotkey: string) => {
+  const deposit = deposits.find((d) => d.hotkey === hotkey)
+  if (!deposit) throw new Error(`no deposit on ${hotkey}`)
+  return deposit
+}
+
+const PIN = [["chain_getBlockHash"], ["state_getRuntimeVersion"], ["chain_getHeader", "at"]]
+const SUBSCRIBE = [["state_subscribeRuntimeVersion"], ...PIN]
+const UNSUBSCRIBE = [
+  ["state_unsubscribeRuntimeVersion"],
+  ["state_unsubscribeStorage"],
+  ["state_unsubscribeStorage"],
+]
+const stage1 = (addresses: string[]) => [
+  ...addresses.map((address) => `funded keys 51 ${address}`),
+  ...addresses.map((address) => `deposit 51 ${address}`),
+  ...addresses.map((address) => `held 51 ${address}`),
+]
+const owners = (...keys: string[]) => keys.map((key) => `owner ${key}`)
+const STAGE_2 = [`deposit 51 ${apiKey}`, ...owners(f0, b0, f1, apiKey, f2, f3, f4)]
+
+const BALANCES = [
+  [
+    f0,
+    [
+      [f0, 5n, "balance"],
+      [b0, 7n, "lent"],
+    ],
+    null,
+  ],
+  [
+    f1,
+    [
+      [f1, 5n, "balance"],
+      [apiKey, 9n, "lent"],
+    ],
+    null,
+  ],
+  [f2, [[f2, 5n, "balance"]], null],
+  [f3, [[f3, 5n, "balance"]], null],
+  [f4, [[f4, 5n, "balance"]], null],
+  [b0, [], 7n],
+  [b1, [], 7n],
+]
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] })
+  vi.mocked(log.warn).mockClear()
+})
+afterEach(() => vi.useRealTimers())
 
 describe("substrate-gamma subscribeBalances", () => {
-  beforeEach(() => vi.useFakeTimers())
-  afterEach(() => vi.useRealTimers())
+  it("emits the first snapshot of 15 accounts from two subscriptions, and sends nothing on a timer tick", async () => {
+    const chain = fakeGammaChain({ deposits })
+    const { emits, subscription } = subscribe(chain)
+    await settle()
 
-  it("polls every 30 s and emits only when a poll reads different deposits", async () => {
-    vi.mocked(fetchOwnedGammaDeposits)
-      .mockResolvedValueOnce(new Map([[COLDKEY, depositsWithSpendable(154770370n)]]))
-      .mockResolvedValueOnce(new Map([[COLDKEY, depositsWithSpendable(154770370n)]]))
-      .mockResolvedValueOnce(new Map([[COLDKEY, depositsWithSpendable(100000000n)]]))
+    expect(emits.map(view)).toEqual([{ balances: BALANCES, errors: [] }])
+    expect(chain.takeRequests()).toEqual([
+      ...SUBSCRIBE,
+      ["state_subscribeStorage", ...stage1(accounts)],
+      ["state_subscribeStorage", ...STAGE_2],
+    ])
 
-    const emits: FetchBalanceResults[] = []
-    const subscription = subscribe().subscribe((results) => emits.push(results))
-    const spendables = () => emits.map(({ success }) => success.map(getGammaSpendable))
+    await tick()
+    await tick()
+    expect(chain.takeRequests()).toEqual([])
+    expect(emits).toHaveLength(1)
 
-    await vi.advanceTimersByTimeAsync(0)
-    expect(spendables()).toEqual([[154770370n]])
+    subscription.unsubscribe()
+    await tick()
+    expect(chain.takeRequests()).toEqual(UNSUBSCRIBE)
+  })
 
-    await vi.advanceTimersByTimeAsync(29_999)
-    expect(vi.mocked(fetchOwnedGammaDeposits)).toHaveBeenCalledTimes(1)
+  it("sends nothing but the first subscription's request for accounts without gamma", async () => {
+    const chain = fakeGammaChain()
+    const { emits, subscription } = subscribe(chain)
+    await settle()
+    await tick()
 
-    await vi.advanceTimersByTimeAsync(1)
-    expect(vi.mocked(fetchOwnedGammaDeposits)).toHaveBeenCalledTimes(2)
-    expect(spendables()).toEqual([[154770370n]])
+    expect(emits.map(view)).toEqual([{ balances: [], errors: [] }])
+    expect(chain.takeRequests()).toEqual([
+      ...SUBSCRIBE,
+      ["state_subscribeStorage", ...stage1(accounts)],
+    ])
+    subscription.unsubscribe()
+  })
 
-    await vi.advanceTimersByTimeAsync(30_000)
-    expect(spendables()).toEqual([[154770370n], [100000000n]])
+  it("emits a spend on a borrowed key as the lender's deposit and the borrower's borrowed gamma at once, without a request", async () => {
+    const chain = fakeGammaChain({ deposits })
+    const { emits, subscription } = subscribe(chain)
+    await settle()
+    chain.takeRequests()
 
+    chain.set({ deposits: withDeposit({ ...depositOn(b0), balance: 6n }) })
+    await settle()
+
+    expect(chain.takeRequests()).toEqual([])
+    expect(emits.map(view).at(-1)?.balances).toEqual([
+      [
+        f0,
+        [
+          [f0, 5n, "balance"],
+          [b0, 6n, "lent"],
+        ],
+        null,
+      ],
+      ...BALANCES.slice(1, 5),
+      [b0, [], 6n],
+      BALANCES[6],
+    ])
+    expect(emits).toHaveLength(2)
+    subscription.unsubscribe()
+  })
+
+  it("emits a lender's top-up of a key outside the request without a request", async () => {
+    const chain = fakeGammaChain({ deposits })
+    const { emits, subscription } = subscribe(chain)
+    await settle()
+    chain.takeRequests()
+
+    chain.set({ deposits: withDeposit({ ...depositOn(apiKey), balance: 12n }) })
+    await settle()
+
+    expect(chain.takeRequests()).toEqual([])
+    expect(emits.map(view).at(-1)?.balances[1]).toEqual([
+      f1,
+      [
+        [f1, 5n, "balance"],
+        [apiKey, 12n, "lent"],
+      ],
+      null,
+    ])
+    subscription.unsubscribe()
+  })
+
+  it("subscribes to the new key when a funder opens a deposit, and emits it once its owner is read", async () => {
+    const chain = fakeGammaChain({ deposits })
+    const { emits, subscription } = subscribe(chain)
+    await settle()
+    chain.takeRequests()
+
+    chain.set({
+      deposits: [...deposits, { netuid: 51, hotkey: newKey, coldkey: f2, balance: 3n }],
+    })
+    await settle()
+
+    expect(chain.takeRequests()).toEqual([
+      [
+        "state_subscribeStorage",
+        `deposit 51 ${apiKey}`,
+        `deposit 51 ${newKey}`,
+        ...owners(f0, b0, f1, apiKey, f2, newKey, f3, f4),
+      ],
+      ["state_unsubscribeStorage"],
+    ])
+    expect(emits.map(view).at(-1)?.balances[2]).toEqual([
+      f2,
+      [
+        [f2, 5n, "balance"],
+        [newKey, 3n, "lent"],
+      ],
+      null,
+    ])
+    expect(emits).toHaveLength(2)
+    subscription.unsubscribe()
+  })
+
+  it("unsubscribes from the closed key and drops its deposit when a funder closes it", async () => {
+    const chain = fakeGammaChain({ deposits })
+    const { emits, subscription } = subscribe(chain)
+    await settle()
+    chain.takeRequests()
+
+    chain.set({ deposits: deposits.filter(({ hotkey }) => hotkey !== apiKey) })
+    await settle()
+
+    expect(chain.takeRequests()).toEqual([
+      ["state_subscribeStorage", ...owners(f0, b0, f1, f2, f3, f4)],
+      ["state_unsubscribeStorage"],
+    ])
+    expect(emits.map(view).at(-1)?.balances[1]).toEqual([f1, [[f1, 5n, "balance"]], null])
+    expect(emits).toHaveLength(2)
+    subscription.unsubscribe()
+  })
+
+  it("emits a deposit as balance when its key gets linked to the funder, without a request", async () => {
+    const chain = fakeGammaChain({ deposits })
+    const { emits, subscription } = subscribe(chain)
+    await settle()
+    chain.takeRequests()
+
+    chain.set({ owners: { [apiKey]: f1 } })
+    await settle()
+
+    expect(emits.map(view).at(-1)?.balances[1]).toEqual([
+      f1,
+      [
+        [f1, 5n, "balance"],
+        [apiKey, 9n, "balance"],
+      ],
+      null,
+    ])
+    expect(chain.takeRequests()).toEqual([])
+    subscription.unsubscribe()
+  })
+
+  it("emits a borrowed-only balance when it appears and when the lender takes it back, without a request", async () => {
+    const withoutB1 = deposits.filter(({ hotkey }) => hotkey !== b1)
+    const chain = fakeGammaChain({ deposits: withoutB1 })
+    const { emits, subscription } = subscribe(chain)
+    await settle()
+    chain.takeRequests()
+
+    chain.set({ deposits })
+    await settle()
+    chain.set({ deposits: withoutB1 })
+    await settle()
+
+    expect(emits.map((results) => view(results).balances.at(-1))).toEqual([
+      [b0, [], 7n],
+      [b1, [], 7n],
+      [b0, [], 7n],
+    ])
+    expect(chain.takeRequests()).toEqual([])
+    subscription.unsubscribe()
+  })
+
+  it("emits held gamma when it arrives and when it is spent, without a request", async () => {
+    const chain = fakeGammaChain({ deposits })
+    const { emits, subscription } = subscribe(chain)
+    await settle()
+    chain.takeRequests()
+
+    chain.set({ held: { [`51:${f2}`]: 400000000n, [`51:${accounts[14]}`]: 100000000n } })
+    await settle()
+    chain.set({ held: { [`51:${f2}`]: 150000000n } })
+    await settle()
+
+    const heldOf = ({ success }: FetchBalanceResults) =>
+      success.flatMap(({ address, values }) =>
+        (values ?? []).flatMap(({ type, amount }) => (type === "free" ? [[address, amount]] : []))
+      )
+    expect(emits.map(heldOf)).toEqual([
+      [],
+      [
+        [f2, "400000000"],
+        [accounts[14], "100000000"],
+      ],
+      [[f2, "150000000"]],
+    ])
+    expect(chain.takeRequests()).toEqual([])
+    subscription.unsubscribe()
+  })
+
+  it("sends nothing when a reconnected endpoint pushes every value again", async () => {
+    const chain = fakeGammaChain({ deposits })
+    const { emits, subscription } = subscribe(chain)
+    await settle()
+    chain.takeRequests()
+
+    chain.reconnect()
+    await settle()
+
+    expect(chain.takeRequests()).toEqual([])
+    expect(emits).toHaveLength(1)
+    subscription.unsubscribe()
+  })
+})
+
+describe("substrate-gamma subscribeBalances refill", () => {
+  /** f0's own deposit, capped at 1 TAO a day, that held 0.2 TAO of allowance at block 1000 */
+  const capped = (bucket: [bigint, bigint]): ChainDeposit => ({
+    ...depositOn(f0),
+    balance: 5000000000n,
+    cap: 1000000000n,
+    bucket,
+  })
+  const spendables = (emits: FetchBalanceResults[]) =>
+    emits.map(
+      ({ success }) =>
+        success.flatMap((balance) => getGammaDeposits(balance)).find(({ hotkey }) => hotkey === f0)
+          ?.spendable
+    )
+
+  it("fetches the block number on each tick while a deposit refills, and stops once it is full", async () => {
+    const chain = fakeGammaChain({
+      deposits: withDeposit(capped([200000000n, 1000n])),
+      blockNumber: 1000n,
+    })
+    const { emits, subscription } = subscribe(chain)
+    await settle()
+    chain.takeRequests()
+
+    chain.set({ blockNumber: 4600n })
+    await tick()
+    chain.set({ blockNumber: 9000n })
+    await tick()
+    await tick()
+
+    expect(spendables(emits)).toEqual([200000000n, 700000000n, 1000000000n])
+    expect(chain.takeRequests()).toEqual([["chain_getHeader"], ["chain_getHeader"]])
+    subscription.unsubscribe()
+  })
+
+  it("starts fetching the block number when a spend leaves a full deposit refilling", async () => {
+    const chain = fakeGammaChain({
+      deposits: withDeposit(capped([1000000000n, 1000n])),
+      blockNumber: 1000n,
+    })
+    const { emits, subscription } = subscribe(chain)
+    await settle()
+    await tick()
+    chain.takeRequests()
+
+    chain.set({ deposits: withDeposit(capped([0n, 1000n])), blockNumber: 1720n })
+    await settle()
+    await tick()
+
+    expect(spendables(emits)).toEqual([1000000000n, 0n, 100000000n])
+    expect(chain.takeRequests()).toEqual([["chain_getHeader"]])
+    subscription.unsubscribe()
+  })
+
+  it("keeps the last block number and warns when fetching it fails, and fetches it on the next tick", async () => {
+    const chain = fakeGammaChain({
+      deposits: withDeposit(capped([200000000n, 1000n])),
+      blockNumber: 1000n,
+    })
+    const { emits, subscription } = subscribe(chain)
+    await settle()
+    chain.failOn(([method]) => method === "chain_getHeader")
+    chain.set({ blockNumber: 4600n })
+    await tick()
+
+    expect(spendables(emits)).toEqual([200000000n])
+    expect(vi.mocked(log.warn).mock.calls).toEqual([
+      ["Failed to fetch the block number of bittensor", { err: new Error("rpc down") }],
+    ])
+
+    chain.failOn(() => false)
+    await tick()
+    expect(spendables(emits)).toEqual([200000000n, 700000000n])
+    subscription.unsubscribe()
+  })
+})
+
+describe("substrate-gamma subscribeBalances runtime upgrade", () => {
+  it("pins the upgraded spec's block and metadata as soon as the chain pushes it, without a timer", async () => {
+    const chain = fakeGammaChain({
+      deposits: withDeposit({
+        ...depositOn(f0),
+        balance: 5000000000n,
+        cap: 1000000000n,
+        bucket: [200000000n, 1000n],
+      }),
+      blockNumber: 1000n,
+      specVersion: 497,
+      metadata: () => metadataAtVersion("metadata-498.scale.gz"),
+    })
+    const { emits, subscription } = subscribe(chain, {
+      networkId: "upgrading",
+      metadata: { ...miniMetadata, specVersion: 497 },
+    })
+    await settle()
+    chain.takeRequests()
+
+    chain.set({ specVersion: 498, blockNumber: 4600n })
+    await settle()
+
+    expect(
+      emits.map(({ success }) =>
+        success.flatMap(getGammaDeposits).map(({ hotkey, spendable }) => [hotkey, spendable])
+      )
+    ).toEqual([
+      [
+        [f0, 200000000n],
+        [b0, 7n],
+        [f1, 5n],
+        [apiKey, 9n],
+        [f2, 5n],
+        [f3, 5n],
+        [f4, 5n],
+      ],
+      [
+        [f0, 700000000n],
+        [b0, 7n],
+        [f1, 5n],
+        [apiKey, 9n],
+        [f2, 5n],
+        [f3, 5n],
+        [f4, 5n],
+      ],
+    ])
+    expect(chain.takeRequests()).toEqual([
+      ...PIN,
+      ["Metadata_metadata_at_version"],
+      ["state_subscribeStorage", ...stage1(accounts)],
+      ["state_unsubscribeStorage"],
+      ["state_unsubscribeStorage"],
+      ["state_subscribeStorage", ...STAGE_2],
+    ])
+    subscription.unsubscribe()
+  })
+})
+
+describe("substrate-gamma subscribeBalances recovery", () => {
+  it("reports every pair as failed when a subscription fails, and subscribes again 30 s later", async () => {
+    const chain = fakeGammaChain({ deposits })
+    const { emits, subscription } = subscribe(chain)
+    await settle()
+    chain.takeRequests()
+
+    chain.failSubscriptions(new Error("endpoint lost"))
+    await settle()
+
+    expect(view(emits[1])).toEqual({
+      balances: [],
+      errors: accounts.map((account) => [
+        account,
+        "Failed to fetch substrate-gamma balances on bittensor",
+      ]),
+    })
+    expect(chain.takeRequests()).toEqual(UNSUBSCRIBE)
+
+    await tick()
+
+    expect(emits.map(view).slice(2)).toEqual([{ balances: BALANCES, errors: [] }])
+    expect(chain.takeRequests()).toEqual([
+      ...SUBSCRIBE,
+      ["state_subscribeStorage", ...stage1(accounts)],
+      ["state_subscribeStorage", ...STAGE_2],
+    ])
+    subscription.unsubscribe()
+  })
+
+  it("reports every pair as failed when the second subscription fails, and subscribes again 30 s later", async () => {
+    const chain = fakeGammaChain({ deposits })
+    const { emits, subscription } = subscribe(chain)
+    await settle()
+    chain.takeRequests()
+
+    chain.failSubscriptions(new Error("endpoint lost"), (words) => words.startsWith("owner"))
+    await settle()
+    await tick()
+
+    expect(emits.map(view).slice(1)).toEqual([
+      {
+        balances: [],
+        errors: accounts.map((account) => [
+          account,
+          "Failed to fetch substrate-gamma balances on bittensor",
+        ]),
+      },
+      { balances: BALANCES, errors: [] },
+    ])
+    expect(chain.takeRequests()).toEqual([
+      ...UNSUBSCRIBE,
+      ...SUBSCRIBE,
+      ["state_subscribeStorage", ...stage1(accounts)],
+      ["state_subscribeStorage", ...STAGE_2],
+    ])
+    subscription.unsubscribe()
+  })
+
+  it("reports every pair as failed while the chain has no gamma support, and asks again every 30 s", async () => {
+    const chain = fakeGammaChain({ deposits })
+    const { emits, subscription } = subscribe(chain, {
+      networkId: "no-gamma-sub",
+      metadata: { ...miniMetadata, data: null },
+    })
+    await settle()
+    await tick()
+
+    expect(emits.map(view)).toEqual([
+      {
+        balances: [],
+        errors: accounts.map((account) => [
+          account,
+          "Spec 498 of no-gamma-sub has no substrate-gamma support",
+        ]),
+      },
+    ])
+    expect(chain.takeRequests()).toEqual([
+      ...SUBSCRIBE,
+      ["state_unsubscribeRuntimeVersion"],
+      ...SUBSCRIBE,
+      ["state_unsubscribeRuntimeVersion"],
+    ])
     subscription.unsubscribe()
   })
 })

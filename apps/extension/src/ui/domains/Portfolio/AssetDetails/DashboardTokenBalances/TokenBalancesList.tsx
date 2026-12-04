@@ -9,12 +9,14 @@ import { BondButton } from "@ui/domains/Staking/Bond/BondButton"
 import type { BalancesStatus } from "@ui/hooks/useBalancesStatus"
 import { useNetworkById } from "@ui/state/chaindata"
 import { cn } from "@ui/util/cn"
+import type BigNumber from "bignumber.js"
 import { type ReactNode, Suspense } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { BalanceSummary } from "../../useTokenBalancesSummary"
+import { type BalanceSummary, showsAvailable } from "../../useTokenBalancesSummary"
 import { BittensorUnstakeButton } from "../BittensorUnstakeButton"
 import { CopyAddressButton } from "../CopyAddressButton"
+import { GammaSubtotals } from "../GammaDepositSummary"
 import { SendFundsTokenButton } from "../SendFundsTokenButton"
 import { TokenContextMenu } from "../TokenContextMenu"
 import { BittensorValidatorName } from "./BittensorValidatorName"
@@ -25,6 +27,8 @@ type TokenBalancesListProps = {
   balances: Balances
   detailRowsLength: number
   chainOrNetworkId: string
+  gammaLent: BigNumber | null
+  gammaBorrowed: BigNumber | null
   summary: BalanceSummary
   status: BalancesStatus
   children: ReactNode
@@ -37,6 +41,8 @@ export const TokenBalancesList = ({
   balances,
   detailRowsLength,
   chainOrNetworkId,
+  gammaLent,
+  gammaBorrowed,
   summary,
   status,
   children,
@@ -46,6 +52,8 @@ export const TokenBalancesList = ({
   const network = useNetworkById(chainOrNetworkId)
 
   if (!token) return null
+
+  const isGammaCredit = token.type === "substrate-gamma"
 
   return (
     <div className="mb-8">
@@ -96,6 +104,7 @@ export const TokenBalancesList = ({
                 )}
               </span>
             </div>
+            <GammaSubtotals lent={gammaLent} borrowed={gammaBorrowed} symbol={symbol} />
           </div>
         </div>
         <div>
@@ -105,7 +114,7 @@ export const TokenBalancesList = ({
             tokens={summary.lockedTokens}
             fiat={summary.lockedFiat}
             symbol={symbol}
-            tooltip={t("Total Locked Balance")}
+            tooltip={isGammaCredit ? t("Credits") : t("Total Locked Balance")}
             balancesStatus={status}
             className={cn(status.status === "fetching" && "animate-pulse transition-opacity")}
           />
@@ -115,6 +124,7 @@ export const TokenBalancesList = ({
             <BondButton balances={balances} />
           </div>
           <AssetBalanceCellValue
+            render={showsAvailable(token, summary)}
             tokens={summary.availableTokens}
             fiat={summary.availableFiat}
             symbol={symbol}

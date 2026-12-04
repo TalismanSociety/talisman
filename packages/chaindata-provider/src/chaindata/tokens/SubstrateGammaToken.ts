@@ -16,6 +16,8 @@ export const SubGammaTokenSchema = TokenBaseSchema.extend({
   platform: z.literal("polkadot"),
   netuid: z.number().int().nonnegative(),
   subnetName: z.string().optional(),
+  /** the subnet's alpha symbol; `symbol` adds `SN<netuid>` so gamma never shares an alpha asset page */
+  subnetSymbol: z.string().optional(),
   isTransferable: z.boolean().default(false),
 })
 export type SubGammaToken = z.infer<typeof SubGammaTokenSchema>

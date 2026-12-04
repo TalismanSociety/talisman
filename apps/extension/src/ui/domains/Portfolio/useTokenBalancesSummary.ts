@@ -17,6 +17,10 @@ export type BalanceSummary = {
   availableFiat: number | null
 }
 
+/** Gamma credits sit in deposits, shown as locked; only gamma held at no key is available. */
+export const showsAvailable = (token: Token | undefined, { availableTokens }: BalanceSummary) =>
+  token?.type !== "substrate-gamma" || availableTokens.gt(0)
+
 const DEFAULT_SUMMARY: BalanceSummary = {
   totalTokens: BigNumber(0),
   totalFiat: null,
