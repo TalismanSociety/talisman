@@ -1,3 +1,4 @@
+import type { Token } from "@talismn/chaindata-provider"
 import type { ScaleApi } from "@talismn/sapi"
 import { useQuery } from "@tanstack/react-query"
 import { getRegistrationDeposit } from "@ui/domains/Account/BittensorRegistration/registerTx"
@@ -17,14 +18,20 @@ const MAX_RETRIES = 3
 
 export const useRecipientRegistration = (
   sapi: ScaleApi | null | undefined,
-  recipient: ReceivingRecipient | null | undefined
+  recipient: ReceivingRecipient | null | undefined,
+  tokenType: Token["type"] | undefined
 ) => {
   const { t } = useTranslation()
 
   return useQuery({
-    queryKey: ["recipientRegistration", sapi?.id, recipient?.receivingAddress],
+    queryKey: ["recipientRegistration", sapi?.id, recipient?.receivingAddress, tokenType],
     queryFn: async (): Promise<RecipientRegistration | null> => {
       if (!sapi || !recipient) return null
+
+      if (tokenType !== "substrate-native")
+        throw new RecipientRefusedError(
+          t("Only {{symbol}} can be sent to a receiving address", { symbol: "TAO" })
+        )
 
       if (!sapi.hasConstant("HashedAccounts", "RegistrationDeposit"))
         throw new RecipientRefusedError(t("This network doesn't support receiving addresses"))

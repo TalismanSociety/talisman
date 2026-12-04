@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   transferable: 0n,
   record: null as unknown,
   enabled: true,
+  tokenType: "substrate-native",
 }))
 
 vi.mock("@common/log", () => ({ log: { debug: vi.fn(), error: vi.fn() } }))
@@ -35,7 +36,7 @@ vi.mock("@ui/state/chaindata", () => ({
   useToken: () => ({
     id: "tao",
     platform: "polkadot",
-    type: "substrate-native",
+    type: state.tokenType,
     networkId: "bittensor-testnet",
     existentialDeposit: String(EXISTENTIAL_DEPOSIT),
   }),
@@ -126,6 +127,20 @@ beforeEach(() => {
   state.transferable = 1_000_000_000n
   state.record = null
   state.enabled = true
+  state.tokenType = "substrate-native"
+})
+
+describe("sending another token to a receiving address", () => {
+  it("refuses at once without quoting a deposit", async () => {
+    state.tokenType = "substrate-dtao"
+    const { result } = render()
+
+    await waitFor(() =>
+      expect(String(result.current?.error)).toContain("Only TAO can be sent to a receiving address")
+    )
+    expect(result.current?.registrationDeposit).toBeNull()
+    expect(result.current?.payload).toBeUndefined()
+  })
 })
 
 describe("sending to an unregistered receiving address", () => {
