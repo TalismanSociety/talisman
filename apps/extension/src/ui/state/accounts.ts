@@ -32,7 +32,8 @@ export const [useAccountsCatalog] = bind(accountsCatalog$)
 export const accountsMap$ = accounts$.pipe(
   map((accounts) =>
     Object.fromEntries(accounts.map((account) => [normalizeAddress(account.address), account]))
-  )
+  ),
+  shareReplay({ bufferSize: 1, refCount: true })
 )
 
 export const [useAccountsMap] = bind(accountsMap$)
