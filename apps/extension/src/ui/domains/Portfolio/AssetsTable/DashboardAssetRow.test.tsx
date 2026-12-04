@@ -17,7 +17,7 @@ const token: SubGammaToken = {
   platform: "polkadot",
   networkId: "bittensor",
   netuid: 53,
-  symbol: "γSN53",
+  symbol: "بSN53",
   name: "SN53 credits",
   decimals: 9,
   isDefault: true,
@@ -59,19 +59,19 @@ vi.mock("../usePortfolioEarnButton", () => ({
 vi.mock("./usePortfolioNetworkIds", () => ({ usePortfolioNetworkIds: () => [] }))
 vi.mock("@ui/domains/Asset/AssetPrice", () => ({ AssetPrice: () => null }))
 vi.mock("../../Asset/TokenLogo", () => ({ TokenLogo: () => null }))
-vi.mock("@ui/domains/Asset/TokenDisplaySymbol", () => ({ TokenDisplaySymbol: () => "γSN53" }))
+vi.mock("@ui/domains/Asset/TokenDisplaySymbol", () => ({ TokenDisplaySymbol: () => "بSN53" }))
 
 const textOf = (element: Element) => element.textContent?.replaceAll("‎", "")
 
 describe("DashboardAssetRow for gamma credits", () => {
   it.each([
-    ["held gamma alone as available", [HELD], ["", "0.3 γSN53A$0.45"]],
+    ["held gamma alone as available", [HELD], ["", "0.3 بSN53A$0.45"]],
     [
       "held gamma as available beside a deposit as credits",
       [DEPOSIT, HELD],
-      ["0.1548 γSN53A$0.23", "0.3 γSN53A$0.45"],
+      ["0.1548 بSN53A$0.23", "0.3 بSN53A$0.45"],
     ],
-    ["a deposit alone as credits, with no available amount", [DEPOSIT], ["0.1548 γSN53A$0.23", ""]],
+    ["a deposit alone as credits, with no available amount", [DEPOSIT], ["0.1548 بSN53A$0.23", ""]],
   ])("shows %s", async (_, values, cells) => {
     const balances = new Balances([
       new Balance(

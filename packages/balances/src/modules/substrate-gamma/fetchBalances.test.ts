@@ -53,7 +53,7 @@ const gammaToken = (networkId: string, netuid: number) =>
     platform: "polkadot",
     networkId,
     netuid,
-    symbol: `γSN${netuid}`,
+    symbol: `بSN${netuid}`,
     decimals: 9,
     isTransferable: false,
   }) as TokensWithAddresses[number][0]

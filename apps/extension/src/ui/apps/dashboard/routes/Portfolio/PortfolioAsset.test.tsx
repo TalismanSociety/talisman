@@ -19,7 +19,7 @@ const token: SubGammaToken = {
   platform: "polkadot",
   networkId: "bittensor",
   netuid: 53,
-  symbol: "γSN53",
+  symbol: "بSN53",
   name: "SN53 credits",
   decimals: 9,
   isDefault: true,
@@ -83,16 +83,16 @@ const textOf = (element: Element) => element.textContent?.replaceAll("‎", "")
 
 describe("dashboard PortfolioAsset header for gamma credits", () => {
   it.each([
-    ["held gamma alone as available", [HELD], ["Credits0 γSN53A$0.00", "Available0.3 γSN53A$0.45"]],
+    ["held gamma alone as available", [HELD], ["Credits0 بSN53A$0.00", "Available0.3 بSN53A$0.45"]],
     [
       "held gamma as available beside a deposit as credits",
       [DEPOSIT, HELD],
-      ["Credits0.1548 γSN53A$0.23", "Available0.3 γSN53A$0.45"],
+      ["Credits0.1548 بSN53A$0.23", "Available0.3 بSN53A$0.45"],
     ],
     [
       "a deposit alone as credits, with no available amount",
       [DEPOSIT],
-      ["Credits0.1548 γSN53A$0.23", ""],
+      ["Credits0.1548 بSN53A$0.23", ""],
     ],
   ])("shows %s", async (_, values, cells) => {
     portfolio.allBalances = new Balances([
@@ -113,7 +113,7 @@ describe("dashboard PortfolioAsset header for gamma credits", () => {
     ])
 
     render(
-      <MemoryRouter initialEntries={["/γSN53"]}>
+      <MemoryRouter initialEntries={["/بSN53"]}>
         <Routes>
           <Route path=":symbol" element={<PortfolioAsset />} />
         </Routes>

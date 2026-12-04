@@ -32,7 +32,7 @@ const gamma = {
   platform: "polkadot",
   networkId: "bittensor",
   netuid: 25,
-  symbol: "γSN25",
+  symbol: "אSN25",
   decimals: 9,
   isDefault: true,
   isTransferable: false,

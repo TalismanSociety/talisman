@@ -28,7 +28,7 @@ vi.mock("../../../rpcs/chaindata", () => ({
         platform: "polkadot",
         networkId: "bittensor",
         netuid: 51,
-        symbol: "γSN51",
+        symbol: "تSN51",
         decimals: 9,
       },
     }),

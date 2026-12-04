@@ -55,10 +55,18 @@ const stubConnector = () => {
 describe("substrate-gamma fetchTokens", () => {
   it("publishes enabled subnets and subnets holding deposits from one read of each", async () => {
     vi.mocked(fetchRuntimeCallResult).mockResolvedValue([
-      { netuid: 25, subnet_identity: { subnet_name: new TextEncoder().encode("Mainframe") } },
-      { netuid: 30, subnet_identity: { subnet_name: new TextEncoder().encode("Bettensor") } },
+      {
+        netuid: 25,
+        token_symbol: [...new TextEncoder().encode("ש")],
+        subnet_identity: { subnet_name: new TextEncoder().encode("Mainframe") },
+      },
+      {
+        netuid: 30,
+        token_symbol: [...new TextEncoder().encode("ϟ")],
+        subnet_identity: { subnet_name: new TextEncoder().encode("Bettensor") },
+      },
       null,
-      { netuid: 51, subnet_identity: undefined },
+      { netuid: 51, token_symbol: [...new TextEncoder().encode("ه")], subnet_identity: undefined },
     ])
     const { connector, sent } = stubConnector()
 
@@ -78,10 +86,11 @@ describe("substrate-gamma fetchTokens", () => {
         networkId: "bittensor",
         netuid: 25,
         isDefault: true,
-        symbol: "γSN25",
+        symbol: "שSN25",
         decimals: 9,
         name: "SN25 Mainframe credits",
         subnetName: "Mainframe",
+        subnetSymbol: "ש",
         isTransferable: false,
         logo: "https://example.com/sn25.svg",
       },
@@ -92,9 +101,10 @@ describe("substrate-gamma fetchTokens", () => {
         networkId: "bittensor",
         netuid: 51,
         isDefault: true,
-        symbol: "γSN51",
+        symbol: "هSN51",
         decimals: 9,
         name: "SN51 credits",
+        subnetSymbol: "ه",
         isTransferable: false,
       },
     ])

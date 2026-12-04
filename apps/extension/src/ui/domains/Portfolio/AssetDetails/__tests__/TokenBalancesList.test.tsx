@@ -26,7 +26,7 @@ const token: SubGammaToken = {
   networkId: "bittensor",
   netuid: 53,
   subnetName: "engy",
-  symbol: "γSN53",
+  symbol: "بSN53",
   name: "SN53 engy credits",
   decimals: 9,
   isDefault: true,
@@ -154,12 +154,12 @@ describe.each([
     const { container } = render(<View tokenId={token.id} balances={balances} />)
 
     const pausedRow = rowTextOf("5DbyUg…JCP5Ck")
-    expect(pausedRow).toContain("Spendable 0 γSN53")
+    expect(pausedRow).toContain("Spendable 0 بSN53")
     expect(pausedRow).toContain("Paused")
     expect(pausedRow).not.toContain("No cap")
 
     const openRow = rowTextOf("5ExmGp…UokHns")
-    expect(openRow).toContain("Spendable 0.1548 γSN53")
+    expect(openRow).toContain("Spendable 0.1548 بSN53")
     expect(openRow).toContain("No cap")
     expect(openRow).not.toContain("Paused")
 
@@ -183,7 +183,7 @@ describe.each([
     expect(rowTextOf("5DbyUg…JCP5Ck")).toContain("Lent")
     expect(rowTextOf("5ExmGp…UokHns")).not.toContain("Lent")
     const header = screen.getByText("SN53 engy credits").parentElement?.parentElement
-    expect(header && textOf(header)).toContain("Lent 3,506 γSN53")
+    expect(header && textOf(header)).toContain("Lent 3,506 بSN53")
     expect(header && textOf(header)).not.toContain("Borrowed")
 
     const [tag] = screen.getAllByRole("button", { name: "Lent" })
@@ -204,9 +204,9 @@ describe.each([
     const row = rowTextOf("5F4oDY…KmgvT6")
     expect(row).toContain("Lender")
     expect(row).toContain("Borrowed")
-    expect(row).toContain("Spendable 0.1981 γSN53")
+    expect(row).toContain("Spendable 0.1981 بSN53")
     const header = screen.getByText("SN53 engy credits").parentElement?.parentElement
-    expect(header && textOf(header)).toContain("Borrowed 0.1981 γSN53")
+    expect(header && textOf(header)).toContain("Borrowed 0.1981 بSN53")
     expect(header && textOf(header)).not.toContain("Lent")
     await waitFor(() => expect(fiatTextsIn(container)).toEqual(["A$0.30"]))
 
@@ -272,16 +272,16 @@ describe("dashboard TokenBalancesList header for gamma credits", () => {
   const OWN_DEPOSIT = deposit(OPEN_HOTKEY, "154770370", "154770370", null)
 
   it.each([
-    ["held gamma alone as available", [held("300000000")], ["", "0.3 γSN53A$0.45"]],
+    ["held gamma alone as available", [held("300000000")], ["", "0.3 بSN53A$0.45"]],
     [
       "held gamma as available beside deposits as credits",
       [OWN_DEPOSIT, held("300000000")],
-      ["0.1548 γSN53A$0.23", "0.3 γSN53A$0.45"],
+      ["0.1548 بSN53A$0.23", "0.3 بSN53A$0.45"],
     ],
     [
       "deposits alone as credits, with no available cell",
       [OWN_DEPOSIT],
-      ["0.1548 γSN53A$0.23", ""],
+      ["0.1548 بSN53A$0.23", ""],
     ],
   ])("shows %s", async (_, values, cells) => {
     render(<TokenBalances tokenId={token.id} balances={toBalances(values)} />)

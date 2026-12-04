@@ -8,17 +8,21 @@ import type { IBalanceModule } from "../../types/IBalanceModule"
 import { fetchGammaSubnets, type GammaSubnet } from "./chain"
 import { MODULE_TYPE, PLATFORM, type SubGammaTokenConfig } from "./config"
 
-const toGammaToken = (networkId: string, { netuid, subnetName }: GammaSubnet): SubGammaToken => ({
+const toGammaToken = (
+  networkId: string,
+  { netuid, subnetName, subnetSymbol }: GammaSubnet
+): SubGammaToken => ({
   id: subGammaTokenId(networkId, netuid),
   type: MODULE_TYPE,
   platform: PLATFORM,
   networkId,
   netuid,
   isDefault: true,
-  symbol: `γSN${netuid}`,
+  symbol: `${subnetSymbol ?? ""}SN${netuid}`,
   decimals: 9,
   name: subnetName ? `SN${netuid} ${subnetName} credits` : `SN${netuid} credits`,
   ...(subnetName && { subnetName }),
+  ...(subnetSymbol && { subnetSymbol }),
   isTransferable: false,
 })
 

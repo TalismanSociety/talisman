@@ -115,18 +115,19 @@ export const compactGammaMetadata = ({
   return encodeMetadata(metadata)
 }
 
-export type GammaSubnet = { netuid: number; subnetName?: string }
+export type GammaSubnet = { netuid: number; subnetName?: string; subnetSymbol?: string }
 
 const DynamicInfosSchema = z.array(
   z
     .object({
       netuid: z.number(),
+      token_symbol: z.array(z.number().int().min(0).max(255)),
       subnet_identity: z.object({ subnet_name: z.instanceof(Uint8Array) }).optional(),
     })
     .nullable()
 )
 
-const fetchSubnetNames = async (
+const fetchSubnetIdentities = async (
   connector: IChainConnectorDot,
   networkId: string,
   metadataRpc: `0x${string}`
@@ -148,8 +149,15 @@ const fetchSubnetNames = async (
 
   return new Map(
     parsed.data.flatMap((info) => {
-      const subnetName = info?.subnet_identity && Binary.toText(info.subnet_identity.subnet_name)
-      return info && subnetName ? [[info.netuid, subnetName] as const] : []
+      if (!info) return []
+      const subnetName = info.subnet_identity && Binary.toText(info.subnet_identity.subnet_name)
+      const subnetSymbol = new TextDecoder().decode(Uint8Array.from(info.token_symbol))
+      return [
+        [
+          info.netuid,
+          { ...(subnetName && { subnetName }), ...(subnetSymbol && { subnetSymbol }) },
+        ] as const,
+      ]
     })
   )
 }
@@ -168,10 +176,10 @@ export const fetchGammaSubnets = async ({
   const depositsStorage = builder.buildStorage(PALLET, GAMMA_DEPOSITS)
   const send = (method: string, params: unknown[]) => connector.send(networkId, method, params)
 
-  const [enabledKeys, depositKeys, subnetNames] = await Promise.all([
+  const [enabledKeys, depositKeys, identities] = await Promise.all([
     fetchStorageKeysPaged(send, getStorageKeyPrefix(PALLET, SUBNET_GAMMA_ENABLED)),
     fetchStorageKeysPaged(send, getStorageKeyPrefix(PALLET, GAMMA_DEPOSITS)),
-    fetchSubnetNames(connector, networkId, metadataRpc),
+    fetchSubnetIdentities(connector, networkId, metadataRpc),
   ])
   const enabledValues = enabledKeys.length ? await queryStorageAt(send, enabledKeys) : new Map()
 
@@ -185,10 +193,5 @@ export const fetchGammaSubnets = async ({
     ...depositKeys.map((key) => (depositsStorage.keys.dec(key) as [number, string])[0]),
   ])
 
-  return [...netuids]
-    .sort((a, b) => a - b)
-    .map((netuid) => {
-      const subnetName = subnetNames.get(netuid)
-      return subnetName ? { netuid, subnetName } : { netuid }
-    })
+  return [...netuids].sort((a, b) => a - b).map((netuid) => ({ netuid, ...identities.get(netuid) }))
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { symbolForAnalytics } from "./schema"
 
 describe("symbolForAnalytics", () => {
-  it.each(["γSN0", "γSN25", "γSN128"])("keeps the gamma credit symbol %s", (symbol) => {
+  it.each(["αSN1", "אSN25", "නSN128"])("keeps the gamma credit symbol %s", (symbol) => {
     expect(symbolForAnalytics(symbol)).toBe(symbol)
   })
 

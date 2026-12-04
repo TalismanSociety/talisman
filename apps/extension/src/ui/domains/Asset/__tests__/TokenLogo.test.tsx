@@ -11,7 +11,7 @@ const token: SubGammaToken = {
   networkId: "bittensor",
   netuid: 53,
   subnetName: "engy",
-  symbol: "γSN53",
+  symbol: "بSN53",
   name: "SN53 engy credits",
   decimals: 9,
   isDefault: true,
