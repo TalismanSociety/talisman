@@ -1,4 +1,5 @@
 import { ed25519, ristretto255 } from "@noble/curves/ed25519.js"
+import { equalBytes } from "@noble/curves/utils.js"
 import { blake2b } from "@noble/hashes/blake2.js"
 import { hkdf } from "@noble/hashes/hkdf.js"
 import { sha512 } from "@noble/hashes/sha2.js"
@@ -147,10 +148,22 @@ export const signMlDsaTransaction = (key: MlDsaKey, payload: Uint8Array) => {
   }
 }
 
+const getFixedMlDsaHeader = (publicKey: Uint8Array) => {
+  const commitment = getMlDsaCommitment(publicKey)
+  return getMlDsaHeader({
+    profile: MLDSA_FIXED_PROFILE,
+    generation: 0n,
+    publicKey,
+    accountId: getMlDsaAccountId(getMlDsaDescriptor(MLDSA_FIXED_PROFILE, commitment)),
+    nextCommitment: commitment,
+  })
+}
+
 export const verifyMlDsaTransaction = (proof: Uint8Array, payload: Uint8Array) => {
   if (proof.length !== MLDSA_SIGNER_ADDRESS_LENGTH) return false
   const header = proof.subarray(0, MLDSA_HEADER_LENGTH)
   const publicKey = header.subarray(42, 42 + MLDSA_PUBLIC_KEY_LENGTH)
+  if (!equalBytes(header, getFixedMlDsaHeader(publicKey))) return false
   return ml_dsa65.verify(
     proof.subarray(MLDSA_HEADER_LENGTH),
     concat(DOMAIN.transaction, header, payload),

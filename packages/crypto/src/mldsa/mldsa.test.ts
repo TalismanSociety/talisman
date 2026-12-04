@@ -13,6 +13,7 @@ import {
   isMlDsaMnemonic,
   MLDSA_FIXED_PROFILE,
   MLDSA_SIGNER_ADDRESS_LENGTH,
+  type MlDsaKey,
   signMlDsaTransaction,
   verifyMlDsaTransaction,
 } from "."
@@ -85,5 +86,17 @@ describe("fixed ML-DSA-65 accounts", () => {
     expect(proof.subarray(0, 32)).toEqual(key.accountId)
     expect(verifyMlDsaTransaction(proof, payload)).toBe(true)
     expect(verifyMlDsaTransaction(proof, new Uint8Array(300))).toBe(false)
+  })
+
+  it.each<[string, Partial<MlDsaKey>]>([
+    ["another account id", { accountId: getFixedMlDsaAccountId(new Uint8Array(32).fill(8)) }],
+    ["a later generation", { generation: 1n }],
+  ])("rejects a proof whose header claims %s", (_, claim) => {
+    const key = getFixedMlDsaKey(REFERENCE_MASTER, 3)
+    const payload = new Uint8Array(300).fill(1)
+
+    const proof = signMlDsaTransaction({ ...key, ...claim }, payload)
+
+    expect(verifyMlDsaTransaction(proof, payload)).toBe(false)
   })
 })
