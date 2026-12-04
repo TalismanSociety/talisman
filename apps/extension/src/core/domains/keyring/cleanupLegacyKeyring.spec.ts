@@ -278,6 +278,16 @@ describe("cleanupLegacyKeyring", () => {
     expect(await getLegacyKeys()).toEqual([])
   })
 
+  it("cleans up a wallet whose keyring holds no secret", async () => {
+    await addLegacyWatchedAccount(WATCHED_ADDRESS)
+    expect(await migrateFromPjsKeyring.forward.apply({ password })).toBe(true)
+
+    expect(await cleanupLegacyKeyring(password)).toBe(true)
+
+    expect(await getLegacyKeys()).toEqual([])
+    expect(await keyringStore.getAccount(WATCHED_ADDRESS)).toMatchObject({ type: "watch-only" })
+  })
+
   it("waits for a keyring that opens with the password", async () => {
     await addMigratedLegacyData()
     await keyringStore.changePassword(password, "a newer password")
