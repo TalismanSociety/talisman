@@ -7,10 +7,9 @@ import { useNetworkById, useToken } from "@ui/state/chaindata"
 import { useSelectedCurrency } from "@ui/state/settings"
 import { useTokenRatesMap } from "@ui/state/tokenRates"
 import { cn } from "@ui/util/cn"
-import BigNumber from "bignumber.js"
 import { type FC, memo, useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
-import { getFeesPaidOnTop, type Shortfall } from "../hooks/quote-sorting"
+import { getFeesPaidOnTop, getFeesValue, type Shortfall } from "../hooks/quote-sorting"
 import { useFiatValueForAmount } from "../hooks/useFiatValueForAmount"
 import { useRateBeforeFees } from "../hooks/useRateBeforeFees"
 import { useSwap } from "../SwapProvider"
@@ -159,20 +158,15 @@ const FeesPaidOnTop: FC<{ quote: BaseQuote }> = ({ quote }) => {
   const tokenRates = useTokenRatesMap()
   const currency = useSelectedCurrency()
   const fees = getFeesPaidOnTop(quote)
-  if (!fees.length || fees.some((fee) => !tokenRates[fee.tokenId]?.[currency]?.price)) return null
-  const total = fees
-    .reduce(
-      (sum, fee) => sum.plus(fee.amount.times(tokenRates[fee.tokenId]?.[currency]?.price ?? 0)),
-      BigNumber(0)
-    )
-    .toNumber()
+  const total = fees.length ? getFeesValue(fees, tokenRates, currency) : null
+  if (!total) return null
 
   return (
     <div className="flex flex-col items-start gap-[2px]">
       <span className="text-body-disabled text-xs">
         {fees.every((fee) => fee.gas) ? t("Network fee") : t("Fees")}
       </span>
-      <Fiat amount={total} noCountUp className="text-white text-xs" />
+      <Fiat amount={total.toNumber()} noCountUp className="text-white text-xs" />
     </div>
   )
 }

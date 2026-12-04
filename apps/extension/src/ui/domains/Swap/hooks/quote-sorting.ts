@@ -105,6 +105,17 @@ export const getAmountsBeforeFees = (
   }
 }
 
+/** What `fees` cost in `currency`, null when one has no price in it */
+export const getFeesValue = (
+  fees: QuoteFee[],
+  tokenRates: TokenRatesList,
+  currency: TokenRateCurrency
+): BigNumber | null => {
+  const prices = fees.map((fee) => tokenRates[fee.tokenId]?.[currency]?.price)
+  if (prices.some((price) => !price)) return null
+  return fees.reduce((total, fee, i) => total.plus(fee.amount.times(prices[i] ?? 0)), BigNumber(0))
+}
+
 /**
  * What the output is worth in `currency`, what the fees paid on top cost, and the difference.
  * Null when the output token or a fee has no price in `currency`.
@@ -115,17 +126,13 @@ export const getValueAfterFees = (
   tokenRates: TokenRatesList,
   currency: TokenRateCurrency
 ): { received: BigNumber; fees: BigNumber; net: BigNumber } | null => {
-  const priceOf = (tokenId: TokenId) => tokenRates[tokenId]?.[currency]?.price
-  const outputPrice = priceOf(output.tokenId)
-  if (!outputPrice || feesPaidOnTop.some((fee) => !priceOf(fee.tokenId))) return null
+  const outputPrice = tokenRates[output.tokenId]?.[currency]?.price
+  const fees = getFeesValue(feesPaidOnTop, tokenRates, currency)
+  if (!outputPrice || !fees) return null
 
   const received = BigNumber(output.planck.toString())
     .shiftedBy(-output.decimals)
     .times(outputPrice)
-  const fees = feesPaidOnTop.reduce(
-    (total, fee) => total.plus(fee.amount.times(priceOf(fee.tokenId) ?? 0)),
-    BigNumber(0)
-  )
   return { received, fees, net: received.minus(fees) }
 }
 
