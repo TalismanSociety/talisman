@@ -105,7 +105,8 @@ const addLegacyWatchedAccount = async (address: string) => {
 
 /** What a wallet held before the keyring migration, which older versions kept after it */
 const addLegacyData = async (password: string) => {
-  const mnemonicId = (await mnemonicsStore.add("Legacy", MNEMONIC, password)).val as string
+  const mnemonicId = (await mnemonicsStore.add("Legacy", MNEMONIC, password, undefined, true))
+    .val as string
   const derived = await addLegacyKeystore(password, "//0", {
     origin: "DERIVED",
     derivedMnemonicId: mnemonicId,
@@ -131,13 +132,14 @@ const addLegacyData = async (password: string) => {
 
 describe("cleanupLegacyKeyring", () => {
   let password: string
+  let messageSender: ReturnType<typeof getMessageSenderFn>
 
   beforeEach(async () => {
     vi.restoreAllMocks()
     await chrome.storage.local.clear()
     await keyringStore.reset()
 
-    const messageSender = getMessageSenderFn(
+    messageSender = getMessageSenderFn(
       new Extension(extensionStores),
       chrome.runtime.connect("talismanTest")
     )
@@ -170,7 +172,7 @@ describe("cleanupLegacyKeyring", () => {
     expect(await keyringStore.getAccount(CONTACT_ADDRESS)).toMatchObject({ type: "contact" })
   })
 
-  it("keeps accounts the keyring doesn't hold, and the password backup with them", async () => {
+  it("keeps what the keyring doesn't hold, and the password backup with it", async () => {
     const { derived, imported } = await addMigratedLegacyData()
     await keyringStore.removeAccount(derived.address)
     await keyringStore.removeAccount(imported.address)
@@ -180,15 +182,8 @@ describe("cleanupLegacyKeyring", () => {
       name: "Same address, no secret",
       isPortfolio: false,
     })
-
-    expect(await cleanupLegacyKeyring(password)).toBe(true)
-
-    expect(await getLegacyKeys()).toEqual([derived.key, imported.key, "passwordPjsBackup"].sort())
-  })
-
-  it("deletes every recovery phrase, even one the keyring can't open", async () => {
-    await addMigratedLegacyData()
-    await mnemonicsStore.add("Unmigrated", OTHER_MNEMONIC, password)
+    const unmigratedId = (await mnemonicsStore.add("Unmigrated", OTHER_MNEMONIC, password))
+      .val as string
     await chrome.storage.local.set({
       verifierCertificateMnemonic: {
         cipher: await encryptMnemonic(MNEMONIC, "another password"),
@@ -198,7 +193,19 @@ describe("cleanupLegacyKeyring", () => {
 
     expect(await cleanupLegacyKeyring(password)).toBe(true)
 
-    expect(await getLegacyKeys()).toEqual([])
+    expect(await getLegacyKeys()).toEqual(
+      [derived.key, imported.key, "mnemonics", "passwordPjsBackup"].sort()
+    )
+    expect(Object.keys(await mnemonicsStore.get())).toEqual([unmigratedId])
+  })
+
+  it("keeps the password backup while it keeps a recovery phrase", async () => {
+    await addMigratedLegacyData()
+    await mnemonicsStore.add("Unmigrated", OTHER_MNEMONIC, password)
+
+    expect(await cleanupLegacyKeyring(password)).toBe(true)
+
+    expect(await getLegacyKeys()).toEqual(["mnemonics", "passwordPjsBackup"])
   })
 
   it("keeps an account without a secret and a contact that the keyring doesn't hold", async () => {
@@ -247,14 +254,37 @@ describe("cleanupLegacyKeyring", () => {
     )
   })
 
-  it("keeps the accounts that the session password can't open in the keyring", async () => {
+  it("deletes the recovery phrases left under the password before a change", async () => {
+    await addMigratedLegacyData()
+    await messageSender("pri(app.changePassword)", {
+      currentPw: "passw0rd",
+      newPw: "a newer passw0rd",
+      newPwConfirm: "a newer passw0rd",
+    })
+    const newPassword = (await extensionStores.password.getPassword()) as string
+    expect(newPassword).not.toBe(password)
+
+    expect(await cleanupLegacyKeyring(newPassword)).toBe(true)
+
+    expect(await getLegacyKeys()).toEqual([])
+  })
+
+  it("keeps the copies that the session password can't open in the keyring", async () => {
     const { derived, imported, root, ethereum } = await addMigratedLegacyData()
     await keyringStore.changePassword(password, "a newer password")
 
     expect(await cleanupLegacyKeyring(password)).toBe(true)
 
     expect(await getLegacyKeys()).toEqual(
-      [derived.key, imported.key, root.key, ethereum.key, "passwordPjsBackup"].sort()
+      [
+        derived.key,
+        imported.key,
+        root.key,
+        ethereum.key,
+        "mnemonics",
+        "nursery",
+        "passwordPjsBackup",
+      ].sort()
     )
   })
 
