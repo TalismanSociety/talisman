@@ -1,9 +1,9 @@
 import { SearchIcon, XIcon } from "@talismn/icons"
 import { FormFieldInputText } from "@ui/components/FormFieldInputText"
 import { IconButton } from "@ui/components/IconButton"
+import { useEffectOnce } from "@ui/hooks/useEffectOnce"
 import { cn } from "@ui/util/cn"
 import { useCallback, useRef } from "react"
-import { useEffectOnce } from "react-use"
 
 type SearchInputControlledProps = {
   className?: string

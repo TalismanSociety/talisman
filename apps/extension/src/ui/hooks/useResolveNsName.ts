@@ -2,8 +2,8 @@ import { isEthereumAddress } from "@talismn/crypto"
 import { isPotentialEns, type NsLookupType } from "@talismn/on-chain-id"
 import { useQuery } from "@tanstack/react-query"
 import { api } from "@ui/api"
+import { useDebounce } from "@ui/hooks/useDebounce"
 import { useEffect, useState } from "react"
-import { useDebounce } from "react-use"
 
 export type Options = {
   /** Enabled by default, set to false to disable */
