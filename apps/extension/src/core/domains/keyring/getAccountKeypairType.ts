@@ -1,4 +1,4 @@
-import { isEthereumAddress } from "@talismn/crypto"
+import { isEthereumAddress, isMlDsaCurve } from "@talismn/crypto"
 import type { Account } from "@talismn/keyring"
 
 import type { PjsKeypairType } from "./migration-utils"
@@ -10,7 +10,7 @@ export const getAccountKeypairType = (account: Account): PjsKeypairType => {
       if (["ed25519", "sr25519", "ecdsa", "ethereum"].includes(account.curve))
         return account.curve as PjsKeypairType
       // dapp libraries drop accounts of any other type
-      if (account.curve === "bittensor-mldsa65") return "sr25519"
+      if (isMlDsaCurve(account.curve)) return "sr25519"
       throw new Error(`Unsupported account curve '${account.curve}'`)
     case "ledger-ethereum":
       return "ethereum"

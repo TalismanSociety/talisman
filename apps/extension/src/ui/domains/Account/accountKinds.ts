@@ -2,7 +2,12 @@ import type { AccountPlatform, KeypairCurve } from "@talismn/crypto"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
-export type AccountKindId = "ethereum" | "substrate" | "solana" | "quantum-resistant"
+export type AccountKindId =
+  | "ethereum"
+  | "substrate"
+  | "solana"
+  | "quantum-resistant"
+  | "quantum-resistant-rotating"
 
 export type AccountKind = {
   id: AccountKindId
@@ -41,6 +46,13 @@ const ACCOUNT_KINDS_BY_ID: Record<AccountKindId, AccountKind> = {
     hasDerivationPath: false,
     recoveryPhraseWords: 24,
   },
+  "quantum-resistant-rotating": {
+    id: "quantum-resistant-rotating",
+    platform: "polkadot",
+    curve: "bittensor-mldsa65-rotating",
+    hasDerivationPath: false,
+    recoveryPhraseWords: 24,
+  },
 }
 
 const ACCOUNT_KINDS = Object.values(ACCOUNT_KINDS_BY_ID)
@@ -48,6 +60,9 @@ const ACCOUNT_KINDS = Object.values(ACCOUNT_KINDS_BY_ID)
 export const ACCOUNT_KIND_CURVES = ACCOUNT_KINDS.map((kind) => kind.curve)
 
 export const getAccountKind = (id: AccountKindId) => ACCOUNT_KINDS_BY_ID[id]
+
+export const isQuantumResistantKind = (kind: AccountKind | undefined) =>
+  kind?.id === "quantum-resistant" || kind?.id === "quantum-resistant-rotating"
 
 export const getAccountKindFromCurve = (curve: KeypairCurve | null | undefined) =>
   ACCOUNT_KINDS.find((kind) => kind.curve === curve)
@@ -89,13 +104,14 @@ export const useAccountKindText = (kind: AccountKind | undefined) => {
           addressHint: null,
         }
       case "quantum-resistant":
+      case "quantum-resistant-rotating":
         return {
           createTitle: t("Create a new quantum-resistant account"),
           restriction: t(
             "Works on Bittensor only. Transactions cost more than with a Substrate account. It can't sign messages, and some dapps don't support it."
           ),
           addressHint: t(
-            "Using this phrase for a Substrate account gives you a different address. Check that this is the address you want to restore."
+            'Choose the key type you originally used (btcli calls rotating accounts "hashed"). The same recovery phrase gives a different address for each key type, and for a Substrate account.'
           ),
         }
     }

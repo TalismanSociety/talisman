@@ -10,6 +10,7 @@ import { IconButton } from "@ui/components/IconButton"
 import { ScrollContainer } from "@ui/components/ScrollContainer"
 import { SearchInput } from "@ui/components/SearchInput"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/components/Tooltip"
+import { useBittensorRegistration } from "@ui/domains/Account/BittensorRegistration/useBittensorRegistration"
 import { useBalancesFiatTotalPerNetwork } from "@ui/hooks/useBalancesFiatTotalPerNetwork"
 import { useOpenClose } from "@ui/hooks/useOpenClose"
 import { useAccountByAddress } from "@ui/state/accounts"
@@ -36,7 +37,9 @@ const POLKADOT_NETWORK_ID = "polkadot"
 
 const ChainFormatButton = ({ format }: { format: ChainFormat }) => {
   const { t } = useTranslation()
-  const { setChainId, copySpecific } = useCopyAddressWizard()
+  const { address, setChainId, copySpecific } = useCopyAddressWizard()
+  const registration = useBittensorRegistration(useAccountByAddress(address), format.chainId)
+  const isRegistrationPending = registration === "unregistered" || registration === "unknown"
   const { open: openWarning, isOpen: isWarningOpen, close: closeWarning } = useOpenClose()
 
   const [migratedFormatPicker, setMigratedFormatPicker] = useState<{
@@ -50,14 +53,15 @@ const ChainFormatButton = ({ format }: { format: ChainFormat }) => {
   }, [format, setChainId])
 
   const handleCopyClick = useCallback(() => {
-    if (format.chainId === null && !isEthereumAddress(format.address)) {
+    if (isRegistrationPending) setChainId(format.chainId)
+    else if (format.chainId === null && !isEthereumAddress(format.address)) {
       openWarning()
     } else if (isMigratedFormat(format)) {
       setMigratedFormatPicker({ format, mode: "copy" })
     } else {
       copySpecific(format.address, format.chainId)
     }
-  }, [copySpecific, format, openWarning])
+  }, [copySpecific, format, openWarning, isRegistrationPending, setChainId])
 
   const handleWarningContinueClick = useCallback(() => {
     copySpecific(format.address, format.chainId)
@@ -100,9 +104,13 @@ const ChainFormatButton = ({ format }: { format: ChainFormat }) => {
         <div className="truncate text-body-secondary text-xs">
           <Tooltip>
             <TooltipTrigger asChild>
-              <div>{shortenAddress(format.address, 10, 10)}</div>
+              <div>
+                {isRegistrationPending
+                  ? t("Register this account first")
+                  : shortenAddress(format.address, 10, 10)}
+              </div>
             </TooltipTrigger>
-            <TooltipContent>{format.address}</TooltipContent>
+            {!isRegistrationPending && <TooltipContent>{format.address}</TooltipContent>}
           </Tooltip>
         </div>
       </div>

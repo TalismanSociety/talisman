@@ -28,8 +28,10 @@ import {
   type AccountKind,
   getAccountKindFromCurve,
   getAccountKindFromSearchParams,
+  isQuantumResistantKind,
   useAccountKindText,
 } from "@ui/domains/Account/accountKinds"
+import { QuantumResistantKeyTypeSelector } from "@ui/domains/Account/QuantumResistantKeyTypeSelector"
 import { flows } from "@ui/hooks/analytics/flows"
 import { useDebouncedValue } from "@ui/hooks/useDebouncedValue"
 import { useOpenClose } from "@ui/hooks/useOpenClose"
@@ -312,6 +314,11 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
     [setFocus, setValue]
   )
 
+  const handleKeyTypeChange = useCallback(
+    (kind: AccountKind) => setValue("curve", kind.curve, { shouldValidate: true }),
+    [setValue]
+  )
+
   const handleMnemonicChange = useCallback(
     (mnemonicId: string | null) => {
       setValue("mnemonicId", mnemonicId, { shouldValidate: true })
@@ -358,6 +365,9 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
             kind ? "opacity-100" : "opacity-0"
           )}
         >
+          {kind && isQuantumResistantKind(kind) && (
+            <QuantumResistantKeyTypeSelector value={kind} onChange={handleKeyTypeChange} />
+          )}
           {!!mnemonics.length && (
             <div className="flex flex-col gap-2">
               <AccountAddMnemonicDropdown

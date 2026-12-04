@@ -1,13 +1,18 @@
 import { Twox128 } from "@polkadot-api/substrate-bindings"
-import type { KeypairCurve } from "@talismn/crypto"
+import { getMlDsaCurveProfile, type KeypairCurve, MLDSA_ROTATING_PROFILE } from "@talismn/crypto"
 import type { SignerPayloadJSON } from "@talismn/sapi"
-import { assert, u8aConcat, u8aToHex } from "@talismn/util"
+import { assert, type HexString, u8aConcat, u8aToHex } from "@talismn/util"
 
 import { chainConnectorDot } from "../../rpcs/chain-connector-dot"
 import { chaindataProvider } from "../../rpcs/chaindata"
 import { getMetadataDef } from "../metadata/getMetadataDef"
 import { getMetadataRpcFromDef } from "../metadata/helpers"
-import { assemblePjsTransaction, type SignPjsPayloadResult, signPjsPayload } from "./signPjsPayload"
+import {
+  assemblePjsTransaction,
+  getParsedMetadata,
+  type SignPjsPayloadResult,
+  signPjsPayload,
+} from "./signPjsPayload"
 
 export type { SignPjsPayloadResult } from "./signPjsPayload"
 
@@ -43,12 +48,23 @@ export const signSubstratePayload = async (
   options?: {
     /** chaindata override forcing the signature type prefix on/off (LAOS signing quirk) */
     hasExtrinsicSignatureTypePrefix?: boolean
+    /** a MEV Shield inner transaction runs right after its carrier, which takes the generation before it */
+    isShieldedInner?: boolean
   }
 ): Promise<SignPjsPayloadResult> => {
   const metadataRpc = await getPayloadMetadataRpc(payload)
-  if (curve === "bittensor-mldsa65") await assertHashedAccountsEnabled(payload)
+  const mlDsaProfile = getMlDsaCurveProfile(curve)
+  if (mlDsaProfile === null) return signPjsPayload(metadataRpc, payload, secretKey, curve, options)
 
-  return signPjsPayload(metadataRpc, payload, secretKey, curve, options)
+  const chain = await chaindataProvider.getNetworkByGenesisHash(payload.genesisHash)
+  assert(chain, `Chain not found for genesis hash ${payload.genesisHash}`)
+  await assertHashedAccountsEnabled(chain.id)
+  const mlDsaGeneration =
+    mlDsaProfile === MLDSA_ROTATING_PROFILE
+      ? await getRotatingMlDsaGeneration(chain.id, payload, metadataRpc, options?.isShieldedInner)
+      : undefined
+
+  return signPjsPayload(metadataRpc, payload, secretKey, curve, { ...options, mlDsaGeneration })
 }
 
 const HASHED_ACCOUNTS_ENABLED_KEY = u8aToHex(
@@ -59,15 +75,60 @@ const HASHED_ACCOUNTS_ENABLED_KEY = u8aToHex(
 )
 const SCALE_TRUE = "0x01"
 
-const assertHashedAccountsEnabled = async (payload: SignerPayloadJSON) => {
-  const chain = await chaindataProvider.getNetworkByGenesisHash(payload.genesisHash)
-  assert(chain, `Chain not found for genesis hash ${payload.genesisHash}`)
-
+const assertHashedAccountsEnabled = async (chainId: string) => {
   const enabled = await chainConnectorDot.send<string | null>(
-    chain.id,
+    chainId,
     "state_getStorage",
     [HASHED_ACCOUNTS_ENABLED_KEY],
     false
   )
   assert(enabled === SCALE_TRUE, "Quantum-resistant accounts are switched off on this network")
+}
+
+/**
+ * Each included transaction of a rotating account consumes one nonce and one key generation, and
+ * the chain accepts only the stored generation, so the account can have one pending transaction.
+ */
+const getRotatingMlDsaGeneration = async (
+  chainId: string,
+  payload: SignerPayloadJSON,
+  metadataRpc: HexString,
+  isShieldedInner = false
+) => {
+  const { builder } = getParsedMetadata(metadataRpc)
+  const registrations = builder.buildStorage("HashedAccounts", "MlDsaAccounts")
+  const systemAccounts = builder.buildStorage("System", "Account")
+
+  const at = await chainConnectorDot.send<HexString>(chainId, "chain_getBlockHash", [], false)
+  const [[registration, systemAccount], nextIndex] = await Promise.all([
+    Promise.all(
+      [registrations, systemAccounts].map((storage) =>
+        chainConnectorDot.send<HexString | null>(
+          chainId,
+          "state_getStorage",
+          [storage.keys.enc(payload.address), at],
+          false
+        )
+      )
+    ),
+    chainConnectorDot.send<number>(chainId, "system_accountNextIndex", [payload.address], false),
+  ])
+  assert(registration, "Register this account on Bittensor first")
+
+  const { generation } = registrations.value.dec(registration) as { generation: bigint }
+  const { nonce } = systemAccount
+    ? (systemAccounts.value.dec(systemAccount) as { nonce: number })
+    : { nonce: 0 }
+  assert(
+    BigInt(nextIndex) === BigInt(nonce),
+    "Wait until this account's previous transaction is confirmed"
+  )
+  const pendingBefore = BigInt(payload.nonce) - BigInt(nonce)
+  assert(pendingBefore >= 0n, "This transaction's nonce was already used")
+  assert(
+    pendingBefore === (isShieldedInner ? 1n : 0n),
+    "Wait until this account's previous transaction is confirmed"
+  )
+
+  return generation + pendingBefore
 }

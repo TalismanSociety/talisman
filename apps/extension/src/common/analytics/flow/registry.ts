@@ -1,6 +1,7 @@
 import { type FlowBase, flowRegistry, type Lifecycle } from "./defineFlow"
 import { accountProxyAdd, accountProxyRemove } from "./definitions/accountProxy"
 import { addAccount } from "./definitions/addAccount"
+import { bittensorRegistration } from "./definitions/bittensorRegistration"
 import { bittensorSettings } from "./definitions/bittensorSettings"
 import { buy } from "./definitions/buy"
 import { earnDeposit, earnManage, earnWithdraw } from "./definitions/earn"
@@ -33,6 +34,7 @@ export const FLOWS = flowRegistry(
   vaultSign,
   staking,
   bittensorSettings,
+  bittensorRegistration,
   taoTrade,
   earnDeposit,
   earnWithdraw,

@@ -3,12 +3,14 @@ export type * from "@talismn/keyring"
 
 export {
   getAccountGenesisHash,
+  getAccountMlDsaProfile,
   getAccountSignetUrl,
   isAccountAddressEthereum,
   isAccountAddressSs58,
   /** @knipignore */
   isAccountBitcoin,
   isAccountBittensorMlDsa,
+  isAccountBittensorMlDsaRotating,
   isAccountInTypes,
   isAccountLedgerPolkadotGeneric,
   isAccountLedgerPolkadotLegacy,

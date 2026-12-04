@@ -2,6 +2,7 @@ import { isAccountAddressEthereum, isAccountAddressSs58 } from "@core/domains/ke
 import { isNetworkDot, isNetworkEth } from "@talismn/chaindata-provider"
 import { Button } from "@ui/components/Button"
 import { SuspenseTracker } from "@ui/components/SuspenseTracker"
+import { BittensorRegisterBanner } from "@ui/domains/Account/BittensorRegistration/BittensorRegisterBanner"
 import { DashboardPortfolioHeader } from "@ui/domains/Portfolio/DashboardPortfolioHeader"
 import { GetStarted } from "@ui/domains/Portfolio/GetStarted/GetStarted"
 import { PortfolioTabs } from "@ui/domains/Portfolio/PortfolioTabs"
@@ -71,6 +72,11 @@ const PortfolioAccountCheck: FC<PropsWithChildren> = ({ children }) => {
   return <>{children}</>
 }
 
+const PortfolioRegisterBanner = () => {
+  const { selectedAccount } = usePortfolioNavigation()
+  return <BittensorRegisterBanner account={selectedAccount} entry="portfolio" />
+}
+
 export const PortfolioLayout: FC<
   PropsWithChildren & { toolbar?: ReactNode; header?: ReactNode }
 > = ({ header, toolbar, children }) => {
@@ -82,6 +88,7 @@ export const PortfolioLayout: FC<
           fallback={<SuspenseTracker name="DashboardPortfolioLayout.PortfolioAccountCheck" />}
         >
           {header ?? <DashboardPortfolioHeader />}
+          <PortfolioRegisterBanner />
           <PortfolioAccountCheck>
             <div className="flex h-16 w-full items-center justify-between gap-8 overflow-hidden">
               <PortfolioTabs className="my-0 h-14 w-auto font-bold text-md" />

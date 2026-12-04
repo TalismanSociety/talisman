@@ -1,6 +1,6 @@
 import { TEST } from "@common/constants"
 import { log } from "@common/log"
-import { encodeAnyAddress, signSubstrate } from "@talismn/crypto"
+import { encodeAnyAddress, isMlDsaCurve, signSubstrate } from "@talismn/crypto"
 import { sr25519SignVrf } from "@talismn/substrate-vrf"
 import type { HexString } from "@talismn/util"
 import { addTrailingSlash, assert, u8aToHex, u8aWrapBytes, validateHexString } from "@talismn/util"
@@ -94,7 +94,7 @@ export default class SigningHandler extends ExtensionHandler {
         // a quantum-resistant extrinsic cannot be rebuilt from its placeholder signature
         if (
           request.method === "createTransaction" ||
-          curve === "bittensor-mldsa65" ||
+          isMlDsaCurve(curve) ||
           (payload.withSignedTransaction && isPayloadModified(originalPayload, modifiedPayload))
         )
           signedTransaction = signed.signedTransaction
