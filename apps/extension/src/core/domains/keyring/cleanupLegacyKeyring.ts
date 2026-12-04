@@ -5,7 +5,6 @@ import type { Subscription } from "rxjs"
 
 import { reportError } from "../analytics/errorReporting"
 import { passwordStore } from "../app/store.password"
-import { decryptMnemonic } from "../mnemonics/legacy/helpers"
 import { PKCS8_DIVIDER, PKCS8_HEADER } from "./getSecretKeyFromPjsJson"
 import {
   getLegacyPjsAccountAddress,
@@ -15,13 +14,10 @@ import {
 import { keyringStore } from "./store"
 
 const LEGACY_ACCOUNT_KEY_PREFIX = "account:"
-const LEGACY_MNEMONICS_KEY = "mnemonics"
-const LEGACY_SINGLE_MNEMONIC_KEYS = ["nursery", "verifierCertificateMnemonic"] as const
+const LEGACY_MNEMONIC_KEYS = ["mnemonics", "nursery", "verifierCertificateMnemonic"]
 const LEGACY_CONTACTS_KEY = "addressBook"
 const LEGACY_PASSWORD_BACKUP_KEY = "passwordPjsBackup"
 const CLEANUP_DONE_KEY = "legacyKeyringCleanedUp"
-
-type LegacyEncryptedMnemonic = { cipher?: string }
 
 /**
  * polkadot-js saved an account without a secret (watched, ledger, QR) unencrypted, as a pkcs8
@@ -64,20 +60,6 @@ const isAccountInKeyring = async (
   return keyringOpensAccountSecret(address, password)
 }
 
-const isMnemonicInKeyring = async ({ cipher }: LegacyEncryptedMnemonic, password: string) => {
-  if (!cipher) return true
-  const decrypted = await decryptMnemonic(cipher, password)
-  if (decrypted.err) return false
-  try {
-    const mnemonicId = await keyringStore.getExistingMnemonicId(decrypted.val)
-    if (!mnemonicId) return false
-    await keyringStore.getMnemonicText(mnemonicId, password)
-    return true
-  } catch {
-    return false
-  }
-}
-
 const removeAccountsInKeyring = async (password: string) => {
   const entries = await getLegacyPjsAccountEntries()
   const keysToRemove: string[] = []
@@ -103,15 +85,6 @@ const removeRecordEntries = async <T>(
   return Object.keys(kept).length
 }
 
-const removeSingleMnemonic = async (storageKey: string, password: string) => {
-  const { [storageKey]: mnemonic } = await chrome.storage.local.get(storageKey)
-  if (!mnemonic) return 0
-  if (!(await isMnemonicInKeyring(mnemonic, password))) return 1
-
-  await chrome.storage.local.remove(storageKey)
-  return 0
-}
-
 const isLoginRecordFor = (password: string) =>
   passwordStore.checkHashedPassword(password).then(
     () => true,
@@ -119,8 +92,9 @@ const isLoginRecordFor = (password: string) =>
   )
 
 /**
- * Deletes what the keyring migration copied, wherever the keyring opens its own copy with
- * `password`. Copies it can't confirm are kept for good. Returns false when the cleanup has to
+ * Deletes what the keyring migration copied: each account wherever the keyring opens its own copy
+ * with `password`, and every recovery phrase, since a migration pass only completes once all of
+ * them are in the keyring. Accounts it can't confirm are kept for good. Returns false when the cleanup has to
  * run again at a later unlock: the login record doesn't match `password` yet, or storage failed.
  */
 export const cleanupLegacyKeyring = async (password: string) => {
@@ -131,24 +105,16 @@ export const cleanupLegacyKeyring = async (password: string) => {
 
     const keptAccounts = await removeAccountsInKeyring(password)
 
-    let keptMnemonics = await removeRecordEntries<LegacyEncryptedMnemonic>(
-      LEGACY_MNEMONICS_KEY,
-      (_id, mnemonic) => isMnemonicInKeyring(mnemonic, password)
-    )
-    for (const key of LEGACY_SINGLE_MNEMONIC_KEYS)
-      keptMnemonics += await removeSingleMnemonic(key, password)
-
+    await chrome.storage.local.remove(LEGACY_MNEMONIC_KEYS)
     const keptContacts = await removeRecordEntries(LEGACY_CONTACTS_KEY, isInKeyring)
 
-    if (keptAccounts || keptMnemonics || keptContacts)
+    if (keptAccounts || keptContacts)
       log.warn("Legacy keyring entries missing from the keyring were kept", {
         keptAccounts,
-        keptMnemonics,
         keptContacts,
       })
 
-    if (!keptAccounts && !keptMnemonics)
-      await chrome.storage.local.remove(LEGACY_PASSWORD_BACKUP_KEY)
+    if (!keptAccounts) await chrome.storage.local.remove(LEGACY_PASSWORD_BACKUP_KEY)
 
     await chrome.storage.local.set({ [CLEANUP_DONE_KEY]: true })
     return true

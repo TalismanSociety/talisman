@@ -170,7 +170,7 @@ describe("cleanupLegacyKeyring", () => {
     expect(await keyringStore.getAccount(CONTACT_ADDRESS)).toMatchObject({ type: "contact" })
   })
 
-  it("keeps what the keyring doesn't hold, and the password backup with it", async () => {
+  it("keeps accounts the keyring doesn't hold, and the password backup with them", async () => {
     const { derived, imported } = await addMigratedLegacyData()
     await keyringStore.removeAccount(derived.address)
     await keyringStore.removeAccount(imported.address)
@@ -180,8 +180,15 @@ describe("cleanupLegacyKeyring", () => {
       name: "Same address, no secret",
       isPortfolio: false,
     })
-    const unmigratedId = (await mnemonicsStore.add("Unmigrated", OTHER_MNEMONIC, password))
-      .val as string
+
+    expect(await cleanupLegacyKeyring(password)).toBe(true)
+
+    expect(await getLegacyKeys()).toEqual([derived.key, imported.key, "passwordPjsBackup"].sort())
+  })
+
+  it("deletes every recovery phrase, even one the keyring can't open", async () => {
+    await addMigratedLegacyData()
+    await mnemonicsStore.add("Unmigrated", OTHER_MNEMONIC, password)
     await chrome.storage.local.set({
       verifierCertificateMnemonic: {
         cipher: await encryptMnemonic(MNEMONIC, "another password"),
@@ -191,25 +198,7 @@ describe("cleanupLegacyKeyring", () => {
 
     expect(await cleanupLegacyKeyring(password)).toBe(true)
 
-    expect(await getLegacyKeys()).toEqual(
-      [
-        derived.key,
-        imported.key,
-        "mnemonics",
-        "passwordPjsBackup",
-        "verifierCertificateMnemonic",
-      ].sort()
-    )
-    expect(Object.keys(await mnemonicsStore.get())).toEqual([unmigratedId])
-  })
-
-  it("keeps the password backup while it keeps a recovery phrase", async () => {
-    await addMigratedLegacyData()
-    await mnemonicsStore.add("Unmigrated", OTHER_MNEMONIC, password)
-
-    expect(await cleanupLegacyKeyring(password)).toBe(true)
-
-    expect(await getLegacyKeys()).toEqual(["mnemonics", "passwordPjsBackup"])
+    expect(await getLegacyKeys()).toEqual([])
   })
 
   it("keeps an account without a secret and a contact that the keyring doesn't hold", async () => {
@@ -258,22 +247,14 @@ describe("cleanupLegacyKeyring", () => {
     )
   })
 
-  it("keeps the copies that the session password can't open in the keyring", async () => {
+  it("keeps the accounts that the session password can't open in the keyring", async () => {
     const { derived, imported, root, ethereum } = await addMigratedLegacyData()
     await keyringStore.changePassword(password, "a newer password")
 
     expect(await cleanupLegacyKeyring(password)).toBe(true)
 
     expect(await getLegacyKeys()).toEqual(
-      [
-        derived.key,
-        imported.key,
-        root.key,
-        ethereum.key,
-        "mnemonics",
-        "nursery",
-        "passwordPjsBackup",
-      ].sort()
+      [derived.key, imported.key, root.key, ethereum.key, "passwordPjsBackup"].sort()
     )
   })
 
