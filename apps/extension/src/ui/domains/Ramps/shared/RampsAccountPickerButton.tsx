@@ -113,7 +113,7 @@ const AccountButtonContent: FC<{
       <div className="flex grow flex-col overflow-hidden leading-paragraph">
         <div className="flex w-full items-center gap-2 overflow-hidden text-body">
           <div className="truncate">{account.name}</div>
-          <AccountTypeIcon className="shrink-0 text-primary" type={account.type} />
+          <AccountTypeIcon className="shrink-0 text-primary" account={account} />
         </div>
         <div className="text-tiny">
           <Address

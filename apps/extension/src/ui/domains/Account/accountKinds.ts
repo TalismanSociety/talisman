@@ -92,7 +92,7 @@ export const useAccountKindText = (kind: AccountKind | undefined) => {
         return {
           createTitle: t("Create a new quantum-resistant account"),
           restriction: t(
-            "Works on Bittensor only. Transactions cost more than with a Substrate account, and dapps can't connect to it yet."
+            "Works on Bittensor only. Transactions cost more than with a Substrate account. It can't sign messages, and some dapps don't support it."
           ),
           addressHint: t(
             "Using this phrase for a Substrate account gives you a different address. Check that this is the address you want to restore."

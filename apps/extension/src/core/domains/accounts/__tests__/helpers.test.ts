@@ -3,6 +3,7 @@ import type { DotNetwork, EthNetwork } from "@talismn/chaindata-provider"
 import { describe, expect, it } from "vitest"
 
 import {
+  filterAccountsByAddresses,
   getPublicAccounts,
   isAccountCompatibleWithNetwork,
   isAccountNameAvailable,
@@ -47,14 +48,6 @@ const quantumResistant: Account = {
   createdAt: 0,
 }
 
-const substrate: Account = {
-  type: "keypair",
-  curve: "sr25519",
-  address: "5DfhGyQdFobKM8NsWvEeAKk5EQQgYe9AydgJ7rMB6E1EqRzV",
-  name: "Substrate",
-  createdAt: 1,
-}
-
 describe("Bittensor ML-DSA accounts", () => {
   it("are compatible with Bittensor networks only", () => {
     expect(isAccountCompatibleWithNetwork(dotNetwork("0x01", "bittensor"), quantumResistant)).toBe(
@@ -69,10 +62,10 @@ describe("Bittensor ML-DSA accounts", () => {
     expect(isAccountCompatibleWithNetwork(ethereum, quantumResistant)).toBe(false)
   })
 
-  it("are not exposed to dapps", () => {
-    expect(getPublicAccounts([quantumResistant, substrate]).map((a) => a.address)).toEqual([
-      substrate.address,
-    ])
+  it("are exposed to dapps as sr25519, the type dapp libraries accept", () => {
+    expect(
+      getPublicAccounts([quantumResistant], filterAccountsByAddresses([quantumResistant.address]))
+    ).toEqual([expect.objectContaining({ address: quantumResistant.address, type: "sr25519" })])
   })
 })
 

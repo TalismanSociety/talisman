@@ -64,7 +64,7 @@ const AddressPillButton: FC<AddressPillButtonProps> = ({
         <div className="grow truncate leading-base">
           {name ?? <Address address={formattedAddress} startCharCount={6} endCharCount={6} />}
         </div>
-        <AccountTypeIcon type={account?.type} className="text-primary" />
+        <AccountTypeIcon account={account} className="text-primary" />
       </div>
     </PillButton>
   )
