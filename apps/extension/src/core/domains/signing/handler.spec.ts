@@ -232,6 +232,18 @@ describe("SigningHandler", () => {
       )
     })
 
+    it('refuses a dapp whose withSignedTransaction is the string "false"', async () => {
+      await expectRefusedBeforePopup(
+        {
+          payload: {
+            ...bittensorPayload,
+            withSignedTransaction: "false",
+          } as unknown as SignerPayloadJSON,
+        },
+        "Quantum-resistant accounts need a dapp that accepts a signed transaction"
+      )
+    })
+
     it("queues a transaction the wallet builds for the dapp", async () => {
       const response = requestSubstrateSign(
         DAPP_URL,
