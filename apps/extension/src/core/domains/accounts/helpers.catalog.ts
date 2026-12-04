@@ -1,7 +1,6 @@
 import { DEBUG } from "@common/constants"
 import { log } from "@common/log"
 import { isAddressEqual, normalizeAddress } from "@talismn/crypto"
-import { v4 as uuidV4 } from "uuid"
 
 // Defines the `Trees` structure
 export type AccountsCatalogTree = "portfolio" | "watched"
@@ -67,7 +66,7 @@ const reorderTree = (trees: Partial<Trees>, { tree: treeName, items }: ReorderTr
 type AddFolderAction = Extract<RequestAccountsCatalogAction, { type: "addFolder" }>
 const addFolder = (tree: Tree, { name }: AddFolderAction) => {
   // generate random id
-  const id = uuidV4()
+  const id = crypto.randomUUID()
 
   // insert folder into tree
   tree.push({

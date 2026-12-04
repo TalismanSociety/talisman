@@ -76,6 +76,10 @@ describe("signPjsPayload (Bittensor ML-DSA-65)", () => {
   const otherAccountTransfer = JSON.parse(
     readFileSync(path.join(fixturesDir, "bittensor-mldsa-transaction.json"), "utf8")
   ) as { payload: SignerPayloadJSON; signedTransaction: `0x${string}` }
+  const masterTransfer = {
+    ...otherAccountTransfer.payload,
+    address: "5Fuw396EmC877oPz39aopWXWdEwdJ3KkmYVzpWsDcPTsoy8d",
+  }
   const metadata =
     `0x${gunzipSync(readFileSync(path.join(fixturesDir, "bittensor-testnet-metadata-v15.scale.gz"))).toString("hex")}` as const
   const master = new Uint8Array(32).fill(7)
@@ -86,12 +90,7 @@ describe("signPjsPayload (Bittensor ML-DSA-65)", () => {
   const PROOF_END = PROOF_START + MLDSA_PROOF_LENGTH
 
   it("puts a proof of the account over the whole unhashed payload in the signer field", async () => {
-    const result = await signPjsPayload(
-      metadata,
-      otherAccountTransfer.payload,
-      master,
-      "bittensor-mldsa65"
-    )
+    const result = await signPjsPayload(metadata, masterTransfer, master, "bittensor-mldsa65")
 
     const signed = result.signedTransactionBytes
     const reference = hexToU8a(otherAccountTransfer.signedTransaction)
@@ -99,7 +98,7 @@ describe("signPjsPayload (Bittensor ML-DSA-65)", () => {
     const { callData, extra, additionalSigned } = getPjsTxHelper(
       metadata,
       CUSTOM_SIGNED_EXTENSIONS
-    )(otherAccountTransfer.payload)
+    )(masterTransfer)
 
     expect(signed.length).toBe(reference.length)
     expect(signed.subarray(0, PROOF_START)).toEqual(reference.subarray(0, PROOF_START))
@@ -108,6 +107,12 @@ describe("signPjsPayload (Bittensor ML-DSA-65)", () => {
     expect(verifyMlDsaTransaction(proof, u8aConcat(callData, extra, additionalSigned))).toBe(true)
     expect(result.signature).toBe(u8aToHex(MLDSA_SIGNATURE_PLACEHOLDER))
     expect(result.signedTransaction).toBe(u8aToHex(signed))
+  })
+
+  it("refuses to sign a payload for another account", async () => {
+    await expect(
+      signPjsPayload(metadata, otherAccountTransfer.payload, master, "bittensor-mldsa65")
+    ).rejects.toThrow("The key does not belong to the signing account")
   })
 
   it("refuses to sign for a runtime without quantum-resistant accounts", async () => {

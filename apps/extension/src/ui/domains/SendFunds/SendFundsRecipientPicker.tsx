@@ -3,7 +3,11 @@ import {
   isAccountCompatibleWithNetwork,
   isAddressCompatibleWithNetwork,
 } from "@core/domains/accounts/helpers"
-import type { Account, AccountType } from "@core/domains/keyring/exports"
+import {
+  type Account,
+  type AccountType,
+  isAccountBittensorMlDsa,
+} from "@core/domains/keyring/exports"
 import {
   type DotNetwork,
   getNetworkGenesisHash,
@@ -209,7 +213,17 @@ export const SendFundsRecipientPicker = () => {
     // => no need to add an entry
     if (matchingAccounts.length) return null
 
-    if (isAddressValid(search) && isAddressCompatibleWithNetwork(network, search)) {
+    const canReceiveOnNetwork = (address: string) =>
+      isAddressValid(address) &&
+      isAddressCompatibleWithNetwork(network, address) &&
+      !allAccounts.some(
+        (account) =>
+          isAccountBittensorMlDsa(account) &&
+          isAddressEqual(account.address, address) &&
+          !isAccountCompatibleWithNetwork(network, account)
+      )
+
+    if (canReceiveOnNetwork(search)) {
       if (network.platform === "polkadot" && isSs58Address(search)) {
         const [, ss58Format] = decodeSs58Address(search)
         return {
@@ -220,17 +234,12 @@ export const SendFundsRecipientPicker = () => {
       return { address: search }
     }
 
-    if (
-      isNsLookup &&
-      nsLookup &&
-      isAddressValid(nsLookup) &&
-      isAddressCompatibleWithNetwork(network, nsLookup)
-    ) {
+    if (isNsLookup && nsLookup && canReceiveOnNetwork(nsLookup)) {
       return { name: search, address: nsLookup }
     }
 
     return null
-  }, [isNsLookup, matchingAccounts.length, network, nsLookup, search])
+  }, [allAccounts, isNsLookup, matchingAccounts.length, network, nsLookup, search])
 
   const handleSelect = useCallback(
     (address: string) => {
