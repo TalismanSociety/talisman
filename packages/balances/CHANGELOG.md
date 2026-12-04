@@ -1,5 +1,17 @@
 # @talismn/balances
 
+## 3.1.6
+
+### Patch Changes
+
+- e56e834: bump dependencies
+- Updated dependencies [e56e834]
+  - @talismn/chain-connectors@1.1.6
+  - @talismn/chaindata-provider@2.5.2
+  - @talismn/crypto@1.3.1
+  - @talismn/util@2.3.2
+  - @talismn/token-rates@4.0.13
+
 ## 3.1.5
 
 ### Patch Changes

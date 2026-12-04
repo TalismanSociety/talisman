@@ -1,5 +1,14 @@
 # @talismn/token-rates
 
+## 4.0.13
+
+### Patch Changes
+
+- Updated dependencies [e56e834]
+  - @talismn/chain-connectors@1.1.6
+  - @talismn/chaindata-provider@2.5.2
+  - @talismn/util@2.3.2
+
 ## 4.0.12
 
 ### Patch Changes
