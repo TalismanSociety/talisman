@@ -56,12 +56,8 @@ export const calculateQuoteFees = (quote: BaseQuote, tokenRates: TokenRatesList)
 
 const isPaidOnTop = (fee: QuoteFee) => !!(fee.additional || fee.gas)
 
-/** The network fees and the provider fees charged on top of the swap: what "Best Value" weighs against the output */
+/** The network fees and the provider fees charged on top of the swap: what the ranking weighs against the output */
 export const getFeesPaidOnTop = (quote: BaseQuote) => quote.fees.filter(isPaidOnTop)
-
-/** Whether `sortQuotes` ranked by value net of the fees paid on top, rather than by output alone */
-export const isRankedByNetValue = (quotes: QuoteWithFees[]) =>
-  quotes.every(({ netUsd }) => netUsd !== null)
 
 /**
  * What the quote delivers in USD, less every fee the user pays on top of the swap.
@@ -180,7 +176,7 @@ export const attachShortfalls = (quotes: QuoteWithFees[], holdings: Holding[]): 
  * Sort quotes according to the chosen sorting strategy, the ones the account can pay for first.
  */
 export const sortQuotes = (quotes: QuoteWithFees[], sorting: QuoteSorting): QuoteWithFees[] => {
-  const isEveryNetValueKnown = isRankedByNetValue(quotes)
+  const isEveryNetValueKnown = quotes.every(({ netUsd }) => netUsd !== null)
   return [...quotes].sort((a, b) => {
     if (!a.shortfall !== !b.shortfall) return a.shortfall ? 1 : -1
     switch (sorting) {

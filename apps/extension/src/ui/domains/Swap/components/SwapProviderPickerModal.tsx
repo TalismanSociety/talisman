@@ -10,7 +10,7 @@ import { cn } from "@ui/util/cn"
 import BigNumber from "bignumber.js"
 import { type FC, memo, useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
-import { getFeesPaidOnTop, isRankedByNetValue, type Shortfall } from "../hooks/quote-sorting"
+import { getFeesPaidOnTop, type Shortfall } from "../hooks/quote-sorting"
 import { useFiatValueForAmount } from "../hooks/useFiatValueForAmount"
 import { useSwap } from "../SwapProvider"
 import type { BaseQuote } from "../swap-modules/common.swap-module"
@@ -30,8 +30,6 @@ export const SwapProviderPickerModal: FC<{
     },
     [pickQuote, onClose]
   )
-
-  const isRankedByValue = isRankedByNetValue(sortedQuotes)
 
   return (
     <Modal
@@ -53,7 +51,6 @@ export const SwapProviderPickerModal: FC<{
                 quote={quote}
                 isSelected={isSelected}
                 isBestRate={idx === 0 && !shortfall}
-                showValueAfterFees={isRankedByValue}
                 shortfall={shortfall}
                 onClick={() => handleSelect(quote)}
               />
@@ -69,10 +66,9 @@ const SwapProviderQuoteButton: FC<{
   quote: BaseQuote
   isSelected: boolean
   isBestRate: boolean
-  showValueAfterFees: boolean
   shortfall: Shortfall | null
   onClick: () => void
-}> = memo(({ quote, isSelected, isBestRate, showValueAfterFees, shortfall, onClick }) => {
+}> = memo(({ quote, isSelected, isBestRate, shortfall, onClick }) => {
   const { t } = useTranslation()
   const { fromTokenId, toTokenId, fromAmount } = useSwap()
   const fromToken = useToken(fromTokenId ?? undefined)
@@ -129,9 +125,7 @@ const SwapProviderQuoteButton: FC<{
           <div className="flex items-center gap-[8px]">
             {isBestRate && (
               <div className="flex h-10 items-center rounded-full bg-[rgba(108,252,105,0.1)] px-4">
-                <span className="whitespace-nowrap text-[#ddff76] text-[11px]">
-                  {t("Best Rate")}
-                </span>
+                <span className="whitespace-nowrap text-[#ddff76] text-[11px]">{t("Best")}</span>
               </div>
             )}
           </div>
@@ -151,10 +145,6 @@ const SwapProviderQuoteButton: FC<{
           )}
         </div>
 
-        {showValueAfterFees && typeof toFiat === "number" && (
-          <ValueAfterFees quote={quote} received={toFiat} />
-        )}
-
         <div className="mt-[10px] flex w-full items-center gap-[24px]">
           <div className="flex flex-col items-start gap-[2px]">
             <span className="text-body-disabled text-xs">{t("Rate")}</span>
@@ -165,6 +155,8 @@ const SwapProviderQuoteButton: FC<{
             <span className="text-body-disabled text-xs">{t("Time")}</span>
             <span className="text-white text-xs">{duration}</span>
           </div>
+
+          <FeesPaidOnTop quote={quote} />
         </div>
       </div>
 
@@ -173,8 +165,7 @@ const SwapProviderQuoteButton: FC<{
   )
 })
 
-/** What the received tokens are worth once the fees paid on top of the swap are taken off */
-const ValueAfterFees: FC<{ quote: BaseQuote; received: number }> = ({ quote, received }) => {
+const FeesPaidOnTop: FC<{ quote: BaseQuote }> = ({ quote }) => {
   const { t } = useTranslation()
   const tokenRates = useTokenRatesMap()
   const currency = useSelectedCurrency()
@@ -186,17 +177,13 @@ const ValueAfterFees: FC<{ quote: BaseQuote; received: number }> = ({ quote, rec
       BigNumber(0)
     )
     .toNumber()
-  const net = received - total
 
   return (
-    <div className="-mt-2 text-left text-body-secondary text-xs">
-      <Fiat amount={received} noCountUp /> − <Fiat amount={total} noCountUp />{" "}
-      {fees.every((fee) => fee.gas) ? t("network fee") : t("fees")} ={" "}
-      <Fiat
-        amount={net}
-        noCountUp
-        className={cn("font-semibold", net < 0 ? "text-alert-warn" : "text-white")}
-      />
+    <div className="flex flex-col items-start gap-[2px]">
+      <span className="text-body-disabled text-xs">
+        {fees.every((fee) => fee.gas) ? t("Network fee") : t("Fees")}
+      </span>
+      <Fiat amount={total} noCountUp className="text-white text-xs" />
     </div>
   )
 }
