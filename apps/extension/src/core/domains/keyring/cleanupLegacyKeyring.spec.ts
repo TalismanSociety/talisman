@@ -269,23 +269,26 @@ describe("cleanupLegacyKeyring", () => {
     expect(await getLegacyKeys()).toEqual([])
   })
 
-  it("keeps the copies that the session password can't open in the keyring", async () => {
-    const { derived, imported, root, ethereum } = await addMigratedLegacyData()
-    await keyringStore.changePassword(password, "a newer password")
+  it("deletes a recovery phrase store that holds no phrase", async () => {
+    await addMigratedLegacyData()
+    await chrome.storage.local.set({ nursery: { confirmed: false } })
 
     expect(await cleanupLegacyKeyring(password)).toBe(true)
 
-    expect(await getLegacyKeys()).toEqual(
-      [
-        derived.key,
-        imported.key,
-        root.key,
-        ethereum.key,
-        "mnemonics",
-        "nursery",
-        "passwordPjsBackup",
-      ].sort()
-    )
+    expect(await getLegacyKeys()).toEqual([])
+  })
+
+  it("waits for a keyring that opens with the password", async () => {
+    await addMigratedLegacyData()
+    await keyringStore.changePassword(password, "a newer password")
+    const legacyKeys = await getLegacyKeys()
+
+    expect(await cleanupLegacyKeyring(password)).toBe(false)
+    expect(await getLegacyKeys()).toEqual(legacyKeys)
+
+    await keyringStore.changePassword("a newer password", password)
+    expect(await cleanupLegacyKeyring(password)).toBe(true)
+    expect(await getLegacyKeys()).toEqual([])
   })
 
   it("waits for a login record that matches the password", async () => {

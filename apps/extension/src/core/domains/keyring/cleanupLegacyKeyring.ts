@@ -94,12 +94,12 @@ const removeAccountsInKeyring = async (password: string) => {
 
 const removeRecordEntries = async <T>(
   storageKey: string,
-  isHeldByKeyring: (key: string, value: T) => Promise<boolean>
+  shouldRemove: (key: string, value: T) => Promise<boolean>
 ) => {
   const { [storageKey]: record = {} } = await chrome.storage.local.get(storageKey)
   const kept: Record<string, T> = {}
   for (const [key, value] of Object.entries(record as Record<string, T>))
-    if (!(await isHeldByKeyring(key, value))) kept[key] = value
+    if (!(await shouldRemove(key, value))) kept[key] = value
 
   if (Object.keys(kept).length) await chrome.storage.local.set({ [storageKey]: kept })
   else await chrome.storage.local.remove(storageKey)
@@ -116,23 +116,25 @@ const removeSingleMnemonic = async (storageKey: string, password: string) => {
   return 0
 }
 
-const isLoginRecordFor = (password: string) =>
-  passwordStore.checkHashedPassword(password).then(
+const isWalletPassword = async (password: string) => {
+  const isLoginRecordFor = await passwordStore.checkHashedPassword(password).then(
     () => true,
     () => false
   )
+  return isLoginRecordFor && keyringStore.acceptsPassword(password)
+}
 
 /**
  * Deletes what the keyring migration copied, wherever the keyring opens its own copy with
  * `password`, and the recovery phrases under an earlier password. Copies it can't confirm are
  * kept for good. Returns false when the cleanup has to run again at a later unlock: the login
- * record doesn't match `password` yet, or storage failed.
+ * record or the keyring don't match `password` yet, or storage failed.
  */
 export const cleanupLegacyKeyring = async (password: string) => {
   try {
     const { [CLEANUP_DONE_KEY]: isDone } = await chrome.storage.local.get(CLEANUP_DONE_KEY)
     if (isDone) return true
-    if (!(await isLoginRecordFor(password))) return false
+    if (!(await isWalletPassword(password))) return false
 
     const keptAccounts = await removeAccountsInKeyring(password)
 
