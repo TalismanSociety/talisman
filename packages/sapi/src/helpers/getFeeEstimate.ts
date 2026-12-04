@@ -5,6 +5,7 @@ import log from "../log"
 import type { SignerPayloadJSON } from "../pjsInterop"
 import { getExtrinsicDispatchInfo } from "./getExtrinsicDispatchInfo"
 import { getRuntimeCallResult } from "./getRuntimeCallResult"
+import { createMlDsaTx, getMlDsaFeeEstimateProof } from "./mlDsa"
 import { getAddressBytes, isEthereumAddress } from "./papi"
 import type { Chain } from "./types"
 
@@ -15,20 +16,27 @@ const stripLengthPrefix = (tx: Uint8Array): Uint8Array => {
   return tx.subarray(prefixLen)
 }
 
-export const getFeeEstimate = async (chain: Chain, payload: SignerPayloadJSON) => {
-  // build a fake-signed extrinsic - fees depend on the encoded length, not the signature content
+/**
+ * The payload signed with a stand-in signature of the real size. Fees and MEV Shield ciphertext
+ * sizes depend on the encoded length and the signer's scheme, not on the signature content.
+ */
+export const getFakeSignedTransaction = async (chain: Chain, payload: SignerPayloadJSON) => {
   const { callData, extra } = getPjsTxHelper(chain.hexMetadata, CUSTOM_SIGNED_EXTENSIONS)(payload)
+  const accountBytes = getAddressBytes(payload.address)
+
+  const mlDsaProfile = await chain.connector.getMlDsaProfile(payload.address)
+  if (mlDsaProfile)
+    return createMlDsaTx(getMlDsaFeeEstimateProof(accountBytes, mlDsaProfile), extra, callData)
+
   const fakeSignature = isEthereumAddress(payload.address)
     ? new Uint8Array(65) // AccountId20 chains: raw 65-byte signature, no MultiSignature prefix
     : new Uint8Array(66).fill(2, 0, 1) // MultiSignature ecdsa variant, the longest (type byte + 65) so the length fee is never underestimated
 
-  const signedTx = createV4Tx(
-    chain.metadata,
-    getAddressBytes(payload.address),
-    fakeSignature,
-    [extra],
-    callData
-  )
+  return createV4Tx(chain.metadata, accountBytes, fakeSignature, [extra], callData)
+}
+
+export const getFeeEstimate = async (chain: Chain, payload: SignerPayloadJSON) => {
+  const signedTx = await getFakeSignedTransaction(chain, payload)
 
   const bytes = stripLengthPrefix(signedTx)
 

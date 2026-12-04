@@ -2,8 +2,14 @@ import { readFileSync } from "node:fs"
 import path from "node:path"
 import { gunzipSync } from "node:zlib"
 
-import type { KeypairCurve } from "@talismn/crypto"
-import { hexToU8a } from "@talismn/util"
+import { type KeypairCurve, verifyMlDsaTransaction } from "@talismn/crypto"
+import {
+  CUSTOM_SIGNED_EXTENSIONS,
+  getPjsTxHelper,
+  MLDSA_PROOF_LENGTH,
+  MLDSA_SIGNATURE_PLACEHOLDER,
+} from "@talismn/sapi"
+import { assert, hexToU8a, u8aConcat, u8aToHex } from "@talismn/util"
 import { describe, expect, it } from "vitest"
 
 import type { SignerPayloadJSON } from "../../types/pjsInterop"
@@ -64,4 +70,57 @@ describe("signPjsPayload (polkadot-js parity fixtures)", () => {
       expect(getSignedExtrinsicHash(result.signedTransactionBytes)).toBe(fixture.hash)
     })
   }
+})
+
+describe("signPjsPayload (Bittensor ML-DSA-65)", () => {
+  const otherAccountTransfer = JSON.parse(
+    readFileSync(path.join(fixturesDir, "bittensor-mldsa-transaction.json"), "utf8")
+  ) as { payload: SignerPayloadJSON; signedTransaction: `0x${string}` }
+  const masterTransfer = {
+    ...otherAccountTransfer.payload,
+    address: "5Fuw396EmC877oPz39aopWXWdEwdJ3KkmYVzpWsDcPTsoy8d",
+  }
+  const metadata =
+    `0x${gunzipSync(readFileSync(path.join(fixturesDir, "bittensor-testnet-metadata-v15.scale.gz"))).toString("hex")}` as const
+  const master = new Uint8Array(32).fill(7)
+  const masterAccountId = hexToU8a(
+    "0xaa4018475de4922453c911cc9b469f6c5b0c85135e77a3db98d8f6fe325064ef"
+  )
+  const PROOF_START = 6
+  const PROOF_END = PROOF_START + MLDSA_PROOF_LENGTH
+
+  it("puts a proof of the account over the whole unhashed payload in the signer field", async () => {
+    const result = await signPjsPayload(metadata, masterTransfer, master, "bittensor-mldsa65")
+
+    const signed = result.signedTransactionBytes
+    const reference = hexToU8a(otherAccountTransfer.signedTransaction)
+    const proof = signed.subarray(PROOF_START, PROOF_END)
+    const { callData, extra, additionalSigned } = getPjsTxHelper(
+      metadata,
+      CUSTOM_SIGNED_EXTENSIONS
+    )(masterTransfer)
+
+    expect(signed.length).toBe(reference.length)
+    expect(signed.subarray(0, PROOF_START)).toEqual(reference.subarray(0, PROOF_START))
+    expect(signed.subarray(PROOF_END)).toEqual(reference.subarray(PROOF_END))
+    expect(proof.subarray(0, 32)).toEqual(masterAccountId)
+    expect(verifyMlDsaTransaction(proof, u8aConcat(callData, extra, additionalSigned))).toBe(true)
+    expect(result.signature).toBe(u8aToHex(MLDSA_SIGNATURE_PLACEHOLDER))
+    expect(result.signedTransaction).toBe(u8aToHex(signed))
+  })
+
+  it("refuses to sign a payload for another account", async () => {
+    await expect(
+      signPjsPayload(metadata, otherAccountTransfer.payload, master, "bittensor-mldsa65")
+    ).rejects.toThrow("The key does not belong to the signing account")
+  })
+
+  it("refuses to sign for a runtime without quantum-resistant accounts", async () => {
+    const polkadotTransfer = FIXTURES.find(({ chain }) => chain === "polkadot")
+    assert(polkadotTransfer, "Missing polkadot fixture")
+
+    await expect(
+      signPjsPayload(METADATA.polkadot, polkadotTransfer.payload, master, "bittensor-mldsa65")
+    ).rejects.toThrow("This network does not accept quantum-resistant accounts")
+  })
 })

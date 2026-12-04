@@ -13,6 +13,7 @@ import type { SignerPayloadJSON } from "../../types/pjsInterop"
 import { withSecretKey } from "../keyring/withSecretKey"
 import { getMetadataDef } from "../metadata/getMetadataDef"
 import { getMetadataRpcFromDef } from "../metadata/helpers"
+import { getSignedExtrinsicHash } from "../signing/signPjsPayload"
 import { assembleSubstrateTransaction, signSubstratePayload } from "../signing/signSubstratePayload"
 import { dismissTransaction } from "../transactions/store.transactions"
 import { watchSubstrateTransaction } from "../transactions/watchSubstrateTransaction"
@@ -26,24 +27,23 @@ export class SubHandler extends ExtensionHandler {
     const chain = await chaindataProvider.getNetworkByGenesisHash(payload.genesisHash)
     if (!chain) throw new Error(`Chain not found for genesis hash ${payload.genesisHash}`)
 
-    if (!signature) {
-      const result = await withSecretKey(payload.address, (secretKey, curve) =>
-        signSubstratePayload(payload, secretKey, curve, {
-          // LAOS signing bug workaround: chaindata override of the signature type prefix,
-          // auto-detected from the chain metadata when not set
-          hasExtrinsicSignatureTypePrefix:
-            typeof chain?.hasExtrinsicSignatureTypePrefix === "boolean"
-              ? chain.hasExtrinsicSignatureTypePrefix
-              : undefined,
-        }).then((signed) => signed.signature)
-      )
+    const { signedTransaction, signedTransactionBytes } = signature
+      ? await assembleSubstrateTransaction(payload, signature)
+      : (
+          await withSecretKey(payload.address, (secretKey, curve) =>
+            signSubstratePayload(payload, secretKey, curve, {
+              // LAOS signing bug workaround: chaindata override of the signature type prefix,
+              // auto-detected from the chain metadata when not set
+              hasExtrinsicSignatureTypePrefix:
+                typeof chain?.hasExtrinsicSignatureTypePrefix === "boolean"
+                  ? chain.hasExtrinsicSignatureTypePrefix
+                  : undefined,
+            })
+          )
+        ).unwrap()
+    const hash = getSignedExtrinsicHash(signedTransactionBytes)
 
-      signature = result.unwrap()
-    }
-
-    await watchSubstrateTransaction(chain, payload, signature, { txInfo })
-
-    const { signedTransaction, hash } = await assembleSubstrateTransaction(payload, signature)
+    await watchSubstrateTransaction(chain, payload, signedTransactionBytes, { txInfo })
 
     try {
       await chainConnectorDot.send(chain.id, "author_submitExtrinsic", [signedTransaction])
@@ -98,15 +98,13 @@ export class SubHandler extends ExtensionHandler {
         nonce: toPjsHex(BigInt(payload.nonce) + 1n),
       }
 
-      const innerTxSignature = await withSecretKey(payload.address, (secretKey, curve) =>
-        signSubstratePayload(innerPayload, secretKey, curve).then((signed) => signed.signature)
-      )
+      const innerTx = (
+        await withSecretKey(payload.address, (secretKey, curve) =>
+          signSubstratePayload(innerPayload, secretKey, curve)
+        )
+      ).unwrap()
 
-      const signatureInner = innerTxSignature.unwrap()
-
-      const innerTx = await assembleSubstrateTransaction(innerPayload, signatureInner)
-
-      const signedInnerHash = innerTx.hash
+      const signedInnerHash = getSignedExtrinsicHash(innerTx.signedTransactionBytes)
 
       // encrypt the inner tx with next mev shield key (v2 wire format includes keyHash prefix)
       const ciphertextBytes = await encryptKemAead(
@@ -158,20 +156,19 @@ export class SubHandler extends ExtensionHandler {
         metadataHash: undefined,
       }
 
-      // sign the outer tx payload
-      const outerTxSignature = await withSecretKey(payload.address, (secretKey, curve) =>
-        signSubstratePayload(outerPayload, secretKey, curve).then((signed) => signed.signature)
-      )
+      const outerTx = (
+        await withSecretKey(payload.address, (secretKey, curve) =>
+          signSubstratePayload(outerPayload, secretKey, curve)
+        )
+      ).unwrap()
 
-      const signatureOuter = outerTxSignature.unwrap()
-
-      const outerTx = await assembleSubstrateTransaction(outerPayload, signatureOuter)
-
-      const signedOuterHash = outerTx.hash
+      const signedOuterHash = getSignedExtrinsicHash(outerTx.signedTransactionBytes)
 
       // watch execution of both transactions (both should appear in tx history)
-      await watchSubstrateTransaction(chain, outerPayload, signatureOuter)
-      await watchSubstrateTransaction(chain, innerPayload, signatureInner, { txInfo })
+      await watchSubstrateTransaction(chain, outerPayload, outerTx.signedTransactionBytes)
+      await watchSubstrateTransaction(chain, innerPayload, innerTx.signedTransactionBytes, {
+        txInfo,
+      })
 
       try {
         // submit only outer tx

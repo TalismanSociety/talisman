@@ -6,6 +6,7 @@ export const getAccountPlatformFromCurve = (curve: KeypairCurve): AccountPlatfor
     case "sr25519":
     case "ed25519":
     case "ecdsa":
+    case "bittensor-mldsa65":
       return "polkadot"
     case "ethereum":
       return "ethereum"

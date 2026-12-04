@@ -4,6 +4,8 @@ import { useCallback, useMemo, useState } from "react"
 
 type BackupCreateResult = { mnemonic: string; confirmed: boolean } | null
 type BackupCreateResultCallback = { resolve: (result: BackupCreateResult) => void }
+type WordsCount = 12 | 24
+type GenerateMnemonicOptions = { wordsCount?: WordsCount }
 
 export enum Stages {
   Acknowledgement = "Acknowledgement",
@@ -14,7 +16,8 @@ export enum Stages {
 
 const useMnemonicCreateProvider = () => {
   // keep data in state here to reuse same values if user closes and reopens modal
-  const [wordsCount, setWordsCount] = useState<12 | 24>(12)
+  const [wordsCount, setWordsCount] = useState<WordsCount>(12)
+  const [isWordsCountFixed, setIsWordsCountFixed] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
   const [mnemonic12] = useState<string>(mnemonicGenerate(12))
   const [mnemonic24] = useState<string>(mnemonicGenerate(24))
@@ -43,7 +46,9 @@ const useMnemonicCreateProvider = () => {
     setCallback(undefined)
   }, [callback])
 
-  const generateMnemonic = useCallback(() => {
+  const generateMnemonic = useCallback((options: GenerateMnemonicOptions = {}) => {
+    if (options.wordsCount) setWordsCount(options.wordsCount)
+    setIsWordsCountFixed(!!options.wordsCount)
     return new Promise<BackupCreateResult>((resolve) => {
       setCallback({ resolve })
     })
@@ -55,6 +60,7 @@ const useMnemonicCreateProvider = () => {
     cancel,
     complete,
     wordsCount,
+    isWordsCountFixed,
     setWordsCount,
     generateMnemonic,
     setConfirmed,

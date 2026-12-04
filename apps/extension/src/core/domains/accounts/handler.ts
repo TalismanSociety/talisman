@@ -100,6 +100,10 @@ export default class AccountsHandler extends ExtensionHandler {
 
     const account = await keyringStore.getAccount(address)
     assert(account && account.type === "keypair", "Account not found")
+    assert(
+      account.curve !== "bittensor-mldsa65",
+      "Quantum-resistant accounts are backed up with their recovery phrase only"
+    )
 
     const { err, val } = await withSecretKey(address, (secretKey, curve) => {
       return {

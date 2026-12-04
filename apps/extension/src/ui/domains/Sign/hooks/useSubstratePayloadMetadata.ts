@@ -11,6 +11,7 @@ import { assert, getErrorMessage, hexToNumber, u8aToHex } from "@talismn/util"
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import { api } from "@ui/api"
 import { reportError } from "@ui/api/errorReporting"
+import { getWalletSapiConnector } from "@ui/hooks/sapi/getWalletSapiConnector"
 import { useNetworkByGenesisHash, useToken } from "@ui/state/chaindata"
 
 export const useSubstratePayloadMetadata = (payload: SignerPayloadJSON | null) => {
@@ -84,12 +85,7 @@ const getSubstratePayloadMetadata = async ({
     const sapi =
       metadata.version > 14
         ? getScaleApi(
-            {
-              chainId: network.id,
-              send: (...args) => api.subSend(network.id, ...args),
-              submit: api.subSubmit,
-              submitWithBittensorMevShield: api.subSubmitWithBittensorMevShield,
-            },
+            getWalletSapiConnector(network.id),
             metadataRpc,
             token,
             network.hasCheckMetadataHash,

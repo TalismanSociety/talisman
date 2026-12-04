@@ -8,6 +8,7 @@ export {
   isAccountAddressSs58,
   /** @knipignore */
   isAccountBitcoin,
+  isAccountBittensorMlDsa,
   isAccountInTypes,
   isAccountLedgerPolkadotGeneric,
   isAccountLedgerPolkadotLegacy,

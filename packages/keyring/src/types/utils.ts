@@ -7,7 +7,7 @@ import {
   isSolanaAddress,
 } from "@talismn/crypto"
 
-import type { Account, AccountLedgerPolkadot, AccountType } from "./account"
+import type { Account, AccountKeypair, AccountLedgerPolkadot, AccountType } from "./account"
 
 export type AccountOfType<Type extends AccountType> = Extract<Account, { type: Type }>
 
@@ -176,6 +176,11 @@ export const isAccountLedgerPolkadotLegacy = (
 ): account is AccountLedgerPolkadot & { genesisHash: `0x${string}` } => {
   return isAccountOfType(account, "ledger-polkadot") && !!account.genesisHash
 }
+
+export const isAccountBittensorMlDsa = (
+  account: Account | null | undefined
+): account is AccountKeypair & { curve: "bittensor-mldsa65" } =>
+  isAccountOfType(account, "keypair") && account.curve === "bittensor-mldsa65"
 
 type AccountBitcoin = Extract<Account, { type: (typeof ACCOUNT_TYPES_BITCOIN)[number] }>
 export const isAccountBitcoin = (

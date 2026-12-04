@@ -1,0 +1,124 @@
+import { hex } from "@scure/base"
+import { describe, expect, it } from "vitest"
+
+import { encodeAddressSs58 } from "../address/encoding/ss58"
+import { addressFromMnemonic, deriveKeypair } from "../derivation"
+import { entropyToSeed, mnemonicToEntropy } from "../mnemonic"
+import {
+  deriveMlDsaKeySeed,
+  findFixedMlDsaKeyIndex,
+  getFixedMlDsaAccountId,
+  getFixedMlDsaKey,
+  getMlDsaDescriptor,
+  isMlDsaMnemonic,
+  MLDSA_FIXED_PROFILE,
+  MLDSA_SIGNER_ADDRESS_LENGTH,
+  type MlDsaKey,
+  signMlDsaTransaction,
+  verifyMlDsaTransaction,
+} from "."
+
+// Vectors from Bittensor's reference implementation (subtensor v498):
+// sdk/bittensor-core/src/keys/mldsa.rs and docs/design/ml-dsa-accounts-spec.md
+const REFERENCE_MASTER = new Uint8Array(32).fill(7)
+const ABANDON_ART = [...Array(23).fill("abandon"), "art"].join(" ")
+const CURVE = "bittensor-mldsa65"
+const ABANDON_ABOUT = [...Array(11).fill("abandon"), "about"].join(" ")
+
+describe("fixed ML-DSA-65 accounts", () => {
+  it("derives key seeds with the reference HKDF", () => {
+    expect(hex.encode(deriveMlDsaKeySeed(REFERENCE_MASTER, MLDSA_FIXED_PROFILE, 0))).toBe(
+      "753832bab3583b97195c3878523e70d03a5695675a62c6527a004ef1957cb736"
+    )
+  })
+
+  it("derives the reference account, skipping keys whose account id is a curve point", () => {
+    const index = findFixedMlDsaKeyIndex(REFERENCE_MASTER)
+    const key = getFixedMlDsaKey(REFERENCE_MASTER, index)
+
+    expect(index).toBe(3)
+    expect(hex.encode(key.accountId)).toBe(
+      "aa4018475de4922453c911cc9b469f6c5b0c85135e77a3db98d8f6fe325064ef"
+    )
+    expect(hex.encode(getMlDsaDescriptor(key.profile, key.nextCommitment))).toBe(
+      "020553f8916ec9b0b73b929d66357198a2ca70b33070e3b740e00c35cfb310c1c03e7c6ec79aaa8fad9714f94504759de1bbe3bf504f81725e0c348466b05996f49b"
+    )
+    expect(encodeAddressSs58(key.accountId)).toBe(
+      "5Fuw396EmC877oPz39aopWXWdEwdJ3KkmYVzpWsDcPTsoy8d"
+    )
+  })
+
+  it("takes the master from the first half of the BIP39 seed, passphrase included", async () => {
+    const seed = await entropyToSeed(mnemonicToEntropy(ABANDON_ART), CURVE, "TREZOR")
+    const { secretKey } = deriveKeypair(seed, "", CURVE)
+
+    expect(hex.encode(secretKey)).toBe(
+      "bda85446c68413707090a52022edd26a1c9462295029f2e60cd7c4f2bbd30971"
+    )
+  })
+
+  it("derives one account per phrase, with no derivation path", async () => {
+    const address = await addressFromMnemonic(ABANDON_ART, "", CURVE)
+    const seed = await entropyToSeed(mnemonicToEntropy(ABANDON_ART), CURVE)
+
+    expect(deriveKeypair(seed, "", CURVE).address).toBe(address)
+    expect(() => deriveKeypair(seed, "//0", CURVE)).toThrow("derivation path")
+  })
+
+  it("keeps its secret key when the caller wipes a Buffer seed", async () => {
+    const seed = Buffer.from(await entropyToSeed(mnemonicToEntropy(ABANDON_ART), CURVE))
+    const { secretKey } = deriveKeypair(seed, "", CURVE)
+    const copy = Uint8Array.from(secretKey)
+
+    seed.fill(0)
+
+    expect(secretKey).toEqual(copy)
+  })
+
+  it("rejects a master seed that is not 32 bytes", () => {
+    for (const length of [0, 16, 64])
+      expect(() => getFixedMlDsaAccountId(new Uint8Array(length))).toThrow("32 bytes")
+  })
+
+  it("accepts 24-word phrases only", async () => {
+    expect(isMlDsaMnemonic(ABANDON_ART)).toBe(true)
+    expect(isMlDsaMnemonic(ABANDON_ABOUT)).toBe(false)
+    await expect(addressFromMnemonic(ABANDON_ABOUT, "", CURVE)).rejects.toThrow("24-word")
+  })
+
+  it("signs a payload into a proof that verifies only for that payload", () => {
+    const key = getFixedMlDsaKey(REFERENCE_MASTER, 3)
+    const payload = new Uint8Array(300).fill(1)
+
+    const proof = signMlDsaTransaction(key, payload)
+
+    expect(proof.length).toBe(MLDSA_SIGNER_ADDRESS_LENGTH)
+    expect(proof.subarray(0, 32)).toEqual(key.accountId)
+    expect(verifyMlDsaTransaction(proof, payload)).toBe(true)
+    expect(verifyMlDsaTransaction(proof, new Uint8Array(300))).toBe(false)
+  })
+
+  it.each<[string, Partial<MlDsaKey>]>([
+    ["another account id", { accountId: getFixedMlDsaAccountId(new Uint8Array(32).fill(8)) }],
+    ["a later generation", { generation: 1n }],
+  ])("rejects a proof whose header claims %s", (_, claim) => {
+    const key = getFixedMlDsaKey(REFERENCE_MASTER, 3)
+    const payload = new Uint8Array(300).fill(1)
+
+    const proof = signMlDsaTransaction({ ...key, ...claim }, payload)
+
+    expect(verifyMlDsaTransaction(proof, payload)).toBe(false)
+  })
+
+  it.each([0, 1, 2])(
+    "rejects a proof from skipped key %i, whose account id is a curve point",
+    (index) => {
+      const key = getFixedMlDsaKey(REFERENCE_MASTER, index)
+      const payload = new Uint8Array(300).fill(1)
+
+      const proof = signMlDsaTransaction(key, payload)
+
+      expect(verifyMlDsaTransaction(proof, payload)).toBe(false)
+    }
+  )
+})

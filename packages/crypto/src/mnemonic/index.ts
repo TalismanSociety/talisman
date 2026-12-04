@@ -57,6 +57,7 @@ const getSeedDerivationType = (curve: KeypairCurve): SeedDerivationType => {
       return "substrate"
     case "ethereum":
     case "solana":
+    case "bittensor-mldsa65":
       return "classic"
     case "bitcoin-ecdsa":
     case "bitcoin-ed25519":
@@ -73,6 +74,9 @@ export const entropyToSeed = async (
   curve: KeypairCurve,
   password?: string
 ) => {
+  if (curve === "bittensor-mldsa65" && entropy.length !== MLDSA_ENTROPY_LENGTH)
+    throw new Error("Quantum-resistant accounts require a 24-word recovery phrase")
+
   const type = getSeedDerivationType(curve)
 
   switch (type) {
@@ -82,6 +86,8 @@ export const entropyToSeed = async (
       return await entropyToSeedSubstrate(entropy, password)
   }
 }
+
+const MLDSA_ENTROPY_LENGTH = 32
 
 export const isValidMnemonic = (mnemonic: string) => {
   return validateMnemonic(mnemonic, wordlist)

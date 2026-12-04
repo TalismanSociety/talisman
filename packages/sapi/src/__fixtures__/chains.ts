@@ -6,9 +6,9 @@ import { getSapiConnector } from "../helpers/getSapiConnector"
 import type { Chain } from "../helpers/types"
 import type { SignerPayloadJSON } from "../pjsInterop"
 import { getScaleApi, type ScaleApi } from "../sapi"
-import type { JsonRpcRequestSend } from "../types"
+import type { JsonRpcRequestSend, SapiConnectorProps } from "../types"
 
-type FixtureChain = "polkadot" | "moonbeam" | "assethub"
+type FixtureChain = "polkadot" | "moonbeam" | "assethub" | "bittensor-testnet"
 
 type ParityFixture = {
   name: string
@@ -33,6 +33,15 @@ export const getParityFixture = (name: string) => {
   return structuredClone(fixture)
 }
 
+export const getMlDsaTransactionFixture = () =>
+  JSON.parse(
+    readFileSync(path.join(extensionFixturesDir, "bittensor-mldsa-transaction.json"), "utf8")
+  ) as {
+    payload: SignerPayloadJSON
+    proof: `0x${string}`
+    signedTransaction: `0x${string}`
+  }
+
 const metadataCache = new Map<FixtureChain, `0x${string}`>()
 
 export const getMetadata = (chain: FixtureChain): `0x${string}` => {
@@ -49,6 +58,7 @@ export const TOKENS: Record<FixtureChain, { symbol: string; decimals: number }> 
   polkadot: { symbol: "DOT", decimals: 10 },
   moonbeam: { symbol: "GLMR", decimals: 18 },
   assethub: { symbol: "DOT", decimals: 10 },
+  "bittensor-testnet": { symbol: "TAO", decimals: 9 },
 }
 
 const rejectSend: JsonRpcRequestSend = async (method) => {
@@ -57,6 +67,7 @@ const rejectSend: JsonRpcRequestSend = async (method) => {
 
 type TestScaleApiOptions = {
   send?: JsonRpcRequestSend
+  getMlDsaProfile?: SapiConnectorProps["getMlDsaProfile"]
   hasCheckMetadataHash?: boolean
   hexMetadata?: `0x${string}`
 }
@@ -93,10 +104,10 @@ export const getTestScaleApi = (
 
 export const getTestChain = (
   chain: FixtureChain,
-  { send = rejectSend, ...options }: TestScaleApiOptions = {}
+  { send = rejectSend, getMlDsaProfile, ...options }: TestScaleApiOptions = {}
 ): Chain => ({
   ...getTestScaleApi(chain, options).chain,
-  connector: getSapiConnector({ chainId: chain, send }),
+  connector: getSapiConnector({ chainId: chain, send, getMlDsaProfile }),
 })
 
 export const getPolkadotV16Metadata = (): `0x${string}` =>

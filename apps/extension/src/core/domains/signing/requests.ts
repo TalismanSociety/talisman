@@ -1,5 +1,5 @@
 import type { EthNetworkId } from "@talismn/chaindata-provider"
-import type { Account } from "@talismn/keyring"
+import { type Account, isAccountBittensorMlDsa } from "@talismn/keyring"
 import type { RpcTransactionRequest } from "viem"
 import { requestStore } from "../../libs/requests/store"
 import type { Port } from "../../types/base"
@@ -60,12 +60,16 @@ export const requestEthSign = (
   )
 }
 
-export const requestSubstrateSign = (
+const DAPP_MLDSA_SIGNING_ERROR = "Quantum-resistant accounts cannot sign for dapps yet"
+
+export const requestSubstrateSign = async (
   url: string,
   request: SubstrateSigningRequest["request"],
   account: Account,
   port: Port
 ) => {
+  if (isAccountBittensorMlDsa(account)) throw new Error(DAPP_MLDSA_SIGNING_ERROR)
+
   return requestStore.createRequest(
     {
       type: "substrate-sign",

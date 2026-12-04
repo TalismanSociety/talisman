@@ -158,6 +158,21 @@ describe("SigningHandler", () => {
     vi.restoreAllMocks()
   })
 
+  describe("dapp requests", () => {
+    it("refuses a quantum-resistant account before opening the popup", async () => {
+      const response = requestSubstrateSign(
+        DAPP_URL,
+        { payload: MORTAL.payload },
+        account({ curve: "bittensor-mldsa65" }),
+        PORT
+      )
+
+      await expect(response).rejects.toThrow("Quantum-resistant accounts cannot sign for dapps")
+      expect(requestStore.getCounts().get("substrate-sign")).toBe(0)
+      expect(windowManager.popupOpen).not.toHaveBeenCalled()
+    })
+  })
+
   describe("pri(signing.approveSign)", () => {
     it("signs a payload with the account key and watches the transaction", async () => {
       const { id, response } = await queueSubstrateSign(MORTAL.payload)
@@ -172,7 +187,7 @@ describe("SigningHandler", () => {
       expect(watchSubstrateTransaction).toHaveBeenCalledWith(
         POLKADOT,
         MORTAL.payload,
-        MORTAL.signature,
+        hexToU8a(MORTAL.signedTransaction),
         { siteUrl: DAPP_URL, notifications: true }
       )
     })
@@ -350,7 +365,7 @@ describe("SigningHandler", () => {
       expect(watchSubstrateTransaction).toHaveBeenCalledWith(
         POLKADOT,
         MORTAL.payload,
-        MORTAL.signature,
+        hexToU8a(MORTAL.signedTransaction),
         { siteUrl: DAPP_URL, notifications: true }
       )
     })
@@ -407,6 +422,20 @@ describe("SigningHandler", () => {
       await send(type, { id, signature: METADATA_HASH.signature, payload: WALLET_PAYLOAD })
 
       await expect(response).resolves.toMatchObject({ signedTransaction: undefined })
+      expect(watchSubstrateTransaction).not.toHaveBeenCalled()
+    })
+
+    it("resolves without watching when the wallet has no metadata for the payload", async () => {
+      const unknownRuntime = { ...MORTAL.payload, specVersion: "0xffffffff" } as SignerPayloadJSON
+      const { id, response } = await queueSubstrateSign(unknownRuntime, externalAccount)
+
+      await expect(send(type, { id, signature: MORTAL.signature })).resolves.toBe(true)
+
+      await expect(response).resolves.toEqual({
+        id,
+        signature: MORTAL.signature,
+        signedTransaction: undefined,
+      })
       expect(watchSubstrateTransaction).not.toHaveBeenCalled()
     })
 

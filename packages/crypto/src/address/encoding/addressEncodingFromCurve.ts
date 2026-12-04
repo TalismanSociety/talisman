@@ -6,6 +6,7 @@ export const addressEncodingFromCurve = (curve: KeypairCurve): AddressEncoding =
     case "sr25519":
     case "ed25519":
     case "ecdsa":
+    case "bittensor-mldsa65":
       return "ss58"
     case "bitcoin-ecdsa":
     case "bitcoin-ed25519":

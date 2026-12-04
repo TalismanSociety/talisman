@@ -2,19 +2,30 @@ import { createV4Tx } from "@polkadot-api/signers-common"
 import { Blake2256 } from "@polkadot-api/substrate-bindings"
 import {
   blake2b256,
+  findFixedMlDsaKeyIndex,
+  getFixedMlDsaKey,
   type KeypairCurve,
+  MLDSA_FIXED_PROFILE,
   SIGNATURE_TYPE_PREFIX,
+  signMlDsaTransaction,
   signSubstrate,
 } from "@talismn/crypto"
 import {
   CUSTOM_SIGNED_EXTENSIONS,
+  createMlDsaTx,
   getAddressBytes,
   getPjsTxHelper,
+  MLDSA_SIGNATURE_PLACEHOLDER,
   type SignerPayloadJSON,
 } from "@talismn/sapi"
-import { parseMetadataRpc, type UnifiedMetadata } from "@talismn/scale"
+import {
+  getConstantValueFromMetadata,
+  type MetadataBuilder,
+  parseMetadataRpc,
+  type UnifiedMetadata,
+} from "@talismn/scale"
 import type { HexString } from "@talismn/util"
-import { assert, hexToU8a, u8aConcat, u8aToHex } from "@talismn/util"
+import { assert, hexToU8a, u8aConcat, u8aEq, u8aToHex } from "@talismn/util"
 
 export type SignPjsPayloadResult = {
   /** hex signature, MultiSignature-type-prefixed when the chain expects it */
@@ -49,6 +60,7 @@ const getHasSignatureTypePrefix = (metadata: UnifiedMetadata, lookupFn: LookupFn
 type ParsedMetadata = {
   metadataRpc: HexString
   txHelper: ReturnType<typeof getPjsTxHelper>
+  builder: MetadataBuilder
   unifiedMetadata: UnifiedMetadata
   hasSignatureTypePrefix: boolean
 }
@@ -59,10 +71,11 @@ let lastParsed: ParsedMetadata | undefined
 const getParsedMetadata = (metadataRpc: HexString): ParsedMetadata => {
   if (lastParsed?.metadataRpc === metadataRpc) return lastParsed
 
-  const { unifiedMetadata, lookupFn } = parseMetadataRpc(metadataRpc)
+  const { builder, unifiedMetadata, lookupFn } = parseMetadataRpc(metadataRpc)
   lastParsed = {
     metadataRpc,
     txHelper: getPjsTxHelper(metadataRpc, CUSTOM_SIGNED_EXTENSIONS),
+    builder,
     unifiedMetadata,
     hasSignatureTypePrefix: getHasSignatureTypePrefix(unifiedMetadata, lookupFn),
   }
@@ -85,8 +98,20 @@ export const signPjsPayload = async (
     hasExtrinsicSignatureTypePrefix?: boolean
   }
 ): Promise<SignPjsPayloadResult> => {
-  const { txHelper, unifiedMetadata, hasSignatureTypePrefix } = getParsedMetadata(metadataRpc)
+  const parsed = getParsedMetadata(metadataRpc)
+  const { txHelper, unifiedMetadata, hasSignatureTypePrefix } = parsed
   const { callData, extra, additionalSigned } = txHelper(payload)
+
+  if (curve === "bittensor-mldsa65") {
+    assert(acceptsFixedMlDsaAccounts(parsed), MLDSA_UNSUPPORTED_RUNTIME_ERROR)
+    return signMlDsaPayload(
+      secretKey,
+      getAddressBytes(payload.address),
+      u8aConcat(callData, extra, additionalSigned),
+      extra,
+      callData
+    )
+  }
 
   // substrate signing rule: payloads over 256 bytes are blake2b-256 hashed before signing
   const fullPayload = u8aConcat(callData, extra, additionalSigned)
@@ -114,6 +139,52 @@ export const signPjsPayload = async (
     signature: u8aToHex(signature),
     signedTransaction: u8aToHex(signedTransactionBytes),
     signedTransactionBytes,
+  }
+}
+
+const MLDSA_UNSUPPORTED_RUNTIME_ERROR = "This network does not accept quantum-resistant accounts"
+const MLDSA_SIGNER_MISMATCH_ERROR = "The key does not belong to the signing account"
+
+const acceptsFixedMlDsaAccounts = ({ builder, unifiedMetadata }: ParsedMetadata) => {
+  const declaresProfiles = unifiedMetadata.pallets
+    .find(({ name }) => name === "HashedAccounts")
+    ?.constants.some(({ name }) => name === "MldsaAccountProfiles")
+  if (!declaresProfiles) return false
+
+  const profiles = getConstantValueFromMetadata<HexString>(
+    { builder, unifiedMetadata },
+    "HashedAccounts",
+    "MldsaAccountProfiles"
+  )
+  return hexToU8a(profiles).includes(MLDSA_FIXED_PROFILE)
+}
+
+/**
+ * ML-DSA signs the whole payload, never its hash, and the extrinsic carries the proof in its signer
+ * field. The signature field holds a fixed placeholder, so the extrinsic cannot be rebuilt from it.
+ */
+const signMlDsaPayload = (
+  master: Uint8Array,
+  signer: Uint8Array,
+  payload: Uint8Array,
+  extra: Uint8Array,
+  callData: Uint8Array
+): SignPjsPayloadResult => {
+  const key = getFixedMlDsaKey(master, findFixedMlDsaKeyIndex(master))
+  try {
+    assert(u8aEq(key.accountId, signer), MLDSA_SIGNER_MISMATCH_ERROR)
+    const signedTransactionBytes = createMlDsaTx(
+      signMlDsaTransaction(key, payload),
+      extra,
+      callData
+    )
+    return {
+      signature: u8aToHex(MLDSA_SIGNATURE_PLACEHOLDER),
+      signedTransaction: u8aToHex(signedTransactionBytes),
+      signedTransactionBytes,
+    }
+  } finally {
+    key.keySeed.fill(0)
   }
 }
 

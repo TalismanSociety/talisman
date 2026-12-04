@@ -1,5 +1,5 @@
 import { base58, hex } from "@scure/base"
-
+import { deriveFixedMlDsaKeypair, getFixedMlDsaAccountId } from "../mldsa"
 import { entropyToSeed, getDevSeed, mnemonicToEntropy } from "../mnemonic"
 import type { AccountPlatform, KeypairCurve } from "../types"
 import { deriveEcdsa, getPublicKeyEcdsa } from "./deriveEcdsa"
@@ -23,6 +23,8 @@ export const deriveKeypair = (seed: Uint8Array, derivationPath: string, curve: K
       return deriveEthereum(seed, derivationPath)
     case "solana":
       return deriveSolana(seed, derivationPath)
+    case "bittensor-mldsa65":
+      return deriveFixedMlDsaKeypair(seed, derivationPath)
   }
 }
 
@@ -41,6 +43,8 @@ export const getPublicKeyFromSecret = (secretKey: Uint8Array, curve: KeypairCurv
       throw new Error("getPublicKeyFromSecret is not implemented for Bitcoin")
     case "solana":
       return getPublicKeySolana(secretKey)
+    case "bittensor-mldsa65":
+      return getFixedMlDsaAccountId(secretKey)
   }
 }
 
