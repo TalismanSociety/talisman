@@ -10,10 +10,19 @@ import type { CopyAddressWizardInputs } from "./types"
 const ALICE = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY"
 const BOB = "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty"
 const BOB_ON_POLKADOT = "14E5nqKAp3oAJcmzgZhUD2RcptBeUBScxKHgJKU4HPNcKVf3"
+const ROTATING = "5FNcHeq5GzzTVq8Ht2Q7wBXqxoXQ6DHSgLR5BPURGEmttHps"
 
 const ACCOUNTS: Account[] = [
   { type: "keypair", curve: "sr25519", address: ALICE, name: "Alice", createdAt: 0 },
   { type: "keypair", curve: "sr25519", address: BOB, name: "Bob", createdAt: 1 },
+  {
+    type: "keypair",
+    curve: "bittensor-mldsa65-rotating",
+    address: ROTATING,
+    name: "Rotating",
+    createdAt: 2,
+    mlDsaDescriptor: `0x0204${"11".repeat(64)}`,
+  },
 ]
 
 const POLKADOT = {
@@ -23,6 +32,14 @@ const POLKADOT = {
   account: "*25519",
   prefix: 0,
 }
+const BITTENSOR = {
+  id: "bittensor",
+  name: "Bittensor",
+  platform: "polkadot",
+  account: "*25519",
+  prefix: 42,
+}
+const NETWORKS: Record<string, typeof POLKADOT> = { polkadot: POLKADOT, bittensor: BITTENSOR }
 
 const copyAddress = vi.hoisted(() => vi.fn(async (_address: string) => true))
 
@@ -45,9 +62,9 @@ vi.mock("@ui/state/accounts", () => ({
 vi.mock("@ui/state/chaindata", () => ({
   getNetworkById$: vi.fn(),
   useNetworkByGenesisHash: () => null,
-  useNetworkById: (id?: string | null) => (id === POLKADOT.id ? POLKADOT : null),
-  useNetworks: () => [POLKADOT],
-  useNetworksMapById: () => ({ [POLKADOT.id]: POLKADOT }),
+  useNetworkById: (id?: string | null) => (id ? (NETWORKS[id] ?? null) : null),
+  useNetworks: () => Object.values(NETWORKS),
+  useNetworksMapById: () => NETWORKS,
   useToken: () => null,
 }))
 
@@ -69,6 +86,9 @@ vi.mock("@ui/components/ScrollContainer", () => ({
 vi.mock("../Account/AccountIcon", () => ({ AccountIcon: () => null }))
 vi.mock("../Account/AccountTypeIcon", () => ({ AccountTypeIcon: () => null }))
 vi.mock("../Networks/NetworkLogo", () => ({ NetworkLogo: () => null }))
+vi.mock("./TextQrCode", () => ({
+  TextQrCode: ({ data }: { data: string }) => <div data-testid="qr">{data}</div>,
+}))
 
 const renderWizard = (inputs: CopyAddressWizardInputs) =>
   act(async () => {
@@ -88,11 +108,15 @@ const pickAccount = (name: string) => click(screen.getByText(name).closest("butt
 
 const clickBack = () => click(screen.getByRole("button", { name: "Back" }))
 
-const clickRowCopyIcon = (rowName: string) => {
+const getRowIcons = (rowName: string) => {
   const row = screen.getByText(rowName).parentElement?.parentElement as HTMLElement
-  const [, copyIcon] = within(row).getAllByRole("button")
-  return click(copyIcon as Element)
+  const [qrIcon, copyIcon] = within(row).getAllByRole("button")
+  return { qrIcon: qrIcon as Element, copyIcon: copyIcon as Element }
 }
+
+const clickRowCopyIcon = (rowName: string) => click(getRowIcons(rowName).copyIcon)
+
+const clickRowQrIcon = (rowName: string) => click(getRowIcons(rowName).qrIcon)
 
 describe("CopyAddressWizard", () => {
   beforeEach(() => copyAddress.mockClear())
@@ -132,5 +156,20 @@ describe("CopyAddressWizard", () => {
 
     screen.getByText("Select network")
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull()
+  })
+
+  it("sends a quantum-resistant account picked from the generic format back to the network list", async () => {
+    await renderWizard({})
+    await pickAccount("Alice")
+    await clickRowQrIcon("Substrate (Generic)")
+    expect(screen.getByTestId("qr").textContent).toBe(ALICE)
+
+    await click(screen.getByText("Alice").closest("button") as Element)
+    await pickAccount("Rotating")
+
+    screen.getByText("Select network")
+    expect(screen.queryByText("Substrate (Generic)")).toBeNull()
+    expect(screen.queryByTestId("qr")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Copy Address" })).toBeNull()
   })
 })
