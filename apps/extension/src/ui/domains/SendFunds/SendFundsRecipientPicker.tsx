@@ -3,7 +3,7 @@ import {
   isAccountCompatibleWithNetwork,
   isAddressCompatibleWithNetwork,
 } from "@core/domains/accounts/helpers"
-import { isBittensorNetworkId } from "@core/domains/bittensor/constants"
+import { isBittensorNetworkId } from "@core/domains/bittensor/exports"
 import {
   type Account,
   type AccountType,
