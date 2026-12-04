@@ -37,6 +37,19 @@ const CURVE = "bittensor-mldsa65"
 const ROTATING_CURVE = "bittensor-mldsa65-rotating"
 const ABANDON_ABOUT = [...Array(11).fill("abandon"), "about"].join(" ")
 
+it.each([CURVE, ROTATING_CURVE] as const)(
+  "%s keeps its secret key when the caller wipes a Buffer seed",
+  async (curve) => {
+    const seed = Buffer.from(await entropyToSeed(mnemonicToEntropy(ABANDON_ART), curve))
+    const { secretKey } = deriveKeypair(seed, "", curve)
+    const copy = Uint8Array.from(secretKey)
+
+    seed.fill(0)
+
+    expect(secretKey).toEqual(copy)
+  }
+)
+
 describe("fixed ML-DSA-65 accounts", () => {
   it("derives key seeds with the reference HKDF", () => {
     expect(hex.encode(deriveMlDsaKeySeed(REFERENCE_MASTER, MLDSA_FIXED_PROFILE, 0))).toBe(
@@ -75,16 +88,6 @@ describe("fixed ML-DSA-65 accounts", () => {
 
     expect(deriveKeypair(seed, "", CURVE).address).toBe(address)
     expect(() => deriveKeypair(seed, "//0", CURVE)).toThrow("derivation path")
-  })
-
-  it("keeps its secret key when the caller wipes a Buffer seed", async () => {
-    const seed = Buffer.from(await entropyToSeed(mnemonicToEntropy(ABANDON_ART), CURVE))
-    const { secretKey } = deriveKeypair(seed, "", CURVE)
-    const copy = Uint8Array.from(secretKey)
-
-    seed.fill(0)
-
-    expect(secretKey).toEqual(copy)
   })
 
   it("rejects a master seed that is not 32 bytes", () => {

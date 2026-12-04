@@ -157,7 +157,7 @@ export const getRotatingMlDsaAccountId = (master: Uint8Array) =>
 
 export const deriveRotatingMlDsaKeypair = (seed: Uint8Array, derivationPath: string): Keypair => {
   if (derivationPath) throw new Error("Quantum-resistant accounts have no derivation path")
-  const master = seed.slice(0, 32)
+  const master = Uint8Array.from(seed.subarray(0, 32))
   const publicKey = getRotatingMlDsaAccountId(master)
   return {
     type: "bittensor-mldsa65-rotating",
