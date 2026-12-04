@@ -1,0 +1,116 @@
+import type { Account } from "@core/domains/keyring/exports"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { act, renderHook, waitFor } from "@testing-library/react"
+import type { PropsWithChildren } from "react"
+import { expect, it, vi } from "vitest"
+
+import {
+  BittensorRegisterWizardProvider,
+  useBittensorRegisterWizard,
+} from "./useBittensorRegisterWizard"
+
+const ROTATING = "5FNcHeq5GzzTVq8Ht2Q7wBXqxoXQ6DHSgLR5BPURGEmttHps"
+const ALICE = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY"
+const BOB = "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty"
+
+const DEPOSIT = 1_000n
+const ALICE_FEE = 100n
+const BOB_FEE = 5_000n
+const BALANCES: Record<string, bigint> = {
+  [ALICE]: 100_000n,
+  [BOB]: DEPOSIT + ALICE_FEE + 50n,
+}
+
+const ACCOUNTS: Account[] = [
+  {
+    type: "keypair",
+    curve: "bittensor-mldsa65-rotating",
+    address: ROTATING,
+    name: "Rotating",
+    createdAt: 0,
+    mlDsaDescriptor: `0x0204${"11".repeat(64)}`,
+  },
+  { type: "keypair", curve: "sr25519", address: ALICE, name: "Alice", createdAt: 1 },
+  { type: "keypair", curve: "sr25519", address: BOB, name: "Bob", createdAt: 2 },
+]
+
+const bobFee = vi.hoisted(() => ({ resolve: null as null | ((fee: bigint) => void) }))
+
+const sapi = {
+  id: "bittensor",
+  chainId: "bittensor",
+  getConstant: (pallet: string) => (pallet === "Timestamp" ? 6_000n : DEPOSIT),
+  getStorage: async (pallet: string) => (pallet === "System" ? 100 : DEPOSIT),
+  getDecodedCall: (pallet: string, method: string, args: unknown) => ({ pallet, method, args }),
+  getExtrinsicPayload: async (
+    _pallet: string,
+    _method: string,
+    _args: unknown,
+    { address }: { address: string }
+  ) => ({ payload: { address, blockNumber: "0x64" } }),
+  getFeeEstimate: (payload: { address: string }) =>
+    payload.address === ALICE
+      ? Promise.resolve(ALICE_FEE)
+      : new Promise<bigint>((resolve) => {
+          bobFee.resolve = resolve
+        }),
+}
+
+vi.mock("./useBittensorRegisterModal", () => ({
+  useBittensorRegisterModal: () => ({
+    args: { address: ROTATING, networkId: "bittensor", entry: "portfolio" },
+    isOpen: true,
+  }),
+}))
+vi.mock("./useBittensorRegistration", () => ({
+  useBittensorRegistration: () => "unregistered",
+}))
+vi.mock("@ui/state/accounts", () => ({
+  useAccounts: () => ACCOUNTS,
+  useAccountByAddress: (address?: string | null) =>
+    ACCOUNTS.find((account) => account.address === address) ?? null,
+}))
+vi.mock("@ui/state/balances", () => ({
+  useBalance: (address?: string | null) =>
+    address ? { transferable: { planck: BALANCES[address] ?? 0n } } : null,
+  useBalances: () => ({
+    find: ({ address }: { address: string }) => ({
+      each: [{ transferable: { planck: BALANCES[address] ?? 0n } }],
+    }),
+  }),
+}))
+vi.mock("@ui/state/bittensor", () => ({
+  useBittensorNetworkIds: () => ["bittensor"],
+  sortBittensorNetworkIds: (ids: string[]) => ids,
+}))
+vi.mock("@ui/state/chaindata", () => ({
+  useToken: () => ({ id: "bittensor:substrate-native", networkId: "bittensor", symbol: "TAO" }),
+}))
+vi.mock("@ui/hooks/sapi/useScaleApi", () => ({ useScaleApi: () => ({ data: sapi }) }))
+vi.mock("@ui/hooks/analytics/flows", () => ({
+  flows: { bittensor_registration: { submitted: vi.fn() } },
+  useFlow: vi.fn(),
+}))
+
+it("withholds funds sufficiency until the new payer's fee estimate arrives", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const wrapper = ({ children }: PropsWithChildren) => (
+    <QueryClientProvider client={client}>
+      <BittensorRegisterWizardProvider>{children}</BittensorRegisterWizardProvider>
+    </QueryClientProvider>
+  )
+  const { result } = renderHook(() => useBittensorRegisterWizard(), { wrapper })
+  await waitFor(() => expect(result.current.hasEnoughFunds).toBe(true))
+
+  act(() => result.current.setPayer(BOB))
+  await waitFor(() => expect(result.current.payload?.address).toBe(BOB))
+  await waitFor(() => expect(bobFee.resolve).not.toBeNull())
+
+  expect(result.current.feeEstimate).toBeUndefined()
+  expect(result.current.isLoadingFeeEstimate).toBe(true)
+  expect(result.current.hasEnoughFunds).toBeNull()
+
+  await act(async () => bobFee.resolve?.(BOB_FEE))
+  await waitFor(() => expect(result.current.feeEstimate).toBe(BOB_FEE))
+  expect(result.current.hasEnoughFunds).toBe(false)
+})

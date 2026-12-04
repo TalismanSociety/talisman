@@ -178,7 +178,7 @@ export const getRotatingMlDsaAccountId = (master: Uint8Array) =>
 
 export const deriveRotatingMlDsaKeypair = (seed: Uint8Array, derivationPath: string): Keypair => {
   if (derivationPath) throw new Error("Quantum-resistant accounts have no derivation path")
-  const master = seed.slice(0, 32)
+  const master = Uint8Array.from(seed.subarray(0, 32))
   const publicKey = getRotatingMlDsaAccountId(master)
   return {
     type: "bittensor-mldsa65-rotating",
@@ -229,14 +229,9 @@ export const verifyMlDsaTransaction = (proof: Uint8Array, payload: Uint8Array) =
   if (proof.length !== MLDSA_SIGNER_ADDRESS_LENGTH) return false
   const header = proof.subarray(0, MLDSA_HEADER_LENGTH)
   const accountId = header.subarray(0, 32)
-  const [version, profile] = header.subarray(32, 34)
   const publicKey = header.subarray(42, 42 + MLDSA_PUBLIC_KEY_LENGTH)
-  if (version !== DESCRIPTOR_VERSION) return false
-  if (profile !== MLDSA_FIXED_PROFILE && profile !== MLDSA_ROTATING_PROFILE) return false
-  if (profile === MLDSA_FIXED_PROFILE) {
-    if (!equalBytes(header, getFixedMlDsaHeader(publicKey))) return false
-    if (isLegacyPublicKey(accountId)) return false
-  }
+  if (!equalBytes(header, getFixedMlDsaHeader(publicKey))) return false
+  if (isLegacyPublicKey(accountId)) return false
   return ml_dsa65.verify(
     proof.subarray(MLDSA_HEADER_LENGTH),
     concat(DOMAIN.transaction, header, payload),

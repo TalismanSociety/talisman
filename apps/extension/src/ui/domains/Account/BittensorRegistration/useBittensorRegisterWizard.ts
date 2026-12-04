@@ -96,10 +96,13 @@ const useBittensorRegisterWizardProvider = () => {
   const payload = isPlaceholderData ? undefined : payloadData?.payload
 
   const {
-    data: feeEstimate,
-    isLoading: isLoadingFeeEstimate,
+    data: feeEstimateData,
+    isLoading,
+    isPlaceholderData: isPreviousFeeEstimate,
     error: errorFeeEstimate,
   } = useGetFeeEstimate({ sapi, payload })
+  const feeEstimate = isPreviousFeeEstimate ? undefined : feeEstimateData
+  const isLoadingFeeEstimate = isLoading || isPreviousFeeEstimate
 
   const hasEnoughFunds =
     typeof deposit !== "bigint" || typeof feeEstimate !== "bigint" || !payerBalance
