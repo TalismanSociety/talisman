@@ -162,8 +162,10 @@ const getFixedMlDsaHeader = (publicKey: Uint8Array) => {
 export const verifyMlDsaTransaction = (proof: Uint8Array, payload: Uint8Array) => {
   if (proof.length !== MLDSA_SIGNER_ADDRESS_LENGTH) return false
   const header = proof.subarray(0, MLDSA_HEADER_LENGTH)
+  const accountId = header.subarray(0, 32)
   const publicKey = header.subarray(42, 42 + MLDSA_PUBLIC_KEY_LENGTH)
   if (!equalBytes(header, getFixedMlDsaHeader(publicKey))) return false
+  if (isLegacyPublicKey(accountId)) return false
   return ml_dsa65.verify(
     proof.subarray(MLDSA_HEADER_LENGTH),
     concat(DOMAIN.transaction, header, payload),

@@ -109,4 +109,16 @@ describe("fixed ML-DSA-65 accounts", () => {
 
     expect(verifyMlDsaTransaction(proof, payload)).toBe(false)
   })
+
+  it.each([0, 1, 2])(
+    "rejects a proof from skipped key %i, whose account id is a curve point",
+    (index) => {
+      const key = getFixedMlDsaKey(REFERENCE_MASTER, index)
+      const payload = new Uint8Array(300).fill(1)
+
+      const proof = signMlDsaTransaction(key, payload)
+
+      expect(verifyMlDsaTransaction(proof, payload)).toBe(false)
+    }
+  )
 })
