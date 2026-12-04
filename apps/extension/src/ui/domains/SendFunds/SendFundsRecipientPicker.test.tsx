@@ -1,5 +1,6 @@
 import type { Account } from "@core/domains/keyring/exports"
 import type { DotNetwork, Token } from "@talismn/chaindata-provider"
+import { encodeAnyAddress } from "@talismn/crypto"
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -10,6 +11,8 @@ const ALICE = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY"
 const BOB = "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty"
 const CHARLIE = "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy"
 const VAULT = "5F7LiCA6T4DWUDRQyFAWsRqVwxrJEznUtcw4WNnb5fe6snCH"
+const QUANTUM_RESISTANT = "5Fuw396EmC877oPz39aopWXWdEwdJ3KkmYVzpWsDcPTsoy8d"
+const STRANGER = "5HGjWAeFDfFCWPsjFQdVV2Msvz2XtMktvgocEZcCj68kUMaw"
 
 const ACCOUNTS: Account[] = [
   { type: "keypair", curve: "sr25519", address: ALICE, name: "Alice", createdAt: 0 },
@@ -23,6 +26,13 @@ const ACCOUNTS: Account[] = [
     createdAt: 2,
   },
   { type: "contact", address: CHARLIE, name: "Charlie", createdAt: 3 },
+  {
+    type: "keypair",
+    curve: "bittensor-mldsa65",
+    address: QUANTUM_RESISTANT,
+    name: "Quantum-resistant",
+    createdAt: 4,
+  },
 ]
 
 const ASSET_HUB = {
@@ -111,6 +121,8 @@ const group = (label: string) => within(screen.getByText(label).closest("section
 const search = (value: string) =>
   fireEvent.change(screen.getByPlaceholderText("Enter address"), { target: { value } })
 
+const submit = () => fireEvent.keyUp(screen.getByPlaceholderText("Enter address"), { key: "Enter" })
+
 describe("SendFundsRecipientPicker", () => {
   beforeEach(() => {
     wizard.set.mockClear()
@@ -141,5 +153,28 @@ describe("SendFundsRecipientPicker", () => {
     search(VAULT)
     expect(await screen.findByText("AH Debug 2")).toBeTruthy()
     expect(screen.queryByText(VAULT)).toBeNull()
+  })
+
+  it.each([
+    ["generic", QUANTUM_RESISTANT],
+    ["Polkadot", encodeAnyAddress(QUANTUM_RESISTANT, { ss58Format: 0 })],
+  ])("does not offer the wallet's quantum-resistant account pasted in %s format", (_, address) => {
+    render(<SendFundsRecipientPicker />)
+
+    search(address)
+    submit()
+
+    expect(screen.queryByText(address)).toBeNull()
+    expect(wizard.set).not.toHaveBeenCalled()
+  })
+
+  it("offers a pasted address the wallet does not know", () => {
+    render(<SendFundsRecipientPicker />)
+
+    search(STRANGER)
+    submit()
+
+    expect(screen.getByText(STRANGER)).toBeTruthy()
+    expect(wizard.set).toHaveBeenCalledWith("to", STRANGER, true)
   })
 })
