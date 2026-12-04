@@ -1,5 +1,11 @@
 # @talismn/icons
 
+## 1.2.1
+
+### Patch Changes
+
+- e56e834: bump dependencies
+
 ## 1.2.0
 
 ### Minor Changes

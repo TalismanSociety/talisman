@@ -1,5 +1,13 @@
 # @talismn/chaindata-provider
 
+## 2.5.2
+
+### Patch Changes
+
+- e56e834: bump dependencies
+- Updated dependencies [e56e834]
+  - @talismn/util@2.3.2
+
 ## 2.5.1
 
 ### Patch Changes

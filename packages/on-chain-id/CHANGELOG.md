@@ -1,5 +1,14 @@
 # @talismn/on-chain-id
 
+## 1.0.13
+
+### Patch Changes
+
+- Updated dependencies [e56e834]
+  - @talismn/chain-connectors@1.1.6
+  - @talismn/crypto@1.3.1
+  - @talismn/util@2.3.2
+
 ## 1.0.12
 
 ### Patch Changes

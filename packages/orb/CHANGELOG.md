@@ -1,5 +1,13 @@
 # @talismn/orb
 
+## 1.0.6
+
+### Patch Changes
+
+- e56e834: bump dependencies
+- Updated dependencies [e56e834]
+  - @talismn/crypto@1.3.1
+
 ## 1.0.5
 
 ### Patch Changes

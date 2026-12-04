@@ -1,5 +1,12 @@
 # @talismn/keyring
 
+## 2.1.1
+
+### Patch Changes
+
+- Updated dependencies [e56e834]
+  - @talismn/crypto@1.3.1
+
 ## 2.1.0
 
 ### Minor Changes
