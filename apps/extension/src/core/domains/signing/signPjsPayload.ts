@@ -29,7 +29,7 @@ import {
   type UnifiedMetadata,
 } from "@talismn/scale"
 import type { HexString } from "@talismn/util"
-import { assert, hexToU8a, u8aConcat, u8aToHex } from "@talismn/util"
+import { assert, hexToU8a, u8aConcat, u8aEq, u8aToHex } from "@talismn/util"
 
 export type SignPjsPayloadResult = {
   /** hex signature, MultiSignature-type-prefixed when the chain expects it */
@@ -111,7 +111,13 @@ export const signPjsPayload = async (
   if (mlDsaProfile !== null) {
     assert(acceptsMlDsaProfile(parsed, mlDsaProfile), MLDSA_UNSUPPORTED_RUNTIME_ERROR)
     const key = getMlDsaSigningKey(secretKey, mlDsaProfile, options?.mlDsaGeneration)
-    return signMlDsaPayload(key, u8aConcat(callData, extra, additionalSigned), extra, callData)
+    return signMlDsaPayload(
+      key,
+      getAddressBytes(payload.address),
+      u8aConcat(callData, extra, additionalSigned),
+      extra,
+      callData
+    )
   }
 
   // substrate signing rule: payloads over 256 bytes are blake2b-256 hashed before signing
@@ -144,6 +150,7 @@ export const signPjsPayload = async (
 }
 
 const MLDSA_UNSUPPORTED_RUNTIME_ERROR = "This network does not accept quantum-resistant accounts"
+const MLDSA_SIGNER_MISMATCH_ERROR = "The key does not belong to the signing account"
 
 const acceptsMlDsaProfile = (
   { builder, unifiedMetadata }: ParsedMetadata,
@@ -179,11 +186,13 @@ const getMlDsaSigningKey = (
  */
 const signMlDsaPayload = (
   key: MlDsaKey,
+  signer: Uint8Array,
   payload: Uint8Array,
   extra: Uint8Array,
   callData: Uint8Array
 ): SignPjsPayloadResult => {
   try {
+    assert(u8aEq(key.accountId, signer), MLDSA_SIGNER_MISMATCH_ERROR)
     const signedTransactionBytes = createMlDsaTx(
       signMlDsaTransaction(key, payload),
       extra,

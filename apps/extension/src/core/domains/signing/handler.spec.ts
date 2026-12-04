@@ -184,10 +184,11 @@ describe("SigningHandler", () => {
   describe("quantum-resistant accounts", () => {
     const quantumResistant = account({
       curve: "bittensor-mldsa65",
-      address: BITTENSOR_TRANSFER.payload.address,
+      address: "5Fuw396EmC877oPz39aopWXWdEwdJ3KkmYVzpWsDcPTsoy8d",
     })
     const bittensorPayload = {
       ...BITTENSOR_TRANSFER.payload,
+      address: quantumResistant.address,
       withSignedTransaction: true,
     } as SignerPayloadJSON
 
@@ -227,6 +228,18 @@ describe("SigningHandler", () => {
     it("refuses a dapp that would assemble the transaction from the signature", async () => {
       await expectRefusedBeforePopup(
         { payload: withoutSignedTransaction(bittensorPayload) },
+        "Quantum-resistant accounts need a dapp that accepts a signed transaction"
+      )
+    })
+
+    it('refuses a dapp whose withSignedTransaction is the string "false"', async () => {
+      await expectRefusedBeforePopup(
+        {
+          payload: {
+            ...bittensorPayload,
+            withSignedTransaction: "false",
+          } as unknown as SignerPayloadJSON,
+        },
         "Quantum-resistant accounts need a dapp that accepts a signed transaction"
       )
     })

@@ -21,6 +21,7 @@ import {
   MLDSA_FIXED_PROFILE,
   MLDSA_ROTATING_PROFILE,
   MLDSA_SIGNER_ADDRESS_LENGTH,
+  type MlDsaKey,
   signMlDsaTransaction,
   verifyMlDsaTransaction,
 } from "."
@@ -73,6 +74,16 @@ describe("fixed ML-DSA-65 accounts", () => {
     expect(() => deriveKeypair(seed, "//0", CURVE)).toThrow("derivation path")
   })
 
+  it("keeps its secret key when the caller wipes a Buffer seed", async () => {
+    const seed = Buffer.from(await entropyToSeed(mnemonicToEntropy(ABANDON_ART), CURVE))
+    const { secretKey } = deriveKeypair(seed, "", CURVE)
+    const copy = Uint8Array.from(secretKey)
+
+    seed.fill(0)
+
+    expect(secretKey).toEqual(copy)
+  })
+
   it("rejects a master seed that is not 32 bytes", () => {
     for (const length of [0, 16, 64])
       expect(() => getFixedMlDsaAccountId(new Uint8Array(length))).toThrow("32 bytes")
@@ -95,6 +106,30 @@ describe("fixed ML-DSA-65 accounts", () => {
     expect(verifyMlDsaTransaction(proof, payload)).toBe(true)
     expect(verifyMlDsaTransaction(proof, new Uint8Array(300))).toBe(false)
   })
+
+  it.each<[string, Partial<MlDsaKey>]>([
+    ["another account id", { accountId: getFixedMlDsaAccountId(new Uint8Array(32).fill(8)) }],
+    ["a later generation", { generation: 1n }],
+  ])("rejects a proof whose header claims %s", (_, claim) => {
+    const key = getFixedMlDsaKey(REFERENCE_MASTER, 3)
+    const payload = new Uint8Array(300).fill(1)
+
+    const proof = signMlDsaTransaction({ ...key, ...claim }, payload)
+
+    expect(verifyMlDsaTransaction(proof, payload)).toBe(false)
+  })
+
+  it.each([0, 1, 2])(
+    "rejects a proof from skipped key %i, whose account id is a curve point",
+    (index) => {
+      const key = getFixedMlDsaKey(REFERENCE_MASTER, index)
+      const payload = new Uint8Array(300).fill(1)
+
+      const proof = signMlDsaTransaction(key, payload)
+
+      expect(verifyMlDsaTransaction(proof, payload)).toBe(false)
+    }
+  )
 })
 
 describe("rotating ML-DSA-65 accounts", () => {

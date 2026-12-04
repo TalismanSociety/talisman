@@ -2,11 +2,11 @@ import type { AddressesAndTokens, BalanceSubscriptionResponse } from "@core/doma
 import { Balances } from "@talismn/balances"
 import type { TokenId } from "@talismn/chaindata-provider"
 import { api } from "@ui/api"
+import { useDebounce } from "@ui/hooks/useDebounce"
 import { useMessageSubscription } from "@ui/hooks/useMessageSubscription"
 import { useBalancesHydrate } from "@ui/state/balances"
 import md5 from "blueimp-md5"
 import { useCallback, useMemo, useState } from "react"
-import { useDebounce } from "react-use"
 import type { BehaviorSubject } from "rxjs"
 
 const INITIAL_VALUE: BalanceSubscriptionResponse = {

@@ -35,6 +35,7 @@ const METADATA_RPC = `0x${gunzipSync(
   readFileSync(path.join(fixturesDir, "bittensor-testnet-metadata-v15.scale.gz"))
 ).toString("hex")}` as const
 const utf8 = (text: string) => new TextEncoder().encode(text)
+const MLDSA_MASTER_ADDRESS = "5Fuw396EmC877oPz39aopWXWdEwdJ3KkmYVzpWsDcPTsoy8d"
 
 describe("signSubstratePayload", () => {
   beforeAll(async () => {
@@ -75,7 +76,7 @@ describe("signSubstratePayload", () => {
     vi.mocked(chainConnectorDot.send).mockResolvedValue("0x01")
 
     const { signedTransactionBytes } = await signSubstratePayload(
-      payload,
+      { ...payload, address: MLDSA_MASTER_ADDRESS },
       MLDSA_MASTER,
       "bittensor-mldsa65"
     )
@@ -91,6 +92,7 @@ describe("signSubstratePayload", () => {
 
   describe("rotating quantum-resistant accounts", () => {
     const ROTATING_MASTER = new Uint8Array(32).fill(7)
+    const ROTATING_ADDRESS = "5FNcHeq5GzzTVq8Ht2Q7wBXqxoXQ6DHSgLR5BPURGEmttHps"
     const PROOF_START = 6
     const GENERATION_OFFSET = PROOF_START + 34
     const storagePrefix = (pallet: string, item: string) =>
@@ -129,7 +131,7 @@ describe("signSubstratePayload", () => {
 
     const signRotating = (nonce: number, options?: { isShieldedInner?: boolean }) =>
       signSubstratePayload(
-        { ...payload, nonce: toPjsHex(nonce, 4) },
+        { ...payload, address: ROTATING_ADDRESS, nonce: toPjsHex(nonce, 4) },
         ROTATING_MASTER,
         "bittensor-mldsa65-rotating",
         options

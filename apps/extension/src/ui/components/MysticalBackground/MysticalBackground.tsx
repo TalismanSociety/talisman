@@ -1,6 +1,6 @@
+import { useMeasure } from "@ui/hooks/useMeasure"
 import { cn } from "@ui/util/cn"
 import { type CSSProperties, memo, useLayoutEffect, useMemo, useRef } from "react"
-import { useMeasure } from "react-use"
 
 import { MYSTICAL_PHYSICS, type MysticalPhysics } from "./MysticalPhysics"
 import {
