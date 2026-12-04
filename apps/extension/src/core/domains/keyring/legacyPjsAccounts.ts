@@ -1,3 +1,6 @@
+import { addressEncodingFromCurve, addressFromPublicKey } from "@talismn/crypto"
+import { hexToU8a, isHexString } from "@talismn/util"
+
 /**
  * Access to the legacy polkadot-js keyring storage (pre @talismn/keyring versions).
  * Accounts were persisted by @polkadot/ui-keyring's AccountsStore as plain keystore
@@ -37,3 +40,20 @@ export const saveLegacyPjsAccount = (key: string, json: LegacyPjsAccountJson): P
 /** pjs keypair type of a legacy account (same fallback as polkadot-js createFromJson) */
 export const getLegacyPjsAccountType = (json: LegacyPjsAccountJson): string =>
   Array.isArray(json.encoding.content) ? json.encoding.content[1] : "ed25519"
+
+const COMPRESSED_PUBLIC_KEY_LENGTH = 33
+
+/**
+ * polkadot-js stores the compressed public key, not the address, as the `address` of an ethereum
+ * or ecdsa keystore.
+ */
+export const getLegacyPjsAccountAddress = (json: LegacyPjsAccountJson) => {
+  const type = getLegacyPjsAccountType(json)
+  if (type !== "ethereum" && type !== "ecdsa") return json.address
+  if (!isHexString(json.address)) return json.address
+
+  const publicKey = hexToU8a(json.address)
+  if (publicKey.length !== COMPRESSED_PUBLIC_KEY_LENGTH) return json.address
+
+  return addressFromPublicKey(publicKey, addressEncodingFromCurve(type))
+}

@@ -164,6 +164,11 @@ class KeyringStore {
     return keyring.getMnemonicText(id, password)
   }
 
+  public async acceptsPassword(password: string) {
+    const keyring = await firstValueFrom(this.#keyring$)
+    return !keyring.hasPassword() || keyring.verifyPassword(password)
+  }
+
   public async getExistingMnemonicId(mnemonic: string) {
     const keyring = await firstValueFrom(this.#keyring$)
     return keyring.getExistingMnemonicId(mnemonic)
