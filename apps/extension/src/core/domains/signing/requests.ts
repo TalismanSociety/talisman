@@ -73,7 +73,7 @@ const assertQuantumResistantRequestSupported = async ({
   if (!network || !isBittensorNetworkId(network.id))
     throw new Error("Quantum-resistant accounts work on Bittensor only")
 
-  if (method !== "createTransaction" && !payload.withSignedTransaction)
+  if (method !== "createTransaction" && payload.withSignedTransaction !== true)
     throw new Error("Quantum-resistant accounts need a dapp that accepts a signed transaction")
 }
 
