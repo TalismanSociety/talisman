@@ -180,7 +180,7 @@ const FeesPaidOnTop: FC<{ quote: BaseQuote }> = ({ quote }) => {
 
   return (
     <div className="flex flex-col items-start gap-[2px]">
-      <span className="text-body-disabled text-xs">{t("Fees")}</span>
+      <span className="text-body-disabled text-xs">{t("Tx. Fees")}</span>
       <Fiat amount={total} noCountUp className="text-white text-xs" />
     </div>
   )
