@@ -27,6 +27,7 @@ const BITTENSOR_TESTNET = {
   genesisHash: payload.genesisHash,
 } as DotNetwork
 const MLDSA_MASTER = new Uint8Array(32).fill(7)
+const MLDSA_MASTER_ADDRESS = "5Fuw396EmC877oPz39aopWXWdEwdJ3KkmYVzpWsDcPTsoy8d"
 
 describe("signSubstratePayload", () => {
   beforeAll(async () => {
@@ -70,7 +71,7 @@ describe("signSubstratePayload", () => {
     vi.mocked(chainConnectorDot.send).mockResolvedValue("0x01")
 
     const { signedTransactionBytes } = await signSubstratePayload(
-      payload,
+      { ...payload, address: MLDSA_MASTER_ADDRESS },
       MLDSA_MASTER,
       "bittensor-mldsa65"
     )
