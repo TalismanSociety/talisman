@@ -24,6 +24,10 @@ describe("parseReceivingAddress", () => {
     expect(parseReceivingAddress(`${HASHED_RECEIVING_ADDRESS.slice(0, -1)}m`)).toBeNull()
   })
 
+  it("rejects a bare receiving address prefix", () => {
+    expect(parseReceivingAddress("tao_")).toBeNull()
+  })
+
   it("ignores ordinary addresses", () => {
     expect(parseReceivingAddress("5G24oH9LoJkBDuR4Hm7EUWiy2rPrsUSCTzY7fRcmxQNu6R1C")).toBeNull()
   })

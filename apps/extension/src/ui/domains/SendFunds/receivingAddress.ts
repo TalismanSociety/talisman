@@ -2,7 +2,6 @@ import {
   addressFromPublicKey,
   decodeReceivingAddress,
   hex,
-  isReceivingAddress,
   type ReceivingAddress,
 } from "@talismn/crypto"
 
@@ -16,7 +15,7 @@ export type ReceivingRecipient = {
 export const parseReceivingAddress = (
   value: string | null | undefined
 ): ReceivingRecipient | null => {
-  if (!value || !isReceivingAddress(value)) return null
+  if (!value) return null
   try {
     const { kind, descriptor, accountId } = decodeReceivingAddress(value)
     return {

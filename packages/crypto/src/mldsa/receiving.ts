@@ -85,5 +85,3 @@ export const decodeHashedReceivingAddress = (address: string) => {
 
 export const getHashedAccountId = (descriptor: Uint8Array) =>
   blake2b(Uint8Array.from([...HASHED_ACCOUNT_DOMAIN, ...descriptor]), { dkLen: 32 })
-
-export const isReceivingAddress = (value: string) => value.startsWith(PREFIX)
