@@ -67,6 +67,8 @@ const LEDGER_CATEGORIES: Readonly<Record<string, ErrorCategory | null>> = {
 const SWAP_CATEGORIES: Readonly<Record<string, ErrorCategory>> = {
   "insufficient-swap-balance": "insufficient_balance",
   "insufficient-fee-balance": "insufficient_gas",
+  "insufficient-native-balance": "insufficient_balance",
+  "insufficient-max-fee-balance": "insufficient_gas",
   "quote-stale": "quote_stale",
   "route-unbuildable": "simulation",
   "transaction-likely-to-fail": "simulation",
