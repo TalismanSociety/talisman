@@ -93,6 +93,8 @@ const { lifiSwapModule: lifiPageModule } = await import("../lifi-swap-module")
 const { uiSwapEnv, withSwapEnv } = await import("../../swapEnv.ui")
 const lifiSwapModule = withSwapEnv(lifiPageModule, uiSwapEnv)
 const { quoteFromLegs } = await import("../helpers")
+const { SwapProviderUnreachableError } = await import("../errors")
+const { prepareTransactionRequestWithGasCheck } = await import("../evm-gas-check")
 const { confirmSwap } = await import("./confirmSwap")
 
 // --- Test helpers ---
@@ -358,6 +360,31 @@ describe("lifi buildLeg — provider transaction guards", () => {
     await expectRejection(buildLeg(), "Unexpected chain")
   })
 
+  it("signs with LI.FI's gas limit when it is above the node's estimate", async () => {
+    await seedAssetCache()
+    givenProviderTransaction({ value: `0x${ONE_ETH.toString(16)}`, gasLimit: "0x61a80" })
+    vi.mocked(prepareTransactionRequestWithGasCheck).mockImplementationOnce(
+      async (_client, _feeTokenId, request) => ({ ...request, gas: 300_000n })
+    )
+
+    const { transaction } = await buildLeg()
+
+    expect(transaction.platform === "ethereum" && transaction.transaction.gas).toBe(400_000n)
+    expect(transaction).not.toHaveProperty("transaction.gasLimit")
+  })
+
+  it("keeps the node's estimate when it is above LI.FI's gas limit", async () => {
+    await seedAssetCache()
+    givenProviderTransaction({ value: `0x${ONE_ETH.toString(16)}`, gasLimit: "0x61a80" })
+    vi.mocked(prepareTransactionRequestWithGasCheck).mockImplementationOnce(
+      async (_client, _feeTokenId, request) => ({ ...request, gas: 500_000n })
+    )
+
+    const { transaction } = await buildLeg()
+
+    expect(transaction.platform === "ethereum" && transaction.transaction.gas).toBe(500_000n)
+  })
+
   it("rejects a transaction for a different sender", async () => {
     await seedAssetCache()
     givenProviderTransaction({ value: "0x0", from: "0x0000000000000000000000000000000000000bad" })
@@ -401,6 +428,47 @@ describe("lifi getQuote — additional fees", () => {
   })
 })
 
+describe("lifi getQuote — LI.FI unreachable", () => {
+  // the SDK wraps a failed request in an SDKError; a non-2xx answer's cause is an HTTPError
+  const sdkError = (cause: Error) =>
+    Object.assign(new Error("request failed", { cause }), { name: "SDKError" })
+  const httpError = (status: number) =>
+    Object.assign(new Error(`Request failed with status code ${status}`), {
+      name: "HTTPError",
+      status,
+    })
+  const quoteOnce = (error: Error) => {
+    vi.mocked(lifiSdk.getRoutes).mockRejectedValueOnce(error)
+    return lifiSwapModule.getQuote(
+      {
+        fromTokenId: NATIVE_TOKEN_ID,
+        toTokenId: NATIVE_TOKEN_ID,
+        fromAmount: ONE_ETH,
+        fromAddress: FROM_ADDRESS,
+        toAddress: FROM_ADDRESS,
+        input: "exact",
+      },
+      new AbortController().signal
+    )
+  }
+
+  it.each([
+    ["rate limited", sdkError(httpError(429))],
+    ["down", sdkError(httpError(503))],
+    ["not answering", sdkError(new TypeError("Failed to fetch"))],
+  ])("says LI.FI couldn't be reached when it is %s", async (_, error) => {
+    await seedAssetCache()
+
+    await expect(quoteOnce(error)).rejects.toBeInstanceOf(SwapProviderUnreachableError)
+  })
+
+  it("has no quote when LI.FI refuses the request", async () => {
+    await seedAssetCache()
+
+    await expect(quoteOnce(sdkError(httpError(400)))).resolves.toBeNull()
+  })
+})
+
 describe("lifi confirm screen", () => {
   it("builds the step of a fresh route at the user's slippage", async () => {
     await seedAssetCache()
@@ -429,7 +497,7 @@ describe("lifi confirm screen", () => {
           to: ROUTER_ADDRESS,
           value: ONE_ETH + 2_000n,
           data: "0x1234",
-          gasLimit: "0x5208",
+          gas: 21_000n,
           account: FROM_ADDRESS,
         },
       },
@@ -450,6 +518,7 @@ describe("lifi confirm screen", () => {
       txInfo: {
         type: "swap-lifi",
         protocolName: "1inch",
+        providerName: "1inch",
         fromTokenId: NATIVE_TOKEN_ID,
         toTokenId: NATIVE_TOKEN_ID,
         fromAmount: "1000000000000000000",

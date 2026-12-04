@@ -409,7 +409,9 @@ describe("forevermoneySwapModule buildLeg", () => {
   })
 
   it("reads the spoke block for an outbound bridge", async () => {
-    const { txInfo } = await buildLeg(EVM_TAO, BASE_WTAO, ONE_TAO_WEI, EVM_ADDRESS)
+    const { txInfo, isGasExact } = await buildLeg(EVM_TAO, BASE_WTAO, ONE_TAO_WEI, EVM_ADDRESS)
+    // a leg swapping the amount the user typed leaves the gas limit to the wallet
+    expect(isGasExact).toBeUndefined()
 
     expect(txInfo).toMatchObject({ destinationStartBlock: "50000000" })
   })
@@ -873,5 +875,25 @@ describe("forevermoneySwapModule buildLeg upTo", () => {
 
     const { value = 0n, gas = 0n, maxFeePerGas = 0n } = built.transaction.transaction
     expect(value + gas * maxFeePerGas <= UPTO_OUTPUT).toBe(true)
+  })
+
+  it("has the signer sign a later leg with the gas limit its value was fitted around", async () => {
+    const q = single(await quoteUpTo(ONE_TAO_WEI))
+    if (!q) throw new Error("expected a quote")
+
+    const built = await forevermoneySwapModule.buildLeg(
+      {
+        leg: q.legs[0],
+        input: UPTO_OUTPUT,
+        context: { platform: "ethereum" },
+        slippage: 0.005,
+        exchange: null,
+      },
+      env
+    )
+    if (built.transaction.platform !== "ethereum") throw new Error("expected an ethereum tx")
+
+    expect(built.isGasExact).toBe(true)
+    expect(built.transaction.transaction.gas).toBe(700_000n)
   })
 })

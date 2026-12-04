@@ -53,7 +53,13 @@ type BuiltLegFacts = Pick<QuoteLeg, "inputAmount" | "outputAmount" | "fees"> &
  * What the user signs next for a leg: the leg itself, or first the allowance its spender needs.
  */
 type LegSignRequest =
-  | { signs: "leg"; tx: TxSubmitButtonTransactionEth; built: BuiltLegFacts }
+  | {
+      signs: "leg"
+      tx: TxSubmitButtonTransactionEth
+      built: BuiltLegFacts
+      /** sign with the transaction's gas limit as built: see `BuiltLeg.isGasExact` */
+      isGasLimitExact?: true
+    }
   | {
       signs: "leg"
       tx: TxSubmitButtonTransactionDot
@@ -248,6 +254,7 @@ const buildLegSignRequest = async (
       payload: { from: signer, to, data, value, gas, nonce },
       txInfo,
     },
+    ...(step.built.isGasExact && { isGasLimitExact: true as const }),
     built,
   }
 }
@@ -300,6 +307,9 @@ const signedStep = (request: LegSignRequest): SignedStep =>
 
 const ethTxOf = (request: LegSignRequest | undefined) =>
   request?.tx.platform === "ethereum" ? request.tx : undefined
+
+const isGasLimitExactOf = (request: LegSignRequest | undefined) =>
+  request?.signs === "leg" && "isGasLimitExact" in request && !!request.isGasLimitExact
 
 const attemptOf = (request: LegSignRequest | undefined): SignAttempt | undefined => {
   const nonce = ethTxOf(request)?.payload.nonce
@@ -362,7 +372,14 @@ export const useLegSigning = (
     legSignQuery(run, index, noteFor(minedApproval, index), legFailedAttempt, shield.withMevShield)
   )
   const ethRequest = ethTxOf(request.data)
-  const ethTx = useEthTransaction(ethRequest?.payload, ethRequest?.networkId)
+  const ethTx = useEthTransaction(
+    ethRequest?.payload,
+    ethRequest?.networkId,
+    false,
+    false,
+    undefined,
+    isGasLimitExactOf(request.data)
+  )
   useFreshPricingPer(request.data && `${index}:${signedStep(request.data)}`, ethTx)
   const [approvalHashes, setApprovalHashes] = useState<Readonly<Partial<Record<number, Hex>>>>({})
   const [signFailure, setSignFailure] = useState<LegNote<string>>()

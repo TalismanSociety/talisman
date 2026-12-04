@@ -311,7 +311,16 @@ export const swapRunTxFacts = (ctx: SwapTxContext, input: SwapRunTxInput): SwapT
   })
 }
 
-export type RecoveryOffer = { fromTokenId: TokenId; toTokenId: TokenId; fromAddress: string }
+/**
+ * A new swap from funds a run left between two legs. `fromAmount` is what the leg before
+ * them delivered, in planck, once it landed.
+ */
+export type RecoveryOffer = {
+  fromTokenId: TokenId
+  toTokenId: TokenId
+  fromAddress: string
+  fromAmount?: string
+}
 
 export type SwapRunFooter =
   | { type: "processing" }
@@ -320,13 +329,15 @@ export type SwapRunFooter =
   | { type: "finish"; offer: RecoveryOffer }
   | { type: "check-activity" }
 
-export const offerFrom = ({ quote }: SwapRun, index: number): RecoveryOffer | null => {
+export const offerFrom = ({ quote, legs }: SwapRun, index: number): RecoveryOffer | null => {
   const { fromTokenId, signer } = quote.legs[index] ?? {}
   if (!fromTokenId || !signer) return null
+  const previous = legs[index - 1]
   return {
     fromTokenId,
     toTokenId: quote.legs[quote.legs.length - 1].toTokenId,
     fromAddress: signer,
+    ...(previous?.at === "landed" && { fromAmount: previous.amount.toString() }),
   }
 }
 

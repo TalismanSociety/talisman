@@ -64,6 +64,9 @@ const run = (first: RunLeg, second: RunLeg, id = "run-1"): SwapRun => ({
   legs: [first, second],
 })
 
+/** what the first leg delivered, as the note carries it once that leg landed */
+const LANDED = { fromAmount: "999999500000000000" }
+
 const note = (fields: Partial<UnfinishedSwap> = {}): UnfinishedSwap => ({
   runId: "run-1",
   fromAddress: EVM_ADDRESS,
@@ -73,11 +76,11 @@ const note = (fields: Partial<UnfinishedSwap> = {}): UnfinishedSwap => ({
 })
 
 describe("unfinishedSwapOf", () => {
-  it("points at the second leg's token once the first leg landed", () => {
-    expect(unfinishedSwapOf(run(LANDED_0, { at: "ready" }))).toEqual(note())
+  it("points at the second leg's token, with what the first leg delivered, once it landed", () => {
+    expect(unfinishedSwapOf(run(LANDED_0, { at: "ready" }))).toEqual(note(LANDED))
   })
 
-  it("points at the second leg's token while the first leg is in flight", () => {
+  it("points at the second leg's token, with no amount, while the first leg is in flight", () => {
     expect(unfinishedSwapOf(run(SENT_0, { at: "queued" }))).toEqual(note())
   })
 
@@ -85,7 +88,7 @@ describe("unfinishedSwapOf", () => {
     "points at the stopped leg's token when it %s",
     (stop) => {
       expect(unfinishedSwapOf(run(LANDED_0, { at: "stopped", hash: LEG1_HASH, stop }))).toEqual(
-        note()
+        note(LANDED)
       )
     }
   )
@@ -160,7 +163,7 @@ describe("a run's note in the app store", () => {
     expect(await appStore.get("unfinishedSwaps")).toEqual([note()])
 
     await updateUnfinishedSwap(run(LANDED_0, { at: "ready" }))
-    expect(await appStore.get("unfinishedSwaps")).toEqual([note()])
+    expect(await appStore.get("unfinishedSwaps")).toEqual([note(LANDED)])
 
     await updateUnfinishedSwap(run(LANDED_0, SENT_1))
     expect(await appStore.get("unfinishedSwaps")).toEqual([])

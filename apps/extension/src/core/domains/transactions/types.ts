@@ -81,7 +81,10 @@ export type WalletTransactionInfo = PricingInfo &
       }
     | {
         type: "swap-lifi"
+        /** LI.FI's key for the tool that routed the swap ("kyberswap") */
         protocolName: string
+        /** the tool's name, as the swap screens show it ("KyberSwap"); absent on older records */
+        providerName?: string
         fromTokenId: TokenId
         toTokenId: TokenId
         fromAmount: string

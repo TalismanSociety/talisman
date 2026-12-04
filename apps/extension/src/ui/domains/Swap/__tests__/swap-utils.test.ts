@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   getAmountRefusal,
+  getQuoteRateTokenIds,
   parseUserInputToPlanck,
   parseUserInputToPlanckOrUndefined,
 } from "../swap-utils"
@@ -75,5 +76,27 @@ describe("getAmountRefusal", () => {
 
   it("has nothing to say about other errors", () => {
     expect(getAmountRefusal(["Failed to fetch", "Bittensor minimum is 0.002 TAO"])).toBeNull()
+  })
+})
+
+describe("getQuoteRateTokenIds", () => {
+  it("lists each leg's tokens and each fee's token once, in a stable order", () => {
+    const quotes = [
+      {
+        legs: [
+          { fromTokenId: "bittensor:substrate-native", toTokenId: "964:evm-native" },
+          { fromTokenId: "964:evm-native", toTokenId: "8453:evm-erc20:0xwtao" },
+        ],
+        fees: [{ tokenId: "964:evm-native" }, { tokenId: "bittensor:substrate-native" }],
+      },
+      { legs: [{ fromTokenId: "1:evm-native", toTokenId: "8453:evm-erc20:0xwtao" }], fees: [] },
+    ]
+
+    expect(getQuoteRateTokenIds(quotes)).toEqual([
+      "1:evm-native",
+      "8453:evm-erc20:0xwtao",
+      "964:evm-native",
+      "bittensor:substrate-native",
+    ])
   })
 })

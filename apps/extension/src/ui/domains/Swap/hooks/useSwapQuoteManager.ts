@@ -19,6 +19,7 @@ import type {
   SupportedSwapProtocol,
   SwapModule,
 } from "../swap-modules/common.swap-module"
+import { SwapProviderUnreachableError } from "../swap-modules/errors"
 import { useSwapModules } from "../swaps.api"
 import {
   attachFees,
@@ -66,6 +67,14 @@ const normalizeQuoteData = (value: unknown): QuoteQueryData | undefined => {
  * Fetches quotes from all applicable swap modules using useQueries,
  * sorts them, and derives the selected quote, module, and output amount.
  */
+/**
+ * The quotes of one provider's query. A query that failed still holds the data of its last
+ * success, which the provider has since refused or not answered: offering it would rank an
+ * unreachable provider's old quote, maybe as the best one, for as long as it stays unreachable.
+ */
+const queryQuotes = (result: { isError: boolean; data: unknown }) =>
+  normalizeQuoteData(result.isError ? undefined : result.data)
+
 export const useSwapQuoteManager = (params: {
   fromTokenId: string | null
   toTokenId: string | null
@@ -173,7 +182,11 @@ export const useSwapQuoteManager = (params: {
         ),
       enabled,
       placeholderData: keepPreviousData,
+      // a frozen quote is the one the user reviews: nothing fetches it again, so the route and
+      // amounts on the confirm screen are the ones that run
       refetchInterval: freezeQuote ? (false as const) : 20_000,
+      refetchOnWindowFocus: !freezeQuote,
+      refetchOnReconnect: !freezeQuote,
       retry: false,
     })),
   })
@@ -202,7 +215,7 @@ export const useSwapQuoteManager = (params: {
           ...quoteReport,
         })
     })
-    const quotes = flattenQuotes(queryResults.map((r) => normalizeQuoteData(r.data)))
+    const quotes = flattenQuotes(queryResults.map(queryQuotes))
     if (quotes.length)
       track("swap_quote_received", {
         quote_count: quotes.length,
@@ -212,10 +225,15 @@ export const useSwapQuoteManager = (params: {
       })
   }, [applicableModules, enabled, isAllQuotesSettled, queryResults, quoteInputKey, quoteReport])
   const hasQuoteErrorLive = queryResults.length > 0 && queryResults.every((r) => r.isError)
+  // a provider gave no answer, so the quotes shown may not hold the best rate
+  const hasUnreachableProvider = queryResults.some(
+    (r) => r.error instanceof SwapProviderUnreachableError
+  )
 
   // Stable dependencies: only change when actual query data/error state updates
   // (useQueries returns a new array reference every render, so we can't use it directly)
-  const quotesDataKey = queryResults.map((r) => r.dataUpdatedAt).join(",")
+  // a failed refetch leaves dataUpdatedAt as it was, but drops the query's quotes (queryQuotes)
+  const quotesDataKey = queryResults.map((r) => `${r.dataUpdatedAt}:${r.isError}`).join(",")
   const errorsDataKey = queryResults.map((r) => r.errorUpdatedAt).join(",")
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: errorsDataKey is an intentional stable proxy for queryResults error state
@@ -225,10 +243,7 @@ export const useSwapQuoteManager = (params: {
   )
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: quotesDataKey is an intentional stable proxy for queryResults (useQueries returns a new array ref every render)
-  const liveQuotes = useMemo(
-    () => flattenQuotes(queryResults.map((r) => normalizeQuoteData(r.data))),
-    [quotesDataKey]
-  )
+  const liveQuotes = useMemo(() => flattenQuotes(queryResults.map(queryQuotes)), [quotesDataKey])
 
   const sourceNativeTokenId = fromNetwork?.nativeTokenId
   const sourceHoldings = useHoldings(
@@ -344,6 +359,7 @@ export const useSwapQuoteManager = (params: {
     isQuoteDataCurrent,
     isAllQuotesSettled,
     hasQuoteError,
+    hasUnreachableProvider,
     quoteErrorMessages,
     sortedQuotes,
     selectedQuote,

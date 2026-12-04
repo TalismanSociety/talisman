@@ -140,6 +140,50 @@ describe("settleLifiLeg", () => {
     expect(fetchMock).toHaveBeenCalledTimes(4)
   })
 
+  it("leaves no abort listener on the run's signal behind its polls", async () => {
+    receipts.set(`56:${RECEIVING_HASH}`, receipt([transfer(SKYAI, BOB, ALICE, 880n)]))
+    status({ status: "PENDING", substatus: "WAIT_DESTINATION_TRANSACTION" })
+    status({ status: "PENDING", substatus: "WAIT_DESTINATION_TRANSACTION" })
+    status(delivered())
+    const { signal } = new AbortController()
+    const listening = new Set<unknown>()
+    const add = signal.addEventListener.bind(signal)
+    const remove = signal.removeEventListener.bind(signal)
+    vi.spyOn(signal, "addEventListener").mockImplementation((type, listener, options) => {
+      listening.add(listener)
+      add(type, listener, options)
+    })
+    vi.spyOn(signal, "removeEventListener").mockImplementation((type, listener, options) => {
+      listening.delete(listener)
+      remove(type, listener, options)
+    })
+
+    const settled = settle(BRIDGE_LEG, signal)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(await settled).toEqual({ landed: true, hash: SOURCE_HASH, amount: 880n })
+    expect(signal.addEventListener).toHaveBeenCalledTimes(2)
+    expect(listening.size).toBe(0)
+  })
+
+  it("keeps polling on a status it does not know", async () => {
+    receipts.set(`56:${RECEIVING_HASH}`, receipt([transfer(SKYAI, BOB, ALICE, 880n)]))
+    status({ status: "PARTIALLY_INDEXED" })
+    status(delivered())
+
+    const settled = settle(BRIDGE_LEG)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(await settled).toEqual({ landed: true, hash: SOURCE_HASH, amount: 880n })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(["FAILED", "INVALID"])(
+    "is undelivered when LI.FI reports the transfer %s",
+    async (lifiStatus) => {
+      status({ status: lifiStatus })
+      expect(await settle(BRIDGE_LEG)).toEqual(undelivered)
+    }
+  )
+
   it("waits for a second block to confirm the receiving receipt", async () => {
     receipts.set(
       `56:${RECEIVING_HASH}`,

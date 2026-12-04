@@ -26,7 +26,12 @@ export const TxHistoryDetailsTxInfo: FC<{
     case "swap-stealthex":
       return <SwapTxInfoCard txInfo={txInfo} protocolLabel="StealthEX" />
     case "swap-lifi":
-      return <SwapTxInfoCard txInfo={txInfo} protocolLabel={txInfo.protocolName} />
+      return (
+        <SwapTxInfoCard
+          txInfo={txInfo}
+          protocolLabel={txInfo.providerName ?? txInfo.protocolName}
+        />
+      )
     case "swap-bittensor-evm":
       return <SwapTxInfoCard txInfo={txInfo} protocolLabel="Bittensor EVM" />
     case "swap-forevermoney":

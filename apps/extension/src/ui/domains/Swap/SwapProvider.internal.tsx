@@ -1,5 +1,5 @@
 import type { WalletTransactionInfo } from "@core/domains/transactions/types"
-import { isTokenInTypes } from "@talismn/chaindata-provider"
+import { isTokenIdInTypes, isTokenInTypes } from "@talismn/chaindata-provider"
 import type { TokenRiskVerdict } from "@ui/domains/TokenRisk/tokenRiskScan"
 import { type FlowStep, flows, useFlow } from "@ui/hooks/analytics/flows"
 import { useAdditionalTokenRates } from "@ui/hooks/useAdditionalTokenRates"
@@ -14,6 +14,7 @@ import { useSwapQuoteManager } from "./hooks/useSwapQuoteManager"
 import { useSwapRun } from "./hooks/useSwapRun"
 import type { BaseQuote, SupportedSwapProtocol, SwapView } from "./swap-modules/common.swap-module"
 import type { MinedApproval } from "./swap-modules/erc20-approval"
+import { getQuoteRateTokenIds } from "./swap-utils"
 import { getSwapFormState } from "./swapFormState"
 import { useSafeTokens, useSwapAssets } from "./swaps.api"
 import { clearUnfinishedSwapsHolding } from "./unfinishedSwaps"
@@ -73,9 +74,6 @@ export const useSwapContextProvider = ({ stateInit, isOpen = false }: SwapProvid
     setSelectedProtocol(quote?.protocol ?? null)
     setSelectedSubProtocol(quote?.subProtocol)
   }, [])
-
-  // Register selected swap tokens for rate fetching so fiat values can displayed even for disabled tokens
-  useAdditionalTokenRates([fromTokenId, toTokenId])
 
   // -- Unified address state --
   const [fromAddressRaw, setFromAddressRaw] = useState<string | null>(null)
@@ -188,9 +186,12 @@ export const useSwapContextProvider = ({ stateInit, isOpen = false }: SwapProvid
 
     if (fromAssetIds.includes(stateInit.fromTokenId)) {
       setFromTokenId(stateInit.fromTokenId)
+      // A native token also pays the swap's fee, so its amount is left to the user, as Max is
+      if (stateInit.fromAmount && !isTokenIdInTypes(stateInit.fromTokenId, NATIVE_TOKEN_TYPES))
+        setFromAmount(BigInt(stateInit.fromAmount))
       fromInitDone.current = true
     }
-  }, [stateInit?.fromTokenId, fromAssetIds])
+  }, [stateInit?.fromTokenId, stateInit?.fromAmount, fromAssetIds])
 
   useEffect(() => {
     if (!stateInit?.toTokenId || toInitDone.current) return
@@ -213,6 +214,7 @@ export const useSwapContextProvider = ({ stateInit, isOpen = false }: SwapProvid
     isQuoteDataCurrent: isQuoteCurrentForPair,
     isAllQuotesSettled,
     hasQuoteError,
+    hasUnreachableProvider,
     quoteErrorMessages,
     sortedQuotes,
     selectedQuote,
@@ -233,6 +235,19 @@ export const useSwapContextProvider = ({ stateInit, isOpen = false }: SwapProvid
     enabled: swapView !== "submitted",
     freezeQuote: swapView === "confirm",
   })
+
+  // Register the swap's tokens, and those its quotes charge fees in, for rate fetching, so fiat
+  // values show and fees count in the ranking even for tokens of networks the user turned off
+  useAdditionalTokenRates(
+    useMemo(
+      () => [
+        fromTokenId,
+        toTokenId,
+        ...getQuoteRateTokenIds(sortedQuotes.map(({ quote }) => quote)),
+      ],
+      [fromTokenId, toTokenId, sortedQuotes]
+    )
+  )
 
   // the quote on screen is for the destination the validator choice is about to replace
   const isQuoteDataCurrent = isQuoteCurrentForPair && !isChoosingValidator
@@ -353,6 +368,7 @@ export const useSwapContextProvider = ({ stateInit, isOpen = false }: SwapProvid
     isQuoteDataCurrent,
     isAllQuotesSettled,
     hasQuoteError,
+    hasUnreachableProvider,
     quoteErrorMessages,
     toAmount,
     erc20Approval,

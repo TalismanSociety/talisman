@@ -43,11 +43,11 @@ import {
   type SwapEnv,
   type SwapModuleDefinition,
 } from "./common.swap-module"
-import { SwapRouteUnbuildableError } from "./errors"
+import { SwapProviderUnreachableError, SwapRouteUnbuildableError } from "./errors"
 import { prepareTransactionRequestWithGasCheck } from "./evm-gas-check"
 import { getLifiTalismanFee as getTalismanFee, LIFI_PROTOCOL_FEE as LIFI_FEE } from "./fee-utils"
 import { quoteFromLegs, TALISMAN_FEE_NAME } from "./helpers"
-import { defaultLifiApi as api, solanaTransactionBytes } from "./lifi-api"
+import { defaultLifiApi as api, isLifiUnreachableError, solanaTransactionBytes } from "./lifi-api"
 import { settleLifiLeg } from "./lifi-delivery"
 import { assertNativeValueWithinInput } from "./provider-transaction-guards"
 
@@ -500,6 +500,8 @@ const getRoutes = async (
     if (signal?.aborted || isAbortError(cause)) return null
 
     log.warn("Failed to fetch lifi routes", cause)
+    if (isLifiUnreachableError(cause))
+      throw new SwapProviderUnreachableError("LI.FI couldn't be reached", { cause })
     return {
       routes: [],
       unavailableRoutes: { failed: [], filteredOut: [] },
@@ -815,7 +817,7 @@ const buildRouteTransaction = async (
   const publicClient = await env.findEvmClient(evmNetwork.id)
   if (!publicClient || !evmNetwork.nativeTokenId) throw new Error("Missing public client")
 
-  const transaction = await prepareTransactionRequestWithGasCheck(
+  const prepared = await prepareTransactionRequestWithGasCheck(
     publicClient,
     evmNetwork.nativeTokenId,
     {
@@ -823,10 +825,17 @@ const buildRouteTransaction = async (
       to: txRequest.to as `0x${string}`,
       value: BigInt(txRequest.value),
       data: txRequest.data as `0x${string}`,
-      gasLimit: txRequest.gasLimit,
       account: txRequest.from as `0x${string}`,
     }
   )
+  // viem fills `gas` from eth_estimateGas, which the gas check needs, and has no `gasLimit`
+  // field. LI.FI's limit is padded for routes whose gas depends on pool state, so the
+  // transaction carries the larger of the two.
+  const providerGas = BigInt(txRequest.gasLimit)
+  const transaction = {
+    ...prepared,
+    gas: prepared.gas !== undefined && prepared.gas > providerGas ? prepared.gas : providerGas,
+  }
 
   return { transaction: { platform: "ethereum", transaction }, preparedStep: stepTransaction }
 }
@@ -869,6 +878,8 @@ const buildLeg = async (
     const floor = routeStepFloor(quotedRoute, input, slippage)
 
     const freshLegsAt = async (atSlippage: number) => {
+      // a requote that can't reach LI.FI finds no fresh route: the leg falls back to the
+      // reviewed one, as when LI.FI returns none
       const freshQuotes =
         (await quoteRoutes(
           env,
@@ -882,7 +893,10 @@ const buildLeg = async (
           },
           atSlippage,
           { multiStep: false, chargesTalismanFee: !isLaterLeg }
-        )) ?? []
+        ).catch((cause) => {
+          if (cause instanceof SwapProviderUnreachableError) return null
+          throw cause
+        })) ?? []
       const usableQuotes =
         parseTokenId(leg.fromTokenId).type === "evm-erc20"
           ? freshQuotes.filter(
@@ -959,6 +973,7 @@ const buildLeg = async (
         txInfo: {
           type: "swap-lifi",
           protocolName: step.tool,
+          providerName: step.toolDetails.name,
           fromTokenId: leg.fromTokenId,
           toTokenId: leg.toTokenId,
           fromAmount: input.toString(),

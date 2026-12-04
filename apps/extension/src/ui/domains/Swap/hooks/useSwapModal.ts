@@ -8,6 +8,8 @@ export type SwapInit = {
   fromTokenId?: TokenId
   toTokenId?: TokenId
   fromAddress?: string
+  /** in planck of the from token: applies with `fromTokenId`, unless that is a native token */
+  fromAmount?: string
 }
 
 export const [useSwapModal] = createGlobalOpenClose<SwapInit>()
