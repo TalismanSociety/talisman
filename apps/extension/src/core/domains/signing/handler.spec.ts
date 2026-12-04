@@ -184,10 +184,11 @@ describe("SigningHandler", () => {
   describe("quantum-resistant accounts", () => {
     const quantumResistant = account({
       curve: "bittensor-mldsa65",
-      address: BITTENSOR_TRANSFER.payload.address,
+      address: "5Fuw396EmC877oPz39aopWXWdEwdJ3KkmYVzpWsDcPTsoy8d",
     })
     const bittensorPayload = {
       ...BITTENSOR_TRANSFER.payload,
+      address: quantumResistant.address,
       withSignedTransaction: true,
     } as SignerPayloadJSON
 
