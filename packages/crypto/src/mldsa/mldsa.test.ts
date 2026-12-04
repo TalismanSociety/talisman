@@ -65,6 +65,16 @@ describe("fixed ML-DSA-65 accounts", () => {
     expect(() => deriveKeypair(seed, "//0", CURVE)).toThrow("derivation path")
   })
 
+  it("keeps its secret key when the caller wipes a Buffer seed", async () => {
+    const seed = Buffer.from(await entropyToSeed(mnemonicToEntropy(ABANDON_ART), CURVE))
+    const { secretKey } = deriveKeypair(seed, "", CURVE)
+    const copy = Uint8Array.from(secretKey)
+
+    seed.fill(0)
+
+    expect(secretKey).toEqual(copy)
+  })
+
   it("rejects a master seed that is not 32 bytes", () => {
     for (const length of [0, 16, 64])
       expect(() => getFixedMlDsaAccountId(new Uint8Array(length))).toThrow("32 bytes")
