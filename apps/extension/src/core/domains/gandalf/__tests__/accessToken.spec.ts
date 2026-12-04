@@ -507,6 +507,7 @@ describe("registration", () => {
 
 describe("recovery from a rejected token request", () => {
   const MAX_SKEW_S = 240
+  const MAX_TOKEN_REQUESTS = 20
 
   let gandalf: {
     sendsCodes: boolean
@@ -514,6 +515,7 @@ describe("recovery from a rejected token request", () => {
     forgetsNewInstalls: boolean
     misreportsServerTimeS: number
     rejectsAll: { code: string; message: string } | null
+    refusesRegistrationForS: number | null
     registrations: number
     tokenRequests: { installId: string; timestamp: number }[]
   }
@@ -528,10 +530,17 @@ describe("recovery from a rejected token request", () => {
     const path = new URL(String(input)).pathname
     if (path === "/v1/challenge") return reply(200, { challenge: "c", difficulty: 0, expiresAt: 0 })
     if (path === "/v1/install/register") {
+      if (gandalf.refusesRegistrationForS !== null)
+        return new Response(JSON.stringify({ message: "Too many registrations" }), {
+          status: 429,
+          headers: { "Retry-After": String(gandalf.refusesRegistrationForS) },
+        })
       const installId = `inst-${++gandalf.registrations + 1}`
       if (!gandalf.forgetsNewInstalls) gandalf.knownInstalls.add(installId)
       return reply(200, { installId })
     }
+    if (gandalf.tokenRequests.length >= MAX_TOKEN_REQUESTS)
+      throw new Error("The fake server got more token requests than any test expects")
     const { installId, timestamp } = JSON.parse(String(init?.body))
     gandalf.tokenRequests.push({ installId, timestamp: Number(timestamp) })
     const serverTime = Math.floor(trueNow() / SECOND)
@@ -575,6 +584,7 @@ describe("recovery from a rejected token request", () => {
       forgetsNewInstalls: false,
       misreportsServerTimeS: 0,
       rejectsAll: null,
+      refusesRegistrationForS: null,
       registrations: 0,
       tokenRequests: [],
     }
@@ -620,6 +630,29 @@ describe("recovery from a rejected token request", () => {
 
     expect(gandalf.registrations).toBe(2)
     expect(tokenRequestInstalls()).toEqual(["inst-1", "inst-2", "inst-2", "inst-3"])
+  })
+
+  it("keeps the stored install and waits as the server asks when registering again fails", async () => {
+    gandalf.knownInstalls.clear()
+    gandalf.refusesRegistrationForS = 120
+    const storedBefore = { ...stored }
+    const { getAccessToken, registrations$ } = await importFresh()
+    const registrations: unknown[] = []
+    registrations$.subscribe((registration) => registrations.push(registration))
+
+    await expect(read(getAccessToken)).resolves.toMatchObject({ status: 429, retryAfter: 120 })
+    expect(stored).toEqual(storedBefore)
+    expect(registrations).toEqual([])
+    expect(gandalf.tokenRequests).toHaveLength(1)
+
+    await vi.advanceTimersByTimeAsync(119 * SECOND)
+    await expect(read(getAccessToken)).resolves.toBeInstanceOf(Error)
+    expect(gandalf.tokenRequests).toHaveLength(1)
+
+    await vi.advanceTimersByTimeAsync(SECOND)
+    await expect(read(getAccessToken)).resolves.toBeInstanceOf(Error)
+    expect(gandalf.tokenRequests).toHaveLength(2)
+    expect(stored).toEqual(storedBefore)
   })
 
   it("signs with the server's clock after a timestamp rejection and keeps it", async () => {
