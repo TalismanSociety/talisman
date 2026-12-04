@@ -3,6 +3,7 @@ import {
   isAccountCompatibleWithNetwork,
   isAddressCompatibleWithNetwork,
 } from "@core/domains/accounts/helpers"
+import { isBittensorNetworkId } from "@core/domains/bittensor/exports"
 import {
   type Account,
   type AccountType,
@@ -41,9 +42,11 @@ import { useOpenClose } from "@ui/hooks/useOpenClose"
 import { useResolveNsName } from "@ui/hooks/useResolveNsName"
 import { useAccounts } from "@ui/state/accounts"
 import { useNetworkById, useToken } from "@ui/state/chaindata"
+import { shortenAddress } from "@ui/util/shortenAddress"
 import { useCallback, useMemo, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { NetworkLogo } from "../Networks/NetworkLogo"
+import { parseReceivingAddress } from "./receivingAddress"
 import { SendFundsAccountsList } from "./SendFundsAccountsList"
 import { useSendFunds } from "./useSendFunds"
 
@@ -241,6 +244,23 @@ export const SendFundsRecipientPicker = () => {
     return null
   }, [allAccounts, isNsLookup, matchingAccounts.length, network, nsLookup, search])
 
+  const receivingRecipient = useMemo(() => {
+    if (token?.type !== "substrate-native" || !isBittensorNetworkId(network?.id)) return null
+    const recipient = parseReceivingAddress(search.trim())
+    if (!recipient) return null
+    const known = allAccounts.find((account) => isAddressEqual(account.address, recipient.address))
+    return {
+      receivingAddress: recipient.receivingAddress,
+      account: {
+        address: recipient.address,
+        name: known?.name ?? shortenAddress(recipient.receivingAddress, 8, 8),
+        subtitle: t("Receiving address for {{address}}", {
+          address: shortenAddress(recipient.address),
+        }),
+      },
+    }
+  }, [token?.type, network?.id, search, allAccounts, t])
+
   const handleSelect = useCallback(
     (address: string) => {
       set("to", address, true)
@@ -277,11 +297,25 @@ export const SendFundsRecipientPicker = () => {
     [handleSelect, newAddressSource, open, setRecipientSource]
   )
 
+  const handleSelectReceivingAddress = useCallback(() => {
+    if (!receivingRecipient) return
+    setRecipientSource("typed")
+    handleSelect(receivingRecipient.receivingAddress)
+  }, [handleSelect, receivingRecipient, setRecipientSource])
+
   const handleSubmitSearch = useCallback(() => {
+    if (receivingRecipient) return handleSelectReceivingAddress()
     if (!newAddress || newAddress.ss58FormatError) return
     setRecipientSource(newAddressSource)
     set("to", newAddress.address, true)
-  }, [newAddress, newAddressSource, set, setRecipientSource])
+  }, [
+    handleSelectReceivingAddress,
+    newAddress,
+    newAddressSource,
+    receivingRecipient,
+    set,
+    setRecipientSource,
+  ])
 
   return (
     <div className="flex h-full min-h-full w-full flex-col overflow-hidden">
@@ -306,6 +340,15 @@ export const SendFundsRecipientPicker = () => {
           <AddressFormatError chain={network ?? undefined} />
         ) : (
           <>
+            {receivingRecipient && (
+              <SendFundsAccountsList
+                allowZeroBalance
+                accounts={[receivingRecipient.account]}
+                genesisHash={getNetworkGenesisHash(network)}
+                selected={to}
+                onSelect={handleSelectReceivingAddress}
+              />
+            )}
             {newAddress && (
               <SendFundsAccountsList
                 allowZeroBalance
