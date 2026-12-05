@@ -1,17 +1,20 @@
-import { assert } from "@talismn/util"
-
 import { getSecretKeyFromPjsJson } from "../keyring/getSecretKeyFromPjsJson"
-import { getLegacyPjsAccounts } from "../keyring/legacyPjsAccounts"
+import { getLegacyPjsAccounts, type LegacyPjsAccountJson } from "../keyring/legacyPjsAccounts"
 
-const LEGACY_ROOT = "ROOT"
+const isEncrypted = ({ encoding }: LegacyPjsAccountJson) =>
+  [encoding.type].flat().includes("xsalsa20-poly1305")
 
-// Deprecated login method since v1.19
-export const authenticateLegacyMethod = async (password: string) => {
-  // attempt to log in via the legacy method
-  const accounts = await getLegacyPjsAccounts()
-  const primaryAccount = accounts.find(({ meta }) => meta.origin === LEGACY_ROOT)
-  assert(primaryAccount, "No primary account, unable to authorise")
+export const checkLegacyKeystorePassword = async (
+  password: string
+): Promise<"matched" | "mismatched" | "no_encrypted_account"> => {
+  const encrypted = (await getLegacyPjsAccounts()).filter(isEncrypted)
+  const keystore = encrypted.find(({ meta }) => meta.origin === "ROOT") ?? encrypted[0]
+  if (!keystore) return "no_encrypted_account"
 
-  // a successful decrypt of the keystore means authenticated
-  getSecretKeyFromPjsJson(primaryAccount, password)
+  try {
+    getSecretKeyFromPjsJson(keystore, password)
+    return "matched"
+  } catch {
+    return "mismatched"
+  }
 }
