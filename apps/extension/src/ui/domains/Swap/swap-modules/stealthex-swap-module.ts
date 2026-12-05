@@ -37,7 +37,10 @@ import {
   getStealthexTalismanTotalFee,
 } from "./fee-utils"
 import { quoteFromLegs, TALISMAN_FEE_NAME } from "./helpers"
-import { assertDepositAmountWithinInput } from "./provider-transaction-guards"
+import {
+  assertDepositAmountWithinInput,
+  planckToNumberRoundedDown,
+} from "./provider-transaction-guards"
 import type {
   SchemaCurrency as StealthexCurrency,
   SchemaExchange as StealthexExchange,
@@ -253,7 +256,7 @@ const getQuote = async (
   try {
     const estimate = await stealthexSdk.getEstimate({
       route: { from, to },
-      amount: Number(fromAmountHuman),
+      amount: planckToNumberRoundedDown(fromAmount, fromAsset.decimals),
       additional_fee_percent,
     })
 
@@ -371,11 +374,9 @@ const createExchange = async (params: ExchangeParams, env: SwapEnv): Promise<Swa
     const additional_fee_percent = routeHasCustomFee
       ? getAdditionalFeePercent({ fromAsset, toAsset })
       : undefined
-    const fromAmountNum = Number(planckToTokens(fromAmount.toString(), fromAsset.decimals) ?? "0")
-
     const exchange = await stealthexSdk.createExchange({
       route: { from, to },
-      amount: fromAmountNum,
+      amount: planckToNumberRoundedDown(fromAmount, fromAsset.decimals),
       address: formattedToAddress,
       additional_fee_percent,
     })

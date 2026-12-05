@@ -1,6 +1,13 @@
 import { planckToTokens } from "@talismn/util"
 import BigNumber from "bignumber.js"
 
+const NUMBER_EXACT_SIGNIFICANT_DIGITS = 15
+
+export const planckToNumberRoundedDown = (planck: bigint, decimals: number): number =>
+  BigNumber(planckToTokens(planck.toString(), decimals))
+    .precision(NUMBER_EXACT_SIGNIFICANT_DIGITS, BigNumber.ROUND_DOWN)
+    .toNumber()
+
 /**
  * Swap providers return the amount to send in their own response, but the confirmation
  * screen only ever shows the amount the user entered. Any larger amount would leave the
