@@ -12,6 +12,12 @@ describe("planckToNumberRoundedDown", () => {
     expect(planckToNumberRoundedDown(1_500_000n, 6)).toBe(1.5)
   })
 
+  it("keeps an amount with more digits than rounding down keeps, when its number is not above it", () => {
+    expect(planckToNumberRoundedDown(2_450_620_985_010_858_000_000_000n, 18)).toBe(
+      2_450_620.985010858
+    )
+  })
+
   it("rounds down to digits that a number holds exactly", () => {
     expect(planckToNumberRoundedDown(9_007_199_254_740_995n, 0)).toBe(9_007_199_254_740_990)
   })
