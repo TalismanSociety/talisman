@@ -127,14 +127,14 @@ beforeEach(() => {
   })
 })
 
-const quoteEthToDot = async (toAddress = TO_ADDRESS) => {
+const quoteEthToDot = async (toAddress = TO_ADDRESS, fromAmount = ONE_ETH) => {
   const signal = new AbortController().signal
   await simpleswapSwapModule.getFromAssets(signal)
   const quote = await simpleswapSwapModule.getQuote(
     {
       fromTokenId: ETH.id,
       toTokenId: DOT.id,
-      fromAmount: ONE_ETH,
+      fromAmount,
       fromAddress: FROM_ADDRESS,
       toAddress,
       input: "exact",
@@ -149,7 +149,7 @@ const quoteEthToDot = async (toAddress = TO_ADDRESS) => {
 const createExchangeRequests = () =>
   mockFetch.mock.calls.filter(([url]) => new URL(url).pathname === "/create_exchange")
 
-const confirmEthToDot = (quote: BaseQuote) =>
+const confirmEthToDot = (quote: BaseQuote, fromAmount = ONE_ETH) =>
   confirmSwap({
     module: simpleswapSwapModule,
     quote,
@@ -157,7 +157,7 @@ const confirmEthToDot = (quote: BaseQuote) =>
     toTokenId: DOT.id,
     fromAddress: FROM_ADDRESS,
     toAddress: TO_ADDRESS,
-    fromAmount: ONE_ETH,
+    fromAmount,
     context: { platform: "ethereum" },
   })
 
@@ -237,6 +237,14 @@ describe("simpleswapSwapModule requests", () => {
       user_refund_address: null,
       user_refund_extra_id: null,
     })
+  })
+
+  it("rounds an amount just below a round number down, never up", async () => {
+    const fromAmount = 1_189_999_999_999_999_999_999n
+    await confirmEthToDot(await quoteEthToDot(TO_ADDRESS, fromAmount), fromAmount)
+
+    const [[, init]] = createExchangeRequests()
+    expect(JSON.parse(String(init?.body)).amount).toBe(1189.99999999999)
   })
 })
 

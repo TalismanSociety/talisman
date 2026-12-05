@@ -12,6 +12,10 @@ describe("planckToNumberRoundedDown", () => {
     expect(planckToNumberRoundedDown(1_500_000n, 6)).toBe(1.5)
   })
 
+  it("rounds down to digits that a number holds exactly", () => {
+    expect(planckToNumberRoundedDown(9_007_199_254_740_995n, 0)).toBe(9_007_199_254_740_990)
+  })
+
   it("never rounds a full-precision balance up past what the user entered", () => {
     const fromAmount = 1_189_999_999_999_999_999_999n
     const decimals = 18
