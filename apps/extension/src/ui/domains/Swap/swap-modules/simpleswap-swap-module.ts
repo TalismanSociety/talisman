@@ -33,7 +33,10 @@ import {
 } from "./deposit-swap-transactions"
 import { getSimpleSwapTalismanFee } from "./fee-utils"
 import { quoteFromLegs, TALISMAN_FEE_NAME } from "./helpers"
-import { assertDepositAmountWithinInput } from "./provider-transaction-guards"
+import {
+  assertDepositAmountWithinInput,
+  planckToNumberRoundedDown,
+} from "./provider-transaction-guards"
 import { createSimpleSwapApi, type Exchange } from "./simpleswap-api"
 import simpleswapLogo from "./simpleswap-logo.svg?url"
 
@@ -343,7 +346,7 @@ const createExchange = async (params: ExchangeParams, env: SwapEnv): Promise<Swa
     const exchange = await createSimpleSwapApi(env).createExchange({
       fixed: false,
       address_to: formattedToAddress,
-      amount: Number(planckToTokens(fromAmount.toString(), fromAsset.decimals) ?? "0"),
+      amount: planckToNumberRoundedDown(fromAmount, fromAsset.decimals),
       currency_from,
       currency_to,
       extra_id_to: "",
