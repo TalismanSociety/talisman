@@ -1,4 +1,3 @@
-import { Icon } from "@iconify/react/dist/iconify.js"
 import { PlusIcon } from "@talismn/icons"
 import { Drawer } from "@ui/components/Drawer"
 import { useOpenClose } from "@ui/hooks/useOpenClose"
@@ -58,7 +57,7 @@ export const RampsCurrencyPickerButton: FC<{
 const CurrencyContent: FC<{ currency: RampsCurrency }> = ({ currency }) => (
   <div className="flex items-center gap-4 truncate text-left">
     <div className="size-14 shrink-0 rounded-full bg-body-disabled">
-      <Icon icon={currency.icon} className="size-14" />
+      <img src={currency.icon} alt="" className="size-14" />
     </div>
     <div className="min-w-0 text-[16px]">
       <div className="text-white">{currency.code}</div>

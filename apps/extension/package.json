@@ -11,7 +11,6 @@
     "@floating-ui/react": "0.27.20",
     "@headlessui/react": "2.2.10",
     "@hookform/resolvers": "7.0.9",
-    "@iconify/react": "^6.0.4",
     "@ledgerhq/hw-app-eth": "7.14.0",
     "@ledgerhq/hw-app-solana": "^7.13.0",
     "@ledgerhq/hw-transport": "6.37.0",
