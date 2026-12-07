@@ -120,9 +120,9 @@ describe("dashboard PortfolioAsset header for gamma credits", () => {
       ["Locked0.2 بSN53A$0.30", "Available0.1548 بSN53A$0.23"],
     ],
     [
-      "gamma borrowed from outside the wallet as locked",
-      [BORROWED],
-      ["Locked0.2 بSN53A$0.30", "Available0 بSN53A$0.00"],
+      "an own deposit, leaving borrowed gamma out of every total",
+      [DEPOSIT, BORROWED],
+      ["Locked0 بSN53A$0.00", "Available0.1548 بSN53A$0.23"],
     ],
   ])("shows %s", async (_, values, cells) => {
     portfolio.allBalances = new Balances([

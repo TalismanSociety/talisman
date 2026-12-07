@@ -14,6 +14,7 @@ import {
   isEvmMirrorWithdrawableLock,
 } from "@talismn/balances"
 import type { TokenId } from "@talismn/chaindata-provider"
+import { normalizeAddress } from "@talismn/crypto"
 import { planckToTokens } from "@talismn/util"
 import { cleanupNomPoolName } from "@ui/domains/Staking/helpers"
 import { useBalancesStatus } from "@ui/hooks/useBalancesStatus"
@@ -25,11 +26,7 @@ import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { usePortfolioNavigation } from "../usePortfolioNavigation"
-import {
-  getGammaBorrowersOfShownLenders,
-  splitBalance,
-  useTokenBalancesSummary,
-} from "../useTokenBalancesSummary"
+import { splitAvailableLocked, useTokenBalancesSummary } from "../useTokenBalancesSummary"
 
 export type BalanceDetailRow = {
   key: string | BalanceLockType
@@ -46,6 +43,39 @@ export type BalanceDetailRow = {
   lockHotkey?: string
   isLoading?: boolean
   balance: Balance | null
+}
+
+/** an address that does not decode matches only itself */
+const toComparable = (address: string) => {
+  try {
+    return normalizeAddress(address)
+  } catch {
+    return address
+  }
+}
+
+const loanKey = (tokenId: string, borrower: string, lender: string) =>
+  `${tokenId}|${toComparable(borrower)}|${toComparable(lender)}`
+
+/**
+ * Ids of the balances whose borrowed gamma came from a lender among these same balances: the
+ * lender's Lent row already shows that loan.
+ */
+const getGammaBorrowersOfShownLenders = (balances: Balance[]) => {
+  const gamma = balances.filter((b) => b.token?.type === "substrate-gamma")
+  const deposits = new Set(
+    gamma.flatMap((b) =>
+      getGammaDeposits(b.toJSON()).map(({ hotkey }) => loanKey(b.tokenId, hotkey, b.address))
+    )
+  )
+  return new Set(
+    gamma
+      .filter((b) => {
+        const borrowed = getGammaBorrowed(b.toJSON())
+        return !!borrowed && deposits.has(loanKey(b.tokenId, b.address, borrowed.lender))
+      })
+      .map((b) => b.id)
+  )
 }
 
 const toTokens = (planck: bigint, decimals: number) =>
@@ -84,7 +114,7 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
           },
         ]
       : tokenBalances.each.map((b) => {
-          const { available } = splitBalance(b, false)
+          const { available } = splitAvailableLocked(b)
           return {
             key: `${b.id}-available`,
             title: t("Available"),

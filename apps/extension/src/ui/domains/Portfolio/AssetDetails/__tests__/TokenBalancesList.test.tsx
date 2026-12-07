@@ -157,8 +157,8 @@ describe.each([
     TokenBalances,
     {
       own: ["A$3.23", "A$3.23"],
-      borrowed: ["A$0.30", "A$0.00", "A$0.30"],
-      withBorrowed: ["A$0.30", "A$3.23", "A$3.23", "A$0.30"],
+      borrowed: ["A$0.00", "A$0.30"],
+      withBorrowed: ["A$3.23", "A$3.23", "A$0.30"],
     },
   ],
   [
@@ -202,7 +202,7 @@ describe.each([
     await waitFor(() => expect(rowTextOf("Available")).toContain("0.1548 بSN53"))
   })
 
-  it("shows borrowed gamma as a locked Borrowed row named by the lender", async () => {
+  it("shows borrowed gamma as a Borrowed row named by the lender, outside every total", async () => {
     const { container } = render(
       <View tokenId={token.id} balances={toBalances([borrowed(OTHER_COLDKEY, "198130878")])} />
     )
