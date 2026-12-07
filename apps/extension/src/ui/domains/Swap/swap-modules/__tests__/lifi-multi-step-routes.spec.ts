@@ -773,6 +773,7 @@ describe("LI.FI leg build", () => {
     expect(built.txInfo).toMatchObject({
       type: "swap-lifi",
       protocolName: "fly",
+      providerName: "Fly",
       fromAmount: landed.toString(),
       toAmount: "15700000000000",
     })
@@ -870,6 +871,36 @@ describe("LI.FI leg build", () => {
         ],
         unavailableRoutes: { failed: [], filteredOut: [] },
       }))
+
+    it("builds the leg as with no fresh route when LI.FI can't be reached to requote it", async () => {
+      const outcome = (built: Promise<{ expectedOutput: bigint }>) =>
+        built.then(
+          ({ expectedOutput }) => expectedOutput,
+          (error: Error) => error.message
+        )
+      const rateLimited = Object.assign(
+        new Error("request failed", {
+          cause: Object.assign(new Error("Too many requests"), { name: "HTTPError", status: 429 }),
+        }),
+        { name: "SDKError" }
+      )
+
+      const withNoRoute = await outcome(
+        buildSwapLeg(100_000_000n, [], { quoted: quotedRoute(), legIndex: 0 })
+      )
+      const unreachable = await outcome(
+        buildSwapLeg(100_000_000n, [], {
+          quoted: quotedRoute(),
+          legIndex: 0,
+          beforeBuild: () => {
+            mockLifiGetRoutes.mockReset()
+            mockLifiGetRoutes.mockRejectedValue(rateLimited)
+          },
+        })
+      )
+
+      expect(unreachable).toEqual(withNoRoute)
+    })
 
     it("holds the floor when the rate dipped, by asking LI.FI for less slippage", async () => {
       const dipped = (BigInt(quoted.estimate.toAmount) * 999n) / 1_000n
@@ -1024,7 +1055,7 @@ describe("LI.FI leg build", () => {
         { module, beforeBuild: () => failingTool("fly") }
       )
 
-      expect(built.txInfo).toMatchObject({ protocolName: "kyberswap" })
+      expect(built.txInfo).toMatchObject({ protocolName: "kyberswap", providerName: "KyberSwap" })
       expect(built.expectedOutput).toBe(15_600_000_000_000n)
     })
 

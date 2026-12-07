@@ -11,7 +11,8 @@ vi.mock("@core/domains/chaindata/store.activeNetworks", () => ({
   activeNetworksStore: { setActive: (...args: unknown[]) => mockSetActiveNetwork(...args) },
 }))
 
-vi.mock("@core/domains/chaindata/store.activeTokens", () => ({
+vi.mock("@core/domains/chaindata/store.activeTokens", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@core/domains/chaindata/store.activeTokens")>()),
   activeTokensStore: { setActive: (...args: unknown[]) => mockSetActiveToken(...args) },
 }))
 
@@ -201,6 +202,24 @@ describe("useSwapPostSubmit", () => {
       networkId: "1",
       txInfo,
     })
+  })
+
+  it("activates a dTAO position staked with a validator by its subnet's token", () => {
+    const { result } = renderHook(() =>
+      useSwapPostSubmit({
+        fromNetworkId: "bittensor",
+        toNetworkId: "bittensor",
+        toTokenId: "bittensor:substrate-dtao:64:5Validator",
+        txInfo: undefined,
+        gotoSubmitted: vi.fn(),
+      })
+    )
+
+    act(() => {
+      result.current("0xhash123")
+    })
+
+    expect(mockSetActiveToken).toHaveBeenCalledWith("bittensor:substrate-dtao:64", true)
   })
 
   it("skips network activation when toNetworkId is null", () => {

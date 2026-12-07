@@ -1,18 +1,37 @@
 import { log } from "@common/log"
 import { isAccountOwned, isAccountPlatformSolana } from "@core/domains/keyring/exports"
-import { parseTransactionInfo, serializeTransaction } from "@talismn/solana"
+import {
+  parseTransactionInfo,
+  type SolTransaction,
+  serializeTransaction,
+  setTransactionBlockhash,
+} from "@talismn/solana"
 import { getErrorMessage } from "@talismn/util"
 import { api } from "@ui/api"
 import { notify } from "@ui/components/Notifications"
 import { useReportPayloadLock } from "@ui/hooks/useReportPayloadLock"
 import { useAccountByAddress } from "@ui/state/accounts"
 import { cn } from "@ui/util/cn"
+import { getFrontEndSolanaRpc } from "@ui/util/solana/useSolanaRpc"
 import { type FC, useCallback, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { SignApproveButton } from "../SignApproveButton"
 import { SignLedgerSolana, type SolSignOutput, type SolSignPayload } from "../SignLedgerSolana"
 import { TxSubmitButtonFallback } from "./TxSubmitButtonFallback"
 import type { TxSubmitButtonProps } from "./types"
+
+/** the transaction to sign: as built, or with the latest blockhash when the caller asks for it */
+const toSign = async ({
+  payload,
+  networkId,
+  withLatestBlockhash,
+}: TxSubmitButtonProps<"solana">["tx"]): Promise<SolTransaction> => {
+  if (!withLatestBlockhash) return payload
+  const rpc = getFrontEndSolanaRpc(networkId)
+  if (!rpc) throw new Error("No connection available")
+  const { value } = await rpc.getLatestBlockhash().send()
+  return setTransactionBlockhash(payload, value.blockhash)
+}
 
 export const TxSubmitButtonSol: FC<TxSubmitButtonProps<"solana">> = ({
   tx,
@@ -60,7 +79,7 @@ export const TxSubmitButtonSol: FC<TxSubmitButtonProps<"solana">> = ({
   const handleSubmitClick = useCallback(async () => {
     setIsSubmitting(true)
     try {
-      const serialized = serializeTransaction(tx.payload)
+      const serialized = serializeTransaction(await toSign(tx))
       if (!serialized) throw new Error("Failed to serialize transaction request")
 
       const { signature } = await api.solSubmit(tx.networkId, serialized, tx.txInfo)
@@ -83,6 +102,10 @@ export const TxSubmitButtonSol: FC<TxSubmitButtonProps<"solana">> = ({
   const payload = useMemo<SolSignPayload>(() => {
     return { type: "transaction", transaction: tx.payload }
   }, [tx.payload])
+  const preparePayload = useCallback(
+    async (): Promise<SolSignPayload> => ({ type: "transaction", transaction: await toSign(tx) }),
+    [tx]
+  )
 
   if (!isAccountPlatformSolana(account) || !isAccountOwned(account))
     return <TxSubmitButtonFallback label={label} className={className} />
@@ -93,6 +116,7 @@ export const TxSubmitButtonSol: FC<TxSubmitButtonProps<"solana">> = ({
         <SignLedgerSolana
           account={account}
           payload={payload}
+          preparePayload={tx.withLatestBlockhash ? preparePayload : undefined}
           className={className}
           containerId={containerId}
           onSigned={handleLedgerSignature}

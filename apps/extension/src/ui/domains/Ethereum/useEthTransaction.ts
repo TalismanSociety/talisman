@@ -305,13 +305,17 @@ const getEthGasSettingsFromTransaction = (
   hasEip1559Support: boolean | undefined,
   estimatedGas: bigint | undefined,
   blockGasLimit: bigint | undefined,
-  isContractCall: boolean | undefined = true // default to worse scenario
+  isContractCall: boolean | undefined = true, // default to worse scenario
+  isGasLimitExact = false
 ) => {
   if (!tx || hasEip1559Support === undefined || !isBigInt(blockGasLimit) || !isBigInt(estimatedGas))
     return undefined
 
   const { gasPrice, maxFeePerGas, maxPriorityFeePerGas } = tx
-  const gas = getGasLimit(blockGasLimit, estimatedGas, tx, isContractCall)
+  const gas =
+    isGasLimitExact && tx.gas
+      ? tx.gas
+      : getGasLimit(blockGasLimit, estimatedGas, tx, isContractCall)
 
   if (hasEip1559Support && gas && maxFeePerGas && maxPriorityFeePerGas) {
     return {
@@ -345,6 +349,7 @@ const useGasSettings = ({
   tx,
   isReplacement,
   isContractCall,
+  isGasLimitExact,
 }: {
   evmNetworkId: EthNetworkId | undefined
   hasEip1559Support: boolean | undefined
@@ -357,6 +362,7 @@ const useGasSettings = ({
   tx: TransactionRequest | undefined
   isReplacement: boolean | undefined
   isContractCall: boolean | undefined
+  isGasLimitExact: boolean
 }) => {
   const evmNetwork = useNetworkById(evmNetworkId, "ethereum")
   const [customSettings, setCustomSettings] = useState<EthGasSettings>()
@@ -372,15 +378,18 @@ const useGasSettings = ({
       return undefined
 
     const gas =
-      !evmNetwork || evmNetwork.preserveGasEstimate
-        ? estimatedGas // use the gas estimation provided by the chain, it is encoding specific values
-        : getGasLimit(blockGasLimit, estimatedGas, tx, isContractCall)
+      isGasLimitExact && tx.gas
+        ? tx.gas
+        : !evmNetwork || evmNetwork.preserveGasEstimate
+          ? estimatedGas // use the gas estimation provided by the chain, it is encoding specific values
+          : getGasLimit(blockGasLimit, estimatedGas, tx, isContractCall)
     const suggestedSettings = getEthGasSettingsFromTransaction(
       tx,
       hasEip1559Support,
       estimatedGas,
       blockGasLimit,
-      isContractCall
+      isContractCall,
+      isGasLimitExact
     )
 
     if (hasEip1559Support) {
@@ -480,6 +489,7 @@ const useGasSettings = ({
     feeHistoryAnalysis,
     baseFeePerGas,
     evmNetwork,
+    isGasLimitExact,
   ])
 
   const gasSettings = useMemo(() => {
@@ -503,7 +513,12 @@ export const useEthTransaction = (
   lockTransaction = false,
   isReplacement = false,
   /** the lowest nonce to sign with: one the caller knows is spent may still be next on a lagging RPC node */
-  minNonce?: number
+  minNonce?: number,
+  /**
+   * sign with the request's `gas` as given, for a transaction whose value was fitted around that
+   * limit: an estimate padded for a contract call could cost more than the sender holds
+   */
+  isGasLimitExact = false
 ) => {
   const publicClient = usePublicClient(evmNetworkId)
   const {
@@ -556,6 +571,7 @@ export const useEthTransaction = (
     feeHistoryAnalysis,
     isReplacement,
     isContractCall: decodedTx?.isContractCall,
+    isGasLimitExact,
   })
 
   const liveUpdatingTransaction = useMemo(() => {

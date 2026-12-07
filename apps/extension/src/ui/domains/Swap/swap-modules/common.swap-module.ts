@@ -150,6 +150,12 @@ export type BuiltLeg = {
   /** the least output the user accepted for this leg. Set only when `expectedOutput` is below it: the user signs it on screen, seeing the drop */
   acceptedOutput?: bigint
   txInfo: WalletTransactionInfo
+  /**
+   * the EVM transaction's `gas` is the limit its value was fitted around: sign it with that
+   * limit, not with an estimate padded for a contract call, which could cost more than the
+   * signer holds
+   */
+  isGasExact?: true
 }
 
 export type ApprovalInfo = {

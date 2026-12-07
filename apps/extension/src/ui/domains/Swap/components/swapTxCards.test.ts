@@ -254,6 +254,13 @@ const QUOTE = quoteFromLegs(
 const SENT_0: RunLeg = { at: "sent", hash: LEG0_HASH, input: 1_000_000_000n }
 const LANDED_0: RunLeg = { at: "landed", hash: LEG0_HASH, amount: 999_999_500_000_000_000n }
 const READY: RunLeg = { at: "ready" }
+/** the funds LANDED_0 left on the hub account, offered with the amount it delivered */
+const LANDED_OFFER = {
+  fromTokenId: HUB_TAO,
+  toTokenId: BASE_WTAO,
+  fromAddress: EVM_ADDRESS,
+  fromAmount: "999999500000000000",
+}
 const SENT_1: RunLeg = { at: "sent", hash: LEG1_HASH, input: 999_999_500_000_000_000n }
 const stopped = (hash: `0x${string}`, stop: "failed" | "cancelled" | "untracked"): RunLeg => ({
   at: "stopped",
@@ -539,14 +546,14 @@ describe("swapRunFooter", () => {
     }
     expect(footer(run(LANDED_0, READY), [], failed)).toEqual({
       type: "sign",
-      offer: { fromTokenId: HUB_TAO, toTokenId: BASE_WTAO, fromAddress: EVM_ADDRESS },
+      offer: LANDED_OFFER,
     })
   })
 
   it("offers to swap the funds a stopped leg left on its signer to the route's destination", () => {
     expect(footer(run(LANDED_0, stopped(LEG1_HASH, "cancelled")))).toEqual({
       type: "finish",
-      offer: { fromTokenId: HUB_TAO, toTokenId: BASE_WTAO, fromAddress: EVM_ADDRESS },
+      offer: LANDED_OFFER,
     })
   })
 
@@ -555,7 +562,7 @@ describe("swapRunFooter", () => {
     (status) => {
       expect(footer(run(LANDED_0, SENT_1), [undefined, ethRow(LEG1_HASH, { status })])).toEqual({
         type: "finish",
-        offer: { fromTokenId: HUB_TAO, toTokenId: BASE_WTAO, fromAddress: EVM_ADDRESS },
+        offer: LANDED_OFFER,
       })
     }
   )

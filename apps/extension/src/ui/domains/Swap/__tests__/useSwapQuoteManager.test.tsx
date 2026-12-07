@@ -1,4 +1,9 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import {
+  focusManager,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query"
 import { renderHook, waitFor as waitForWithDefaultInterval } from "@testing-library/react"
 import BigNumber from "bignumber.js"
 import type { PropsWithChildren } from "react"
@@ -8,6 +13,7 @@ import type {
   SupportedSwapProtocol,
   SwapModule,
 } from "../swap-modules/common.swap-module"
+import { SwapProviderUnreachableError } from "../swap-modules/errors"
 import { quoteFromLegs } from "../swap-modules/helpers"
 
 const account = "0x8eb8a3b98659cce290402893d0123abb75e3ab28"
@@ -290,6 +296,80 @@ describe("useSwapQuoteManager", () => {
     rerender()
 
     expect(result.current.selectedQuote).toBe(glacis)
+  })
+
+  it.each([
+    ["the window regains focus", (focused: boolean) => focusManager.setFocused(focused)],
+    ["the connection comes back", (online: boolean) => onlineManager.setOnline(online)],
+  ])("keeps the reviewed quote while the quote is frozen and %s", async (_, setUp) => {
+    const reviewed = makeQuote(300n)
+    getQuoteMock.mockResolvedValueOnce([reviewed, makeQuote(200n)])
+    getQuoteMock.mockResolvedValue([makeQuote(250n)])
+
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    )
+    let freezeQuote = false
+    const { result, rerender } = renderHook(
+      () =>
+        useSwapQuoteManager({
+          fromTokenId: "from-token",
+          toTokenId: "to-token",
+          fromSupportMap,
+          toSupportMap,
+          fromAmount: 1n,
+          fromAddress: account,
+          toAddress: "0x222",
+          selectedProtocol: null,
+          selectedSubProtocol: undefined,
+          quoteSorting: "bestRate",
+          freezeQuote,
+        }),
+      { wrapper }
+    )
+    await waitFor(() => expect(result.current.selectedQuote).toBe(reviewed))
+
+    freezeQuote = true
+    rerender()
+    setUp(false)
+    setUp(true)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(getQuoteMock).toHaveBeenCalledTimes(1)
+    expect(result.current.selectedQuote).toBe(reviewed)
+  })
+
+  it("drops a provider's last quotes and says so once it can't be reached", async () => {
+    getQuoteMock.mockResolvedValueOnce([makeQuote(300n)])
+    getQuoteMock.mockRejectedValue(new SwapProviderUnreachableError("LI.FI couldn't be reached"))
+
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    )
+    const { result } = renderHook(
+      () =>
+        useSwapQuoteManager({
+          fromTokenId: "from-token",
+          toTokenId: "to-token",
+          fromSupportMap,
+          toSupportMap,
+          fromAmount: 1n,
+          fromAddress: account,
+          toAddress: "0x222",
+          selectedProtocol: null,
+          selectedSubProtocol: undefined,
+          quoteSorting: "bestRate",
+        }),
+      { wrapper }
+    )
+    await waitFor(() => expect(result.current.sortedQuotes).toHaveLength(1))
+    expect(result.current.hasUnreachableProvider).toBe(false)
+
+    await queryClient.refetchQueries({ queryKey: ["swap-quote"] })
+
+    await waitFor(() => expect(result.current.hasUnreachableProvider).toBe(true))
+    await waitFor(() => expect(result.current.sortedQuotes).toEqual([]))
+    expect(result.current.selectedQuote).toBeNull()
   })
 
   it("keeps the previous quotes available while a new amount is refetching", async () => {

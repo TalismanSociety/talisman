@@ -20,7 +20,7 @@ import {
   type ForevermoneyRoute,
   findForevermoneyRoute,
 } from "@core/domains/forevermoney/constants"
-import { evmNativeTokenId, type TokenId } from "@talismn/chaindata-provider"
+import { type EthNetwork, evmNativeTokenId, type TokenId } from "@talismn/chaindata-provider"
 import {
   frontierH160ToSs58Mirror,
   frontierSs58ToPublicKeyHex,
@@ -45,6 +45,7 @@ import type {
 } from "./common.swap-module"
 import { SwapProviderUnavailableError } from "./errors"
 import { prepareTransactionRequestWithGasCheck } from "./evm-gas-check"
+import { type EvmGasFeeRequest, estimateEvmGasFeeWei } from "./evm-gas-fee"
 import forevermoneyLogo from "./forevermoney-logo.svg?url"
 import { getEvmNetwork, quoteFromLegs, TALISMAN_FEE_NAME } from "./helpers"
 import { assertNativeValueWithinInput } from "./provider-transaction-guards"
@@ -419,14 +420,11 @@ const fitUpTo = async (
 
 const estimateGasFeeWei = async (
   client: PublicClient,
-  request: { account: `0x${string}`; to: `0x${string}`; data: `0x${string}`; value: bigint }
+  network: EthNetwork | null,
+  request: EvmGasFeeRequest
 ): Promise<bigint | null> => {
   try {
-    const [gasPrice, gasLimit] = await Promise.all([
-      client.getGasPrice(),
-      client.estimateGas(request),
-    ])
-    return gasPrice * gasLimit
+    return await estimateEvmGasFeeWei(client, network, request)
   } catch (err) {
     // an inbound estimate fails until the ERC20 allowance exists
     log.debug("Failed to estimate ForeverMoney bridge gas", { err })
@@ -526,9 +524,10 @@ const getQuote = async (params: QuoteParams, env: SwapEnv): Promise<BaseQuote | 
   if (params.input === "upTo") return getUpToQuote(route, { ...params, fromAmount }, env)
 
   const isOutbound = route.direction === "evm-to-spoke"
-  const [amounts, client] = await Promise.all([
+  const [amounts, client, sourceNetwork] = await Promise.all([
     getBridgeAmounts(env, route, fromAmount),
     env.evmClient(route.sourceNetworkId),
+    getEvmNetwork(env, route.sourceNetworkId).catch(() => null),
   ])
 
   await runChecks(env, client, route, amounts)
@@ -542,7 +541,7 @@ const getQuote = async (params: QuoteParams, env: SwapEnv): Promise<BaseQuote | 
     fees.push(toBridgeFee(feeTokenId, feeWei))
 
     const recipient = toAddress && isEthereumAddress(toAddress) ? toAddress : fromAddress
-    const gasFeeWei = await estimateGasFeeWei(client, {
+    const gasFeeWei = await estimateGasFeeWei(client, sourceNetwork, {
       account: fromAddress,
       to: route.sourceGateway,
       data: isOutbound
@@ -672,6 +671,8 @@ const buildLeg = async (
     ],
     expectedOutput,
     ...(expectedOutput < acceptedOutput && { acceptedOutput }),
+    // its value leaves the gas ceiling's cost on the account, and no more
+    ...(upTo && { isGasExact: true as const }),
     txInfo: {
       type: "swap-forevermoney",
       fromTokenId: leg.fromTokenId,

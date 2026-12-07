@@ -298,6 +298,8 @@ export const SwapConfirmActions: FC<{ containerId: string; children?: ReactNode 
           networkId: fromToken.networkId,
           payload: transaction.transaction,
           txInfo,
+          // built when the confirm screen opened, which can outlast its blockhash
+          withLatestBlockhash: true,
         }
       default:
         return null

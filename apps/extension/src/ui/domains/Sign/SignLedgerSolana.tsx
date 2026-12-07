@@ -32,6 +32,8 @@ export type SolSignOutput =
 export const SignLedgerSolana: FC<{
   account: AccountOfType<"ledger-solana">
   payload: SolSignPayload
+  /** the payload to send to the device, read when the user signs: `payload` when absent */
+  preparePayload?: () => Promise<SolSignPayload>
   containerId?: string
   className?: string
   disabled?: boolean
@@ -42,6 +44,7 @@ export const SignLedgerSolana: FC<{
   account,
   className = "",
   payload,
+  preparePayload,
   containerId,
   disabled,
   onSentToDevice,
@@ -59,18 +62,19 @@ export const SignLedgerSolana: FC<{
     setIsSigning(true)
 
     try {
-      switch (payload.type) {
+      const toSign = preparePayload ? await preparePayload() : payload
+      switch (toSign.type) {
         case "transaction": {
           // the ledger app signs the raw message bytes, for both legacy and versioned transactions
           const signature = await sign(
             "transaction",
-            Buffer.from(payload.transaction.messageBytes),
+            Buffer.from(toSign.transaction.messageBytes),
             account
           )
 
           // the signatures map is keyed by signer address - no index juggling needed
           const transaction = attachTransactionSignature(
-            payload.transaction,
+            toSign.transaction,
             account.address,
             signature
           )
@@ -83,7 +87,7 @@ export const SignLedgerSolana: FC<{
           break
         }
         case "message": {
-          const signature = await sign("message", payload.message, account)
+          const signature = await sign("message", toSign.message, account)
           await onSigned({ type: "message", signature })
         }
       }
@@ -94,7 +98,7 @@ export const SignLedgerSolana: FC<{
     } finally {
       onSentToDevice?.(false)
     }
-  }, [account, onSentToDevice, onSigned, payload, setError, setIsSigning, sign])
+  }, [account, onSentToDevice, onSigned, payload, preparePayload, setError, setIsSigning, sign])
 
   return (
     <SignLedgerBase
