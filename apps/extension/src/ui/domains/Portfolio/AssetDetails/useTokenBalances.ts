@@ -6,8 +6,6 @@ import {
   type Balances,
   filterBaseLocks,
   findDTaoConvictionLock,
-  type GammaDepositOwnership,
-  type GammaDepositStatus,
   getBalanceId,
   getGammaBorrowed,
   getGammaDeposits,
@@ -27,21 +25,14 @@ import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { usePortfolioNavigation } from "../usePortfolioNavigation"
-import { useTokenBalancesSummary } from "../useTokenBalancesSummary"
-
-export type GammaDepositRow = {
-  spendable: BigNumber
-  dailySpendCap: BigNumber | null
-  status: GammaDepositStatus
-  ownership: GammaDepositOwnership
-}
+import { splitAvailableLocked, useTokenBalancesSummary } from "../useTokenBalancesSummary"
 
 /** gamma another coldkey funded on the account's own key: never part of the balance's total */
 export type GammaBorrowedRow = { lender: Address }
 
 export type BalanceDetailRow = {
   key: string | BalanceLockType
-  /** omitted on a gamma deposit row, which the API key's tag names */
+  /** omitted on a lent gamma deposit row, which the API key's tag names */
   title?: string
   description?: string
   tokens: BigNumber
@@ -52,7 +43,8 @@ export type BalanceDetailRow = {
   meta?: any
   /** validator of a dtao conviction lock, or API key of a gamma deposit, if this row is one */
   hotkey?: string
-  gammaDeposit?: GammaDepositRow
+  /** a gamma deposit on another coldkey's key: the account owns it, that key spends it */
+  gammaLent?: boolean
   gammaBorrowed?: GammaBorrowedRow
   isLoading?: boolean
   balance: Balance | null
@@ -91,15 +83,18 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
             balance: tokenBalances.get(getBalanceId({ address: account.address, tokenId })),
           },
         ]
-      : tokenBalances.each.map((b) => ({
-          key: `${b.id}-available`,
-          title: t("Available"),
-          tokens: BigNumber(b.transferable.tokens),
-          fiat: b.transferable.fiat(currency),
-          locked: false,
-          address: b.address,
-          balance: b,
-        }))
+      : tokenBalances.each.map((b) => {
+          const { available } = splitAvailableLocked(b)
+          return {
+            key: `${b.id}-available`,
+            title: t("Available"),
+            tokens: BigNumber(available.tokens),
+            fiat: available.fiat(currency),
+            locked: false,
+            address: b.address,
+            balance: b,
+          }
+        })
 
     // LOCKED
     const locked = tokenBalances.each.flatMap((b) =>
@@ -126,25 +121,19 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
     const reserved = tokenBalances.each.flatMap((b): BalanceDetailRow[] => {
       const token = b.token
       if (token?.type === "substrate-gamma")
-        return getGammaDeposits(b.toJSON()).map(
-          ({ hotkey, balance, spendable, dailySpendCap, status, ownership }) => ({
+        // deposits on the account's own keys are in its Available row
+        return getGammaDeposits(b.toJSON())
+          .filter(({ ownership }) => ownership === "lent")
+          .map(({ hotkey, balance }) => ({
             key: `${b.id}-gamma-${hotkey}`,
             tokens: toTokens(balance, token.decimals),
             fiat: new BalanceFormatter(balance, token.decimals, b.rates).fiat(currency),
-            // the account spends its own deposit; a lent one is out of its hands
-            locked: ownership === "lent",
+            locked: true,
             address: account ? undefined : b.address,
             hotkey,
-            gammaDeposit: {
-              spendable: toTokens(spendable, token.decimals),
-              dailySpendCap:
-                dailySpendCap === null ? null : toTokens(dailySpendCap, token.decimals),
-              status,
-              ownership,
-            },
+            gammaLent: true,
             balance: b,
-          })
-        )
+          }))
 
       return b.reserves.map((reserve, index) => ({
         key: `${b.id}-reserved-${index}`,

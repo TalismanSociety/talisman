@@ -30,6 +30,19 @@ const DEPOSIT = {
   amount: "154770370",
   meta: { type: "gamma-deposit", hotkey: HOTKEY, spendable: "154770370", dailySpendCap: null },
 }
+/** a deposit on a key linked to no account: lent */
+const LENT = {
+  type: "reserved",
+  label: "gamma-deposit:5CPkt5tjuFfQDENcm2PCWz9vc5KesW9b4oRfg8zVNX9vC51F",
+  amount: "200000000",
+  meta: {
+    type: "gamma-deposit",
+    hotkey: "5CPkt5tjuFfQDENcm2PCWz9vc5KesW9b4oRfg8zVNX9vC51F",
+    spendable: "200000000",
+    dailySpendCap: null,
+    hotkeyOwner: null,
+  },
+}
 /** gamma the account holds at no key */
 const HELD = { type: "free", label: "free", amount: "300000000" }
 
@@ -66,12 +79,12 @@ const textOf = (element: Element) => element.textContent?.replaceAll("‎", "")
 describe("DashboardAssetRow for gamma credits", () => {
   it.each([
     ["held gamma alone as available", [HELD], ["", "0.3 بSN53A$0.45"]],
+    ["an own deposit as available beside held gamma", [DEPOSIT, HELD], ["", "0.4548 بSN53A$0.68"]],
     [
-      "held gamma as available beside a deposit as credits",
-      [DEPOSIT, HELD],
-      ["0.1548 بSN53A$0.23", "0.3 بSN53A$0.45"],
+      "a lent deposit as locked and an own one as available",
+      [DEPOSIT, LENT],
+      ["0.2 بSN53A$0.30", "0.1548 بSN53A$0.23"],
     ],
-    ["a deposit alone as credits, with no available amount", [DEPOSIT], ["0.1548 بSN53A$0.23", ""]],
   ])("shows %s", async (_, values, cells) => {
     const balances = new Balances([
       new Balance(

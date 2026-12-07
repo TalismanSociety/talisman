@@ -19,7 +19,6 @@ import { useDisplayBalances } from "@ui/domains/Portfolio/useDisplayBalances"
 import { usePortfolioNavigation } from "@ui/domains/Portfolio/usePortfolioNavigation"
 import {
   type BalanceSummary,
-  showsAvailable,
   useTokenBalancesSummary,
 } from "@ui/domains/Portfolio/useTokenBalancesSummary"
 import { useNavigateWithQuery } from "@ui/hooks/useNavigateWithQuery"
@@ -37,7 +36,6 @@ const HeaderRow: FC<{
 }> = ({ token, summary }) => {
   const { t } = useTranslation()
   const canHaveLockedState = Boolean(token?.networkId)
-  const isGammaCredit = token?.type === "substrate-gamma"
 
   if (summary.totalTokens.isZero()) return null
 
@@ -57,7 +55,7 @@ const HeaderRow: FC<{
           <>
             <Statistics
               className="h-auto w-auto items-end p-0 pr-8"
-              title={isGammaCredit ? t("Credits") : t("Locked")}
+              title={t("Locked")}
               tokens={summary.lockedTokens}
               fiat={summary.lockedFiat}
               token={token}
@@ -65,19 +63,15 @@ const HeaderRow: FC<{
               showTokens
               align="right"
             />
-            {showsAvailable(token, summary) ? (
-              <Statistics
-                className="h-auto w-auto items-end p-0"
-                title={t("Available")}
-                tokens={summary.availableTokens}
-                fiat={summary.availableFiat}
-                token={token}
-                showTokens
-                align="right"
-              />
-            ) : (
-              <div></div>
-            )}
+            <Statistics
+              className="h-auto w-auto items-end p-0"
+              title={t("Available")}
+              tokens={summary.availableTokens}
+              fiat={summary.availableFiat}
+              token={token}
+              showTokens
+              align="right"
+            />
           </>
         ) : (
           <>

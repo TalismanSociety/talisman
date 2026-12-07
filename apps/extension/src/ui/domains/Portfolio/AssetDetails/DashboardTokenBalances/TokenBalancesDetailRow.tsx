@@ -4,7 +4,7 @@ import type { BalancesStatus } from "@ui/hooks/useBalancesStatus"
 import { cn } from "@ui/util/cn"
 
 import { ConvictionLockHotkeyTag } from "../ConvictionLockHotkeyTag"
-import { GammaDepositSummary, GammaLender, GammaLentTag } from "../GammaDepositSummary"
+import { GammaLender, GammaLentTag } from "../GammaTags"
 import type { BalanceDetailRow } from "../useTokenBalances"
 import { AssetState } from "./AssetState"
 import { LockedExtra } from "./LockedExtra"
@@ -22,8 +22,6 @@ export const TokenBalancesDetailRow = ({
   symbol: string
   tokenId: TokenId
 }) => {
-  const ownGammaDeposit = row.gammaDeposit?.ownership === "balance" ? row.gammaDeposit : null
-
   return (
     <div
       key={row.key}
@@ -33,7 +31,7 @@ export const TokenBalancesDetailRow = ({
         <AssetState
           title={row.title}
           titleSuffix={
-            row.gammaDeposit?.ownership === "lent" ? (
+            row.gammaLent ? (
               <span className="flex min-w-0 items-center gap-3">
                 <ConvictionLockHotkeyTag hotkey={row.hotkey} />
                 <GammaLentTag />
@@ -52,25 +50,19 @@ export const TokenBalancesDetailRow = ({
         />
       </div>
       {!row.locked && <div></div>}
-      {ownGammaDeposit ? (
-        <div className="flex h-full items-center justify-end p-8 text-right">
-          <GammaDepositSummary deposit={ownGammaDeposit} symbol={symbol} stacked />
-        </div>
-      ) : (
-        <div>
-          <AssetBalanceCellValue
-            render
-            tokens={row.tokens}
-            fiat={row.fiat}
-            symbol={symbol}
-            locked={row.locked}
-            balancesStatus={status}
-            className={cn(
-              (status.status === "fetching" || row.isLoading) && "animate-pulse transition-opacity"
-            )}
-          />
-        </div>
-      )}
+      <div>
+        <AssetBalanceCellValue
+          render
+          tokens={row.tokens}
+          fiat={row.fiat}
+          symbol={symbol}
+          locked={row.locked}
+          balancesStatus={status}
+          className={cn(
+            (status.status === "fetching" || row.isLoading) && "animate-pulse transition-opacity"
+          )}
+        />
+      </div>
       {!!row.locked && row.meta && tokenId && (
         <LockedExtra
           tokenId={tokenId}

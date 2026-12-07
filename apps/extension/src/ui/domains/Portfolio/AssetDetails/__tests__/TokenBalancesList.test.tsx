@@ -135,61 +135,44 @@ vi.mock("../PopupTokenBalances/LockedExtra", () => ({ LockedExtra: () => null })
 
 const textOf = (element: HTMLElement) => element.textContent?.replaceAll("\u200E", "")
 
-/** a row holds either its own deposit's spendable amount or a locked amount with its fiat */
-const rowTextOf = (hotkey: string) => {
-  let row = screen.getByText(hotkey)
-  while (
-    !row.textContent?.includes("Spendable") &&
-    !row.querySelector(".fiat") &&
-    row.parentElement
-  )
-    row = row.parentElement
+/** the row a text sits in: the nearest element around it that holds an amount's fiat */
+const rowTextOf = (text: string) => {
+  let row = screen.getByText(text)
+  while (!row.querySelector(".fiat") && row.parentElement) row = row.parentElement
   return textOf(row)
 }
 
 const fiatTextsIn = (container: HTMLElement) =>
   [...container.querySelectorAll<HTMLElement>(".fiat")].map(textOf)
 
-// the dashboard shows an own deposit's spendable amount instead of its fiat
+// the dashboard's network row repeats the totals: locked first, then available
 describe.each([
-  ["dashboard", TokenBalances, { own: ["A$3.23"], withBorrowed: ["A$3.23", "A$0.30"] }],
+  [
+    "dashboard",
+    TokenBalances,
+    {
+      own: ["A$3.23", "A$3.23"],
+      borrowed: ["A$0.00", "A$0.30"],
+      withBorrowed: ["A$3.23", "A$3.23", "A$0.30"],
+    },
+  ],
   [
     "popup",
     PopupTokenBalances,
-    { own: ["A$3.00", "A$0.23"], withBorrowed: ["A$3.00", "A$0.30", "A$0.23"] },
+    { own: ["A$3.23"], borrowed: ["A$0.30"], withBorrowed: ["A$3.23", "A$0.30"] },
   ],
 ])("%s TokenBalancesList for gamma credits", (_, View, fiatTexts) => {
-  it("lists one unlocked row per own deposit with its API key and spendable amount", async () => {
+  it("puts the deposits on the account's own keys in its Available row", async () => {
     const { container } = render(<View tokenId={token.id} balances={balances} />)
 
-    const pausedRow = rowTextOf("5DbyUg…JCP5Ck")
-    expect(pausedRow).toContain("Spendable 0 بSN53")
-    expect(pausedRow).toContain("Paused")
-    expect(pausedRow).not.toContain("No cap")
-
-    const openRow = rowTextOf("5ExmGp…UokHns")
-    expect(openRow).toContain("Spendable 0.1548 بSN53")
-    expect(openRow).not.toContain("cap")
-    expect(openRow).not.toContain("limit")
-    expect(openRow).not.toContain("Paused")
-    expect(screen.queryByText("API key")).toBeNull()
-
-    await waitFor(() => expect(fiatTextsIn(container)).toEqual(fiatTexts.own))
+    await waitFor(() => expect(rowTextOf("Available")).toContain("2.154 بSN53"))
+    expect(screen.queryByText("5ExmGp…UokHns")).toBeNull()
+    expect(screen.queryByText("5DbyUg…JCP5Ck")).toBeNull()
     expect(screen.queryByText("Lent")).toBeNull()
+    await waitFor(() => expect(fiatTextsIn(container)).toEqual(fiatTexts.own))
   })
 
-  it("shows a deposit's daily limit only when it has one", () => {
-    render(
-      <View
-        tokenId={token.id}
-        balances={toBalances([deposit(OPEN_HOTKEY, "2000000000", "1500000000", "1500000000")])}
-      />
-    )
-
-    expect(rowTextOf("5ExmGp…UokHns")).toContain("Daily limit: 1.5 بSN53")
-  })
-
-  it("tags a deposit as lent when its key is neither the account nor linked to it, with no subtotal in the header", async () => {
+  it("lists each deposit lent to another key as a locked row, tagged lent", async () => {
     render(
       <View
         tokenId={token.id}
@@ -202,13 +185,9 @@ describe.each([
     )
 
     expect(rowTextOf("5CPkt5…9vC51F")).toContain("Lent")
-    expect(rowTextOf("5CPkt5…9vC51F")).not.toContain("Spendable")
     expect(rowTextOf("5DbyUg…JCP5Ck")).toContain("Lent")
-    expect(rowTextOf("5DbyUg…JCP5Ck")).not.toContain("Spendable")
-    expect(rowTextOf("5ExmGp…UokHns")).not.toContain("Lent")
-    const header = screen.getByText("SN53 engy credits").parentElement?.parentElement
-    expect(header && textOf(header)).not.toContain("Lent")
-    expect(header && textOf(header)).not.toContain("Borrowed")
+    expect(screen.queryByText("5ExmGp…UokHns")).toBeNull()
+    await waitFor(() => expect(rowTextOf("Available")).toContain("0.1548 بSN53"))
 
     const [tag] = screen.getAllByRole("button", { name: "Lent" })
     act(() => tag.focus())
@@ -228,11 +207,9 @@ describe.each([
     const row = rowTextOf("5F4oDY…KmgvT6")
     expect(row).toContain("Lender")
     expect(row).toContain("Borrowed")
-    expect(row).not.toContain("Spendable")
-    const header = screen.getByText("SN53 engy credits").parentElement?.parentElement
-    expect(header && textOf(header)).not.toContain("Borrowed")
-    expect(header && textOf(header)).not.toContain("Lent")
-    await waitFor(() => expect(fiatTextsIn(container)).toEqual(["A$0.30"]))
+    await waitFor(() => expect(rowTextOf("5F4oDY…KmgvT6")).toContain("0.1981 بSN53"))
+    expect(screen.queryByText("Available")).toBeNull()
+    await waitFor(() => expect(fiatTextsIn(container)).toEqual(fiatTexts.borrowed))
 
     const tag = screen.getByRole("button", { name: "Borrowed" })
     act(() => tag.focus())
@@ -292,18 +269,19 @@ describe("dashboard TokenBalancesDetailRow", () => {
 
 describe("dashboard TokenBalancesList header for gamma credits", () => {
   const OWN_DEPOSIT = deposit(OPEN_HOTKEY, "154770370", "154770370", null)
+  const LENT_DEPOSIT = deposit(LENT_HOTKEY, "200000000", "200000000", null, null)
 
   it.each([
     ["held gamma alone as available", [held("300000000")], ["", "0.3 بSN53A$0.45"]],
     [
-      "held gamma as available beside deposits as credits",
+      "own deposits as available beside held gamma",
       [OWN_DEPOSIT, held("300000000")],
-      ["0.1548 بSN53A$0.23", "0.3 بSN53A$0.45"],
+      ["", "0.4548 بSN53A$0.68"],
     ],
     [
-      "deposits alone as credits, with no available cell",
-      [OWN_DEPOSIT],
-      ["0.1548 بSN53A$0.23", ""],
+      "lent deposits as locked and own ones as available",
+      [OWN_DEPOSIT, LENT_DEPOSIT],
+      ["0.2 بSN53A$0.30", "0.1548 بSN53A$0.23"],
     ],
   ])("shows %s", async (_, values, cells) => {
     render(<TokenBalances tokenId={token.id} balances={toBalances(values)} />)

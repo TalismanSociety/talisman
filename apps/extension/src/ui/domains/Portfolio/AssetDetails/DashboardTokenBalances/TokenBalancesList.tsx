@@ -12,7 +12,7 @@ import { cn } from "@ui/util/cn"
 import { type ReactNode, Suspense } from "react"
 import { useTranslation } from "react-i18next"
 
-import { type BalanceSummary, showsAvailable } from "../../useTokenBalancesSummary"
+import type { BalanceSummary } from "../../useTokenBalancesSummary"
 import { BittensorUnstakeButton } from "../BittensorUnstakeButton"
 import { CopyAddressButton } from "../CopyAddressButton"
 import { SendFundsTokenButton } from "../SendFundsTokenButton"
@@ -46,8 +46,6 @@ export const TokenBalancesList = ({
   const network = useNetworkById(chainOrNetworkId)
 
   if (!token) return null
-
-  const isGammaCredit = token.type === "substrate-gamma"
 
   return (
     <div className="mb-8">
@@ -107,7 +105,7 @@ export const TokenBalancesList = ({
             tokens={summary.lockedTokens}
             fiat={summary.lockedFiat}
             symbol={symbol}
-            tooltip={isGammaCredit ? t("Credits") : t("Total Locked Balance")}
+            tooltip={t("Total Locked Balance")}
             balancesStatus={status}
             className={cn(status.status === "fetching" && "animate-pulse transition-opacity")}
           />
@@ -117,7 +115,6 @@ export const TokenBalancesList = ({
             <BondButton balances={balances} />
           </div>
           <AssetBalanceCellValue
-            render={showsAvailable(token, summary)}
             tokens={summary.availableTokens}
             fiat={summary.availableFiat}
             symbol={symbol}

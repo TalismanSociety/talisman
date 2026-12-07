@@ -8,7 +8,7 @@ import { cn } from "@ui/util/cn"
 
 import { StaleBalancesIcon } from "../../StaleBalancesIcon"
 import { ConvictionLockHotkeyTag } from "../ConvictionLockHotkeyTag"
-import { GammaDepositSummary, GammaLender, GammaLentTag } from "../GammaDepositSummary"
+import { GammaLender, GammaLentTag } from "../GammaTags"
 import { PortfolioAccount } from "../PortfolioAccount"
 import type { BalanceDetailRow } from "../useTokenBalances"
 import { LockedExtra } from "./LockedExtra"
@@ -28,8 +28,6 @@ export const TokenBalancesDetailRow = ({
   symbol,
   tokenId,
 }: TokenBalancesDetailRowProps) => {
-  const ownGammaDeposit = row.gammaDeposit?.ownership === "balance" ? row.gammaDeposit : null
-
   return (
     <div
       className={cn(
@@ -41,7 +39,7 @@ export const TokenBalancesDetailRow = ({
         <div className="flex min-h-10 w-full flex-wrap items-center gap-2 font-bold text-white">
           {row.title && <div className="shrink-0 truncate capitalize">{row.title}</div>}
           {row.hotkey && <ConvictionLockHotkeyTag hotkey={row.hotkey} />}
-          {row.gammaDeposit?.ownership === "lent" && <GammaLentTag />}
+          {row.gammaLent && <GammaLentTag />}
           {row.gammaBorrowed && <GammaLender lender={row.gammaBorrowed.lender} />}
           {!!row.locked && tokenId && row.meta && (
             <LockedExtra
@@ -59,11 +57,6 @@ export const TokenBalancesDetailRow = ({
         )}
         {!row.address && row.isLoading && !row.description && row.locked && (
           <div className="h-7 max-w-48 animate-pulse rounded-xs bg-grey-800" />
-        )}
-        {ownGammaDeposit && (
-          <div className="text-xs">
-            <GammaDepositSummary deposit={ownGammaDeposit} symbol={symbol} />
-          </div>
         )}
         {!row.address && row.description && (
           <div className="text-left text-xs">
