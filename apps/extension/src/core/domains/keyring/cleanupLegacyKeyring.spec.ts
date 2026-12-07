@@ -130,6 +130,12 @@ const addLegacyData = async (password: string) => {
   return { derived, imported, root, ethereum, watched }
 }
 
+/** Changes the keyring's password without a new unlock, as a half-saved password change left it */
+const changeKeyringPassword = async (from: string, to: string) => {
+  const { isTrimmed, isHashed, salt } = await passwordStore.get()
+  await keyringStore.changePassword(from, to, { isTrimmed, isHashed, salt })
+}
+
 describe("cleanupLegacyKeyring", () => {
   let password: string
   let messageSender: ReturnType<typeof getMessageSenderFn>
@@ -290,27 +296,13 @@ describe("cleanupLegacyKeyring", () => {
 
   it("waits for a keyring that opens with the password", async () => {
     await addMigratedLegacyData()
-    await keyringStore.changePassword(password, "a newer password")
+    await changeKeyringPassword(password, "a newer password")
     const legacyKeys = await getLegacyKeys()
 
     expect(await cleanupLegacyKeyring(password)).toBe(false)
     expect(await getLegacyKeys()).toEqual(legacyKeys)
 
-    await keyringStore.changePassword("a newer password", password)
-    expect(await cleanupLegacyKeyring(password)).toBe(true)
-    expect(await getLegacyKeys()).toEqual([])
-  })
-
-  it("waits for a login record that matches the password", async () => {
-    await addMigratedLegacyData()
-    const passwordRecord = await extensionStores.password.get()
-    await extensionStores.password.set({ secret: undefined, check: undefined })
-    const legacyKeys = await getLegacyKeys()
-
-    expect(await cleanupLegacyKeyring(password)).toBe(false)
-    expect(await getLegacyKeys()).toEqual(legacyKeys)
-
-    await extensionStores.password.set(passwordRecord)
+    await changeKeyringPassword("a newer password", password)
     expect(await cleanupLegacyKeyring(password)).toBe(true)
     expect(await getLegacyKeys()).toEqual([])
   })
@@ -349,7 +341,7 @@ describe("cleanupLegacyKeyring", () => {
   describe("at each unlock", () => {
     const unlock = async () => {
       await passwordStore.clearPassword("manual")
-      await passwordStore.setPassword(password, { method: "password", legacyPassword: false })
+      await passwordStore.setPassword(password, { method: "password", passwordCheck: "keyring" })
     }
 
     it("runs at unlock and stops listening once it's done", async () => {
@@ -369,14 +361,13 @@ describe("cleanupLegacyKeyring", () => {
     it("retries at the next unlock until it's done", async () => {
       await addMigratedLegacyData()
       const legacyKeys = await getLegacyKeys()
-      const passwordRecord = await extensionStores.password.get()
-      await extensionStores.password.set({ secret: undefined, check: undefined })
+      await changeKeyringPassword(password, "a newer password")
 
       cleanupLegacyKeyringOnEachUnlock()
       await new Promise((resolve) => setTimeout(resolve, 50))
       expect(await getLegacyKeys()).toEqual(legacyKeys)
 
-      await extensionStores.password.set(passwordRecord)
+      await changeKeyringPassword("a newer password", password)
       await unlock()
       await vi.waitFor(async () => expect(await getLegacyKeys()).toEqual([]))
     })

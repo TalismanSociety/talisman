@@ -1,3 +1,79 @@
+import aeFlag from "./flags/ae.svg?url"
+import arFlag from "./flags/ar.svg?url"
+import auFlag from "./flags/au.svg?url"
+import azFlag from "./flags/az.svg?url"
+import baFlag from "./flags/ba.svg?url"
+import bfFlag from "./flags/bf.svg?url"
+import bgFlag from "./flags/bg.svg?url"
+import bmFlag from "./flags/bm.svg?url"
+import boFlag from "./flags/bo.svg?url"
+import brFlag from "./flags/br.svg?url"
+import bwFlag from "./flags/bw.svg?url"
+import caFlag from "./flags/ca.svg?url"
+import chFlag from "./flags/ch.svg?url"
+import clFlag from "./flags/cl.svg?url"
+import coFlag from "./flags/co.svg?url"
+import crFlag from "./flags/cr.svg?url"
+import czFlag from "./flags/cz.svg?url"
+import dkFlag from "./flags/dk.svg?url"
+import doFlag from "./flags/do.svg?url"
+import euFlag from "./flags/eu.svg?url"
+import gaFlag from "./flags/ga.svg?url"
+import gbFlag from "./flags/gb.svg?url"
+import geFlag from "./flags/ge.svg?url"
+import ghFlag from "./flags/gh.svg?url"
+import gtFlag from "./flags/gt.svg?url"
+import hkFlag from "./flags/hk.svg?url"
+import hnFlag from "./flags/hn.svg?url"
+import hrFlag from "./flags/hr.svg?url"
+import huFlag from "./flags/hu.svg?url"
+import idFlag from "./flags/id.svg?url"
+import ilFlag from "./flags/il.svg?url"
+import inFlag from "./flags/in.svg?url"
+import isFlag from "./flags/is.svg?url"
+import jmFlag from "./flags/jm.svg?url"
+import joFlag from "./flags/jo.svg?url"
+import keFlag from "./flags/ke.svg?url"
+import khFlag from "./flags/kh.svg?url"
+import kwFlag from "./flags/kw.svg?url"
+import kzFlag from "./flags/kz.svg?url"
+import laFlag from "./flags/la.svg?url"
+import lkFlag from "./flags/lk.svg?url"
+import mdFlag from "./flags/md.svg?url"
+import mgFlag from "./flags/mg.svg?url"
+import mkFlag from "./flags/mk.svg?url"
+import mnFlag from "./flags/mn.svg?url"
+import mxFlag from "./flags/mx.svg?url"
+import myFlag from "./flags/my.svg?url"
+import mzFlag from "./flags/mz.svg?url"
+import ngFlag from "./flags/ng.svg?url"
+import noFlag from "./flags/no.svg?url"
+import npFlag from "./flags/np.svg?url"
+import nzFlag from "./flags/nz.svg?url"
+import paFlag from "./flags/pa.svg?url"
+import peFlag from "./flags/pe.svg?url"
+import phFlag from "./flags/ph.svg?url"
+import pkFlag from "./flags/pk.svg?url"
+import plFlag from "./flags/pl.svg?url"
+import pyFlag from "./flags/py.svg?url"
+import roFlag from "./flags/ro.svg?url"
+import rsFlag from "./flags/rs.svg?url"
+import seFlag from "./flags/se.svg?url"
+import sgFlag from "./flags/sg.svg?url"
+import thFlag from "./flags/th.svg?url"
+import tjFlag from "./flags/tj.svg?url"
+import trFlag from "./flags/tr.svg?url"
+import twFlag from "./flags/tw.svg?url"
+import uaFlag from "./flags/ua.svg?url"
+import ugFlag from "./flags/ug.svg?url"
+import usFlag from "./flags/us.svg?url"
+import uyFlag from "./flags/uy.svg?url"
+import uzFlag from "./flags/uz.svg?url"
+import yeFlag from "./flags/ye.svg?url"
+import zaFlag from "./flags/za.svg?url"
+import zmFlag from "./flags/zm.svg?url"
+import zwFlag from "./flags/zw.svg?url"
+
 type RampsCurrencies = {
   [key: string]: {
     name: string
@@ -6,86 +82,86 @@ type RampsCurrencies = {
 }
 
 const RAMPS_CURRENCIES_MAP: RampsCurrencies = {
-  ISK: { name: "Icelandic Krona", icon: "circle-flags:is" },
-  GEL: { name: "Georgian Lari", icon: "circle-flags:ge" },
-  GBP: { name: "British Pound Sterling", icon: "circle-flags:gb" },
+  ISK: { name: "Icelandic Krona", icon: isFlag },
+  GEL: { name: "Georgian Lari", icon: geFlag },
+  GBP: { name: "British Pound Sterling", icon: gbFlag },
   BAM: {
     name: "Bosnia-Herzegovina Convertible Mark",
-    icon: "circle-flags:ba",
+    icon: baFlag,
   },
-  COP: { name: "Colombian Peso", icon: "circle-flags:co" },
-  BRL: { name: "Brazilian Real", icon: "circle-flags:br" },
-  RSD: { name: "Serbian Dinar", icon: "circle-flags:rs" },
-  HUF: { name: "Hungarian Forint", icon: "circle-flags:hu" },
-  HNL: { name: "Honduran Lempira", icon: "circle-flags:hn" },
-  MYR: { name: "Malaysian Ringgit", icon: "circle-flags:my" },
-  EUR: { name: "Euro", icon: "circle-flags:eu" },
-  CHF: { name: "Swiss Franc", icon: "circle-flags:ch" },
-  TJS: { name: "Tajikistani Somoni", icon: "circle-flags:tj" },
-  BMD: { name: "Bermudian Dollar", icon: "circle-flags:bm" },
-  KZT: { name: "Kazakhstani Tenge", icon: "circle-flags:kz" },
-  USD: { name: "United States Dollar", icon: "circle-flags:us" },
-  DKK: { name: "Danish Krone", icon: "circle-flags:dk" },
-  PEN: { name: "Peruvian Sol", icon: "circle-flags:pe" },
-  DOP: { name: "Dominican Peso", icon: "circle-flags:do" },
-  PYG: { name: "Paraguayan Guarani", icon: "circle-flags:py" },
-  RON: { name: "Romanian Leu", icon: "circle-flags:ro" },
-  BWP: { name: "Botswana Pula", icon: "circle-flags:bw" },
-  UAH: { name: "Ukrainian Hryvnia", icon: "circle-flags:ua" },
-  MZN: { name: "Mozambican Metical", icon: "circle-flags:mz" },
-  PLN: { name: "Polish Zloty", icon: "circle-flags:pl" },
-  ILS: { name: "Israeli New Shekel", icon: "circle-flags:il" },
-  LKR: { name: "Sri Lankan Rupee", icon: "circle-flags:lk" },
-  INR: { name: "Indian Rupee", icon: "circle-flags:in" },
-  KWD: { name: "Kuwaiti Dinar", icon: "circle-flags:kw" },
-  MXN: { name: "Mexican Peso", icon: "circle-flags:mx" },
-  THB: { name: "Thai Baht", icon: "circle-flags:th" },
-  NZD: { name: "New Zealand Dollar", icon: "circle-flags:nz" },
-  BGN: { name: "Bulgarian Lev", icon: "circle-flags:bg" },
-  KES: { name: "Kenyan Shilling", icon: "circle-flags:ke" },
-  UYU: { name: "Uruguayan Peso", icon: "circle-flags:uy" },
-  NGN: { name: "Nigerian Naira", icon: "circle-flags:ng" },
-  LAK: { name: "Lao Kip", icon: "circle-flags:la" },
-  MKD: { name: "Macedonian Denar", icon: "circle-flags:mk" },
-  SEK: { name: "Swedish Krona", icon: "circle-flags:se" },
-  HKD: { name: "Hong Kong Dollar", icon: "circle-flags:hk" },
-  ZAR: { name: "South African Rand", icon: "circle-flags:za" },
-  GTQ: { name: "Guatemalan Quetzal", icon: "circle-flags:gt" },
-  MDL: { name: "Moldovan Leu", icon: "circle-flags:md" },
-  CRC: { name: "Costa Rican Colón", icon: "circle-flags:cr" },
-  CZK: { name: "Czech Koruna", icon: "circle-flags:cz" },
-  SGD: { name: "Singapore Dollar", icon: "circle-flags:sg" },
+  COP: { name: "Colombian Peso", icon: coFlag },
+  BRL: { name: "Brazilian Real", icon: brFlag },
+  RSD: { name: "Serbian Dinar", icon: rsFlag },
+  HUF: { name: "Hungarian Forint", icon: huFlag },
+  HNL: { name: "Honduran Lempira", icon: hnFlag },
+  MYR: { name: "Malaysian Ringgit", icon: myFlag },
+  EUR: { name: "Euro", icon: euFlag },
+  CHF: { name: "Swiss Franc", icon: chFlag },
+  TJS: { name: "Tajikistani Somoni", icon: tjFlag },
+  BMD: { name: "Bermudian Dollar", icon: bmFlag },
+  KZT: { name: "Kazakhstani Tenge", icon: kzFlag },
+  USD: { name: "United States Dollar", icon: usFlag },
+  DKK: { name: "Danish Krone", icon: dkFlag },
+  PEN: { name: "Peruvian Sol", icon: peFlag },
+  DOP: { name: "Dominican Peso", icon: doFlag },
+  PYG: { name: "Paraguayan Guarani", icon: pyFlag },
+  RON: { name: "Romanian Leu", icon: roFlag },
+  BWP: { name: "Botswana Pula", icon: bwFlag },
+  UAH: { name: "Ukrainian Hryvnia", icon: uaFlag },
+  MZN: { name: "Mozambican Metical", icon: mzFlag },
+  PLN: { name: "Polish Zloty", icon: plFlag },
+  ILS: { name: "Israeli New Shekel", icon: ilFlag },
+  LKR: { name: "Sri Lankan Rupee", icon: lkFlag },
+  INR: { name: "Indian Rupee", icon: inFlag },
+  KWD: { name: "Kuwaiti Dinar", icon: kwFlag },
+  MXN: { name: "Mexican Peso", icon: mxFlag },
+  THB: { name: "Thai Baht", icon: thFlag },
+  NZD: { name: "New Zealand Dollar", icon: nzFlag },
+  BGN: { name: "Bulgarian Lev", icon: bgFlag },
+  KES: { name: "Kenyan Shilling", icon: keFlag },
+  UYU: { name: "Uruguayan Peso", icon: uyFlag },
+  NGN: { name: "Nigerian Naira", icon: ngFlag },
+  LAK: { name: "Lao Kip", icon: laFlag },
+  MKD: { name: "Macedonian Denar", icon: mkFlag },
+  SEK: { name: "Swedish Krona", icon: seFlag },
+  HKD: { name: "Hong Kong Dollar", icon: hkFlag },
+  ZAR: { name: "South African Rand", icon: zaFlag },
+  GTQ: { name: "Guatemalan Quetzal", icon: gtFlag },
+  MDL: { name: "Moldovan Leu", icon: mdFlag },
+  CRC: { name: "Costa Rican Colón", icon: crFlag },
+  CZK: { name: "Czech Koruna", icon: czFlag },
+  SGD: { name: "Singapore Dollar", icon: sgFlag },
 
   // Coinbase
-  AED: { name: "United Arab Emirates Dirham", icon: "circle-flags:ae" },
-  ARS: { name: "Argentine Peso", icon: "circle-flags:ar" },
-  AUD: { name: "Australian Dollar", icon: "circle-flags:au" },
-  AZN: { name: "Azerbaijani Manat", icon: "circle-flags:az" },
-  BOB: { name: "Bolivian Boliviano", icon: "circle-flags:bo" },
-  CAD: { name: "Canadian Dollar", icon: "circle-flags:ca" },
-  CLP: { name: "Chilean Peso", icon: "circle-flags:cl" },
-  GHS: { name: "Ghanaian Cedi", icon: "circle-flags:gh" },
-  HRK: { name: "Croatian Kuna", icon: "circle-flags:hr" },
-  IDR: { name: "Indonesian Rupiah", icon: "circle-flags:id" },
-  JMD: { name: "Jamaican Dollar", icon: "circle-flags:jm" },
-  JOD: { name: "Jordanian Dinar", icon: "circle-flags:jo" },
-  KHR: { name: "Cambodian Riel", icon: "circle-flags:kh" },
-  MGA: { name: "Malagasy Ariary", icon: "circle-flags:mg" },
-  MNT: { name: "Mongolian Tugrik", icon: "circle-flags:mn" },
-  NOK: { name: "Norwegian Krone", icon: "circle-flags:no" },
-  NPR: { name: "Nepalese Rupee", icon: "circle-flags:np" },
-  PAB: { name: "Panamanian Balboa", icon: "circle-flags:pa" },
-  PHP: { name: "Philippine Peso", icon: "circle-flags:ph" },
-  PKR: { name: "Pakistani Rupee", icon: "circle-flags:pk" },
-  TRY: { name: "Turkish Lira", icon: "circle-flags:tr" },
-  TWD: { name: "New Taiwan Dollar", icon: "circle-flags:tw" },
-  UGX: { name: "Ugandan Shilling", icon: "circle-flags:ug" },
-  UZS: { name: "Uzbekistan Som", icon: "circle-flags:uz" },
-  XAF: { name: "Central African Cfa Franc", icon: "circle-flags:ga" }, // used in multiple countries, use Gabon icon
-  XOF: { name: "West African Cfa Franc", icon: "circle-flags:bf" }, // used in multiple countries, use Burkina Faso icon
-  YER: { name: "Yemeni Rial", icon: "circle-flags:ye" },
-  ZMW: { name: "Zambian Kwacha", icon: "circle-flags:zm" },
-  ZWL: { name: "Zimbabwean Dollar", icon: "circle-flags:zw" },
+  AED: { name: "United Arab Emirates Dirham", icon: aeFlag },
+  ARS: { name: "Argentine Peso", icon: arFlag },
+  AUD: { name: "Australian Dollar", icon: auFlag },
+  AZN: { name: "Azerbaijani Manat", icon: azFlag },
+  BOB: { name: "Bolivian Boliviano", icon: boFlag },
+  CAD: { name: "Canadian Dollar", icon: caFlag },
+  CLP: { name: "Chilean Peso", icon: clFlag },
+  GHS: { name: "Ghanaian Cedi", icon: ghFlag },
+  HRK: { name: "Croatian Kuna", icon: hrFlag },
+  IDR: { name: "Indonesian Rupiah", icon: idFlag },
+  JMD: { name: "Jamaican Dollar", icon: jmFlag },
+  JOD: { name: "Jordanian Dinar", icon: joFlag },
+  KHR: { name: "Cambodian Riel", icon: khFlag },
+  MGA: { name: "Malagasy Ariary", icon: mgFlag },
+  MNT: { name: "Mongolian Tugrik", icon: mnFlag },
+  NOK: { name: "Norwegian Krone", icon: noFlag },
+  NPR: { name: "Nepalese Rupee", icon: npFlag },
+  PAB: { name: "Panamanian Balboa", icon: paFlag },
+  PHP: { name: "Philippine Peso", icon: phFlag },
+  PKR: { name: "Pakistani Rupee", icon: pkFlag },
+  TRY: { name: "Turkish Lira", icon: trFlag },
+  TWD: { name: "New Taiwan Dollar", icon: twFlag },
+  UGX: { name: "Ugandan Shilling", icon: ugFlag },
+  UZS: { name: "Uzbekistan Som", icon: uzFlag },
+  XAF: { name: "Central African Cfa Franc", icon: gaFlag }, // used in multiple countries, use Gabon icon
+  XOF: { name: "West African Cfa Franc", icon: bfFlag }, // used in multiple countries, use Burkina Faso icon
+  YER: { name: "Yemeni Rial", icon: yeFlag },
+  ZMW: { name: "Zambian Kwacha", icon: zmFlag },
+  ZWL: { name: "Zimbabwean Dollar", icon: zwFlag },
 }
 
 export type RampsCurrency = RampsCurrencies[keyof RampsCurrencies] & { code: string }

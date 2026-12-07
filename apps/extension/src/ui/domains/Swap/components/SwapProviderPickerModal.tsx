@@ -4,10 +4,13 @@ import { ModalDialog } from "@ui/components/ModalDialog"
 import { Fiat } from "@ui/domains/Asset/Fiat"
 import { Tokens } from "@ui/domains/Asset/Tokens"
 import { useNetworkById, useToken } from "@ui/state/chaindata"
+import { useSelectedCurrency } from "@ui/state/settings"
+import { useTokenRatesMap } from "@ui/state/tokenRates"
 import { cn } from "@ui/util/cn"
+import BigNumber from "bignumber.js"
 import { type FC, memo, useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
-import type { Shortfall } from "../hooks/quote-sorting"
+import { getFeesPaidOnTop, type Shortfall } from "../hooks/quote-sorting"
 import { useFiatValueForAmount } from "../hooks/useFiatValueForAmount"
 import { useSwap } from "../SwapProvider"
 import type { BaseQuote } from "../swap-modules/common.swap-module"
@@ -122,9 +125,7 @@ const SwapProviderQuoteButton: FC<{
           <div className="flex items-center gap-[8px]">
             {isBestRate && (
               <div className="flex h-10 items-center rounded-full bg-[rgba(108,252,105,0.1)] px-4">
-                <span className="whitespace-nowrap text-[#ddff76] text-[11px]">
-                  {t("Best Rate")}
-                </span>
+                <span className="whitespace-nowrap text-[#ddff76] text-[11px]">{t("Best")}</span>
               </div>
             )}
           </div>
@@ -144,7 +145,6 @@ const SwapProviderQuoteButton: FC<{
           )}
         </div>
 
-        {/* Bottom row: rate, fee, time */}
         <div className="mt-[10px] flex w-full items-center gap-[24px]">
           <div className="flex flex-col items-start gap-[2px]">
             <span className="text-body-disabled text-xs">{t("Rate")}</span>
@@ -155,6 +155,8 @@ const SwapProviderQuoteButton: FC<{
             <span className="text-body-disabled text-xs">{t("Time")}</span>
             <span className="text-white text-xs">{duration}</span>
           </div>
+
+          <FeesPaidOnTop quote={quote} />
         </div>
       </div>
 
@@ -162,6 +164,27 @@ const SwapProviderQuoteButton: FC<{
     </button>
   )
 })
+
+const FeesPaidOnTop: FC<{ quote: BaseQuote }> = ({ quote }) => {
+  const { t } = useTranslation()
+  const tokenRates = useTokenRatesMap()
+  const currency = useSelectedCurrency()
+  const fees = getFeesPaidOnTop(quote)
+  if (!fees.length || fees.some((fee) => !tokenRates[fee.tokenId]?.[currency]?.price)) return null
+  const total = fees
+    .reduce(
+      (sum, fee) => sum.plus(fee.amount.times(tokenRates[fee.tokenId]?.[currency]?.price ?? 0)),
+      BigNumber(0)
+    )
+    .toNumber()
+
+  return (
+    <div className="flex flex-col items-start gap-[2px]">
+      <span className="text-body-disabled text-xs">{t("Tx. Fees")}</span>
+      <Fiat amount={total} noCountUp className="text-white text-xs" />
+    </div>
+  )
+}
 
 const ShortfallNotice: FC<{ shortfall: Shortfall; sourceNetworkId: string }> = ({
   shortfall,

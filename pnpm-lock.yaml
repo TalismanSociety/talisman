@@ -232,9 +232,6 @@ importers:
       '@vitest/ui':
         specifier: 5.1.2
         version: 5.1.2(vitest@5.1.2)
-      dotenv:
-        specifier: 18.0.10
-        version: 18.0.10
       knip:
         specifier: 6.48.0
         version: 6.48.0
@@ -305,9 +302,6 @@ importers:
       '@hookform/resolvers':
         specifier: 7.0.9
         version: 7.0.9(@standard-schema/spec@1.1.0)(ajv@8.20.0)(react-hook-form@7.92.0(@types/react@19.3.3)(react@19.3.1))(yup@1.7.1)(zod@4.6.7)
-      '@iconify/react':
-        specifier: ^6.0.4
-        version: 6.0.4(react@19.3.1)
       '@ledgerhq/hw-app-eth':
         specifier: 7.14.0
         version: 7.14.0(debug@4.4.3(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)
@@ -2378,14 +2372,6 @@ packages:
   '@humanwhocodes/retry@0.4.3':
     resolution: {integrity: sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ==}
     engines: {node: '>=18.18'}
-
-  '@iconify/react@6.0.4':
-    resolution: {integrity: sha512-7nKd1eF52E1QGIl46eDWfMNPuTQHUxsXoK2Evgtu5jr386jCWTuWFLHM9vfsTNbUcKp+uq6ao+3skNUalDhH/w==}
-    peerDependencies:
-      react: '>=18.0.0'
-
-  '@iconify/types@2.0.0':
-    resolution: {integrity: sha512-+wluvCrRhXrhyOmRDJ3q8mux9JkKy5SJ/v8ol2tu4FVjyYvtEzkc/3pK15ET6RKg4b4w4BmTk1+gsCUhf21Ykg==}
 
   '@inquirer/ansi@2.1.1':
     resolution: {integrity: sha512-WwCc5T9554vU/M3W6mztOJvZK/5RgMwQsGlSZSZpKA/H2IfsTWIPdn1WiS8+HHjhe3H0IsmQCXUlDbvGM6vvuA==}
@@ -5337,11 +5323,6 @@ packages:
   dotenv@17.4.2:
     resolution: {integrity: sha512-nI4U3TottKAcAD9LLud4Cb7b2QztQMUEfHbvhTH09bqXTxnSie8WnjPALV/WMCrJZ6UV/qHJ6L03OqO3LcdYZw==}
     engines: {node: '>=12'}
-
-  dotenv@18.0.10:
-    resolution: {integrity: sha512-89FAA1xchzK2mxVWdr5F/0rldwiueXs6zJM86rO66EzekR1iBdiXRthyG+m5GvkJaFH3C2LESzamTkgndmLT2A==}
-    engines: {node: '>=12'}
-    hasBin: true
 
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
@@ -9487,13 +9468,6 @@ snapshots:
 
   '@humanwhocodes/retry@0.4.3': {}
 
-  '@iconify/react@6.0.4(react@19.3.1)':
-    dependencies:
-      '@iconify/types': 2.0.0
-      react: 19.3.1
-
-  '@iconify/types@2.0.0': {}
-
   '@inquirer/ansi@2.1.1': {}
 
   '@inquirer/confirm@6.4.0(@types/node@24.19.4)':
@@ -12437,8 +12411,6 @@ snapshots:
       type-fest: 4.41.0
 
   dotenv@17.4.2: {}
-
-  dotenv@18.0.10: {}
 
   dts-resolver@3.0.0(oxc-resolver@11.24.2):
     optionalDependencies:

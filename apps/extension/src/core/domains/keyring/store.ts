@@ -24,9 +24,11 @@ import {
 } from "rxjs"
 
 import { isBackgroundPage } from "../../util/isBackgroundPage"
-import { passwordStore } from "../app/store.password"
+import { type PasswordSettings, passwordStore } from "../app/store.password"
 
 const TALISMAN_KEYRING_LOCAL_STORAGE_KEY = "keyring"
+
+export type KeyringPasswordCheck = "matched" | "mismatched" | "no_password"
 
 /**
  * Keyring with data stored in extension's local storage.
@@ -164,11 +166,6 @@ class KeyringStore {
     return keyring.getMnemonicText(id, password)
   }
 
-  public async acceptsPassword(password: string) {
-    const keyring = await firstValueFrom(this.#keyring$)
-    return !keyring.hasPassword() || keyring.verifyPassword(password)
-  }
-
   public async getExistingMnemonicId(mnemonic: string) {
     const keyring = await firstValueFrom(this.#keyring$)
     return keyring.getExistingMnemonicId(mnemonic)
@@ -261,13 +258,36 @@ class KeyringStore {
     })
   }
 
-  public async changePassword(oldPassword: string, newPassword: string): Promise<void> {
+  public async checkPassword(password: string): Promise<KeyringPasswordCheck> {
+    const keyring = await firstValueFrom(this.#keyring$)
+    if (!keyring.hasPassword()) return "no_password"
+    return (await keyring.verifyPassword(password)) ? "matched" : "mismatched"
+  }
+
+  public async initialisePassword(password: string): Promise<void> {
     return this.withLock(async () => {
       const keyring = await this.load()
-      const serialized = await keyring.export(oldPassword, newPassword)
+      if (!keyring.hasPassword()) await keyring.initializePassword(password)
+      else assert(await keyring.verifyPassword(password), "The keyring has another password")
 
-      await chrome.storage.local.set({ [TALISMAN_KEYRING_LOCAL_STORAGE_KEY]: serialized })
-      this.#json$.next(serialized)
+      await this.save(keyring)
+    })
+  }
+
+  /** Saves the password settings in the keyring's storage write: a crash keeps both or neither. */
+  public async changePassword(
+    oldPassword: string,
+    newPassword: string,
+    passwordSettings: PasswordSettings
+  ): Promise<void> {
+    return this.withLock(async () => {
+      const keyring = await this.load()
+      const json = await keyring.export(oldPassword, newPassword)
+      await chrome.storage.local.set({
+        ...(await passwordStore.storageItemWithSettings(passwordSettings)),
+        [TALISMAN_KEYRING_LOCAL_STORAGE_KEY]: json,
+      })
+      this.#json$.next(json)
     })
   }
 

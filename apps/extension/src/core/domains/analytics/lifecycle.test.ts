@@ -50,12 +50,12 @@ afterEach(() => {
 describe("onLockFact", () => {
   it("reports an unlock with the reason of the lock before it", async () => {
     onLockFact({ type: "locked", reason: "manual" })
-    onLockFact({ type: "unlocked", how: { method: "password", legacyPassword: false } })
+    onLockFact({ type: "unlocked", how: { method: "password", passwordCheck: "keyring" } })
 
     await vi.waitFor(() => expect(trackedCalls()).toHaveLength(2))
     expect(trackedCalls()).toEqual([
       ["app_locked", { reason: "manual" }],
-      ["app_unlocked", { method: "password", lock_reason: "manual", legacy_password: false }],
+      ["app_unlocked", { method: "password", lock_reason: "manual", password_check: "keyring" }],
     ])
   })
 
@@ -64,12 +64,12 @@ describe("onLockFact", () => {
     await vi.waitFor(() => expect(trackedCalls()).toHaveLength(1))
     await sessionStorage.clear()
 
-    onLockFact({ type: "unlocked", how: { method: "quick_unlock", legacyPassword: false } })
+    onLockFact({ type: "unlocked", how: { method: "quick_unlock", passwordCheck: "keyring" } })
 
     await vi.waitFor(() => expect(trackedCalls()).toHaveLength(2))
     expect(trackedCalls()[1]).toEqual([
       "app_unlocked",
-      { method: "quick_unlock", lock_reason: "restart", legacy_password: false },
+      { method: "quick_unlock", lock_reason: "restart", password_check: "keyring" },
     ])
   })
 })

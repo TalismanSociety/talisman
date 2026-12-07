@@ -35,7 +35,7 @@ it.each([
     await import("./background")
     await passwordStore.setPassword("hashed password", {
       method: "password",
-      legacyPassword: false,
+      passwordCheck: "keyring",
     })
 
     const { walletReady } = await import("./libs/isWalletReady")

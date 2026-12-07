@@ -116,19 +116,14 @@ const removeSingleMnemonic = async (storageKey: string, password: string) => {
   return 0
 }
 
-const isWalletPassword = async (password: string) => {
-  const isLoginRecordFor = await passwordStore.checkHashedPassword(password).then(
-    () => true,
-    () => false
-  )
-  return isLoginRecordFor && keyringStore.acceptsPassword(password)
-}
+const isWalletPassword = async (password: string) =>
+  (await keyringStore.checkPassword(password)) === "matched"
 
 /**
  * Deletes what the keyring migration copied, wherever the keyring opens its own copy with
  * `password`, and the recovery phrases under an earlier password. Copies it can't confirm are
- * kept for good. Returns false when the cleanup has to run again at a later unlock: the login
- * record or the keyring don't match `password` yet, or storage failed.
+ * kept for good. Returns false when the cleanup has to run again at a later unlock: the keyring
+ * doesn't match `password` yet, or storage failed.
  */
 export const cleanupLegacyKeyring = async (password: string) => {
   try {
