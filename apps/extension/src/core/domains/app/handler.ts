@@ -8,13 +8,12 @@ import { requestStore } from "../../libs/requests/store"
 import { windowManager } from "../../libs/WindowManager"
 import type { MessageTypes, RequestTypes, ResponseType } from "../../types"
 import type { Port } from "../../types/base"
-import { authenticateLegacyMethod } from "../accounts/legacy"
 import { keyringStore } from "../keyring/store"
 import { addException } from "./protector"
 import { decryptPassword, encryptPassword, isUsablePrfOutput } from "./quickUnlockCrypto"
-import type { PasswordStoreData } from "./store.password"
 import { isCompleteEnrollment } from "./store.quickUnlock"
 import type {
+  AuthenticateResult,
   ChangePasswordStatusUpdate,
   ChangePasswordStatusUpdateType,
   LoggedinType,
@@ -28,6 +27,15 @@ import type {
   SendFundsOpenRequest,
 } from "./types"
 import { ChangePasswordStatusUpdateStatus } from "./types"
+import { verifyWalletPassword } from "./walletPassword"
+
+let passwordOperations: Promise<unknown> = Promise.resolve()
+
+const oneAtATime = <T>(operation: () => Promise<T>): Promise<T> => {
+  const result = passwordOperations.then(operation)
+  passwordOperations = result.catch(() => {})
+  return result
+}
 
 export default class AppHandler extends ExtensionHandler {
   private async createPassword({
@@ -54,50 +62,50 @@ export default class AppHandler extends ExtensionHandler {
       },
     })
 
-    const {
-      password: transformedPw,
-      salt,
-      secret,
-      check,
-    } = await this.stores.password.createPassword(pass)
-    assert(transformedPw, "Password creation failed")
+    const savedSalt = await this.stores.password.get("salt")
+    const { password: hashedPw, salt } = savedSalt
+      ? { password: await this.stores.password.getHashedPassword(pass), salt: savedSalt }
+      : await this.stores.password.hashNewPassword(pass)
+    assert(hashedPw, "Password creation failed")
 
-    await this.stores.password.setPassword(transformedPw, "onboarding")
-    await this.stores.password.set({ isTrimmed: false, isHashed: true, salt, secret, check })
+    assert(
+      (await keyringStore.checkPassword(hashedPw)) !== "mismatched",
+      "The keyring has another password"
+    )
+    await this.stores.password.saveSettings({ isTrimmed: false, isHashed: true, salt })
+    await keyringStore.initialisePassword(hashedPw)
+    await this.stores.password.setPassword(hashedPw, "onboarding")
 
     return true
   }
 
-  private async authenticate({ pass }: RequestLogin): Promise<boolean> {
+  private async authenticate({ pass }: RequestLogin): Promise<AuthenticateResult> {
     if (!(DEBUG || TEST)) await sleep(1000)
+    if (this.stores.password.isLoggedIn.value === "TRUE") return "unlocked"
 
     try {
-      const { secret, check } = await this.stores.password.get()
-      if (!secret || !check) {
-        const transformedPassword = await this.stores.password.transformPassword(pass)
+      const hashedPw = await this.stores.password.transformPassword(pass)
+      const verdict = await verifyWalletPassword(hashedPw)
+      if (verdict.result !== "accepted") return verdict.result
 
-        // attempt to log in via the legacy method
-        authenticateLegacyMethod(transformedPassword)
+      await this.stores.password.setPassword(hashedPw, {
+        method: "password",
+        passwordCheck: verdict.check,
+      })
+      this.startAutoLockTimer()
 
-        // we can now set up the auth secret
-        await this.stores.password.setPassword(transformedPassword, {
-          method: "password",
-          legacyPassword: true,
-        })
-        await this.stores.password.setupAuthSecret(transformedPassword)
-      } else {
-        await this.stores.password.authenticate(pass)
-      }
-      // start the autolock timer
-      this.stores.settings
-        .get()
-        .then(({ autoLockMinutes }) => this.stores.password.resetAutolockTimer(autoLockMinutes))
-
-      return true
-    } catch {
+      return "unlocked"
+    } catch (cause) {
+      log.error("Unlock failed", { cause })
       await this.stores.password.clearPassword("error")
-      return false
+      return "incorrect"
     }
+  }
+
+  private startAutoLockTimer() {
+    this.stores.settings
+      .get()
+      .then(({ autoLockMinutes }) => this.stores.password.resetAutolockTimer(autoLockMinutes))
   }
 
   private authStatus(): LoggedinType {
@@ -140,43 +148,26 @@ export default class AppHandler extends ExtensionHandler {
       updateProgress(ChangePasswordStatusUpdateStatus.PREPARING)
       const isHashedAlready = await this.stores.password.get("isHashed")
 
-      // biome-ignore lint/suspicious/noImplicitAnyLet: legacy
-      let hashedNewPw, newSalt
-      if (isHashedAlready) hashedNewPw = await this.stores.password.getHashedPassword(newPw)
-      else {
-        // need to create a new password and salt
-        const { salt, password } = await this.stores.password.createPassword(newPw)
-        hashedNewPw = password
-        newSalt = salt
-      }
+      const { password: hashedNewPw, salt: newSalt } = isHashedAlready
+        ? { password: await this.stores.password.getHashedPassword(newPw), salt: undefined }
+        : await this.stores.password.hashNewPassword(newPw)
 
-      // compute new keyring password
       const transformedPw = await this.stores.password.transformPassword(currentPw)
 
-      // precompute password check data so we dont attempt to change keyring password if this fails
-      const secretResult = await this.stores.password.createAuthSecret(hashedNewPw)
-
-      // the change is atomic: if this breaks then local storage wont be updated, we dont need to bother with a backup/restore mechanism
       updateProgress(ChangePasswordStatusUpdateStatus.KEYPAIRS)
-      await keyringStore.changePassword(transformedPw, hashedNewPw)
-
-      // update password storage
-      updateProgress(ChangePasswordStatusUpdateStatus.AUTH)
-      const pwStoreData: Partial<PasswordStoreData> = {
-        ...secretResult,
+      await keyringStore.changePassword(transformedPw, hashedNewPw, {
         isTrimmed: false,
         isHashed: true,
-      }
-      if (newSalt) {
-        pwStoreData.salt = newSalt
-      }
-      try {
-        await this.stores.password.set(pwStoreData)
-      } catch (error) {
-        await keyringStore.changePassword(hashedNewPw, transformedPw)
-        throw error
-      }
-      await this.stores.password.setPlaintextPassword(newPw)
+        ...(newSalt && { salt: newSalt }),
+      })
+
+      updateProgress(ChangePasswordStatusUpdateStatus.AUTH)
+      await this.stores.password
+        .setPassword(hashedNewPw, "password_change")
+        .catch(async (cause) => {
+          await this.stores.password.clearPassword("error")
+          throw cause
+        })
 
       // invalidate quick unlock enrollment since password changed
       await this.stores.quickUnlock.unenroll()
@@ -240,11 +231,6 @@ export default class AppHandler extends ExtensionHandler {
       "Must be logged in to enable quick unlock"
     )
 
-    // quick unlock authenticates against the auth secret, which accounts that last logged in
-    // through the legacy method may not have yet - enrolling them would never be able to unlock
-    const { secret, check } = await this.stores.password.get()
-    assert(secret && check, "Please log in again before enabling quick unlock")
-
     const password = await this.stores.password.getPassword()
     assert(password, "No password in session")
 
@@ -297,10 +283,6 @@ export default class AppHandler extends ExtensionHandler {
     // nothing usable is stored, whatever credential the caller holds is orphaned
     if (!isCompleteEnrollment(enrollment)) return "unenrolled"
 
-    // a password login can still set the auth secret up, this enrollment isn't dead yet
-    const { secret, check } = await this.stores.password.get()
-    if (!secret || !check) return "failed"
-
     let password: string
     try {
       password = await decryptPassword(enrollment.encryptedPassword, enrollment.iv, prfOutput)
@@ -314,35 +296,26 @@ export default class AppHandler extends ExtensionHandler {
     }
 
     try {
-      // check before starting the session, so that only a proven mismatch reaches the unenroll below
-      await this.stores.password.checkHashedPassword(password)
-    } catch (cause) {
-      await this.stores.password.clearPassword("error")
+      const verdict = await verifyWalletPassword(password)
+      if (verdict.result !== "accepted") {
+        log.error("Quick unlock password does not open the wallet, clearing enrollment", {
+          result: verdict.result,
+        })
+        await this.stores.quickUnlock.unenroll()
+        return "unenrolled"
+      }
 
-      // the auth secret was read above, so the recovered password simply doesn't match it anymore
-      // and this enrollment can never unlock the wallet again
-      log.error("Quick unlock authentication failed, clearing enrollment", { cause })
-      await this.stores.quickUnlock.unenroll()
-
-      return "unenrolled"
-    }
-
-    try {
       await this.stores.password.setPassword(password, {
         method: "quick_unlock",
-        legacyPassword: false,
+        passwordCheck: verdict.check,
       })
     } catch (cause) {
-      // the password is proven good, so this is the session write failing - the enrollment is still
-      // valid and the next attempt can succeed, keep it
       await this.stores.password.clearPassword("error")
       log.error("Quick unlock could not start the session", { cause })
       return "failed"
     }
 
-    this.stores.settings
-      .get()
-      .then(({ autoLockMinutes }) => this.stores.password.resetAutolockTimer(autoLockMinutes))
+    this.startAutoLockTimer()
 
     return "success"
   }
@@ -358,10 +331,10 @@ export default class AppHandler extends ExtensionHandler {
       // app handlers -------------------------------------------------------
       // --------------------------------------------------------------------
       case "pri(app.onboardCreatePassword)":
-        return this.createPassword(request as RequestOnboardCreatePassword)
+        return oneAtATime(() => this.createPassword(request as RequestOnboardCreatePassword))
 
       case "pri(app.authenticate)":
-        return this.authenticate(request as RequestLogin)
+        return oneAtATime(() => this.authenticate(request as RequestLogin))
 
       case "pri(app.authStatus.subscribe)":
         return genericSubscription<"pri(app.authStatus.subscribe)">(
@@ -375,10 +348,8 @@ export default class AppHandler extends ExtensionHandler {
 
       case "pri(app.changePassword)":
       case "pri(app.changePassword.subscribe)":
-        return await this.changePassword(
-          id,
-          port,
-          request as RequestTypes["pri(app.changePassword)"]
+        return await oneAtATime(() =>
+          this.changePassword(id, port, request as RequestTypes["pri(app.changePassword)"])
         )
 
       case "pri(app.checkPassword)":
@@ -428,7 +399,9 @@ export default class AppHandler extends ExtensionHandler {
         return this.quickUnlockGetCredentialInfo()
 
       case "pri(app.quickUnlock.authenticate)":
-        return this.quickUnlockAuthenticate(request as QuickUnlockAuthenticateRequest)
+        return oneAtATime(() =>
+          this.quickUnlockAuthenticate(request as QuickUnlockAuthenticateRequest)
+        )
 
       default:
         throw new Error(`Unable to handle message of type ${type}`)

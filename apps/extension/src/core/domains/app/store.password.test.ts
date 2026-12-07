@@ -226,7 +226,7 @@ describe("PasswordStore autolock timer", () => {
         store.resetAutolockTimer(15, { preserveExisting: true })
       })
 
-      await store.setPassword("hashed-password", { method: "password", legacyPassword: false })
+      await store.setPassword("hashed-password", { method: "password", passwordCheck: "keyring" })
 
       expect(store.isLoggedIn.value).toBe("TRUE")
       await vi.waitFor(() =>
