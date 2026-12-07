@@ -162,6 +162,7 @@ describe.each([
     expect(openRow).toContain("Spendable 0.1548 بSN53")
     expect(openRow).toContain("No cap")
     expect(openRow).not.toContain("Paused")
+    expect(screen.queryByText("API key")).toBeNull()
 
     await waitFor(() => expect(fiatTextsIn(container)).toEqual(fiatTexts))
     expect(screen.queryByText("Lent")).toBeNull()

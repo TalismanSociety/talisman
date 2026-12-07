@@ -39,7 +39,7 @@ export const TokenBalancesDetailRow = ({
     >
       <div className="flex grow flex-col justify-center gap-2 overflow-hidden">
         <div className="flex min-h-10 w-full flex-wrap items-center gap-2 font-bold text-white">
-          <div className="shrink-0 truncate capitalize">{row.title}</div>
+          {row.title && <div className="shrink-0 truncate capitalize">{row.title}</div>}
           {row.hotkey && <ConvictionLockHotkeyTag hotkey={row.hotkey} />}
           {row.gammaDeposit?.ownership === "lent" && <GammaLentTag />}
           {row.gammaBorrowed && <GammaLender lender={row.gammaBorrowed.lender} />}

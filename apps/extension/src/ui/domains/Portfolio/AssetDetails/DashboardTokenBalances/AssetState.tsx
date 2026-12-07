@@ -5,7 +5,7 @@ import type { ReactNode } from "react"
 import { PortfolioAccount } from "../PortfolioAccount"
 
 type AssetStateProps = {
-  title: string
+  title?: string
   titleSuffix?: ReactNode
   description?: string
   render: boolean
@@ -27,7 +27,9 @@ export const AssetState = ({
   return (
     <div className="flex h-full flex-col justify-center gap-2 overflow-hidden p-8">
       <div className="flex w-full items-baseline gap-4 overflow-hidden">
-        <div className="shrink-0 whitespace-nowrap font-bold text-white capitalize">{title}</div>
+        {title && (
+          <div className="shrink-0 whitespace-nowrap font-bold text-white capitalize">{title}</div>
+        )}
         {/* center the suffix (eg the lock hotkey tag) without disturbing the title/description baseline */}
         {/* min-w-0 lets the suffix shrink so a long lock target truncates instead of being clipped */}
         {titleSuffix && <span className="min-w-0 self-center">{titleSuffix}</span>}

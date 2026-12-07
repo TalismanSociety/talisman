@@ -42,7 +42,8 @@ export type GammaBorrowedRow = GammaAmountsRow & { lender: Address }
 
 export type BalanceDetailRow = {
   key: string | BalanceLockType
-  title: string
+  /** omitted on a gamma deposit row, which the API key's tag names */
+  title?: string
   description?: string
   tokens: BigNumber
   fiat: number | null
@@ -132,7 +133,6 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
         return getGammaDeposits(b.toJSON()).map(
           ({ hotkey, balance, spendable, dailySpendCap, status, ownership }) => ({
             key: `${b.id}-gamma-${hotkey}`,
-            title: t("API key"),
             tokens: toTokens(balance, token.decimals),
             fiat: new BalanceFormatter(balance, token.decimals, b.rates).fiat(currency),
             locked: true,
