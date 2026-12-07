@@ -4,6 +4,7 @@ import type { BalancesStatus } from "@ui/hooks/useBalancesStatus"
 import { cn } from "@ui/util/cn"
 
 import { ConvictionLockHotkeyTag } from "../ConvictionLockHotkeyTag"
+import { GammaSpendLimit } from "../GammaSpendLimit"
 import type { BalanceDetailRow } from "../useTokenBalances"
 import { AssetState } from "./AssetState"
 import { LockedExtra } from "./LockedExtra"
@@ -53,6 +54,12 @@ export const TokenBalancesDetailRow = ({
           )}
         />
       </div>
+      {/* a locked row's limit sits in the Available column: how much of it can be spent */}
+      {!!row.locked && row.spendLimit && (
+        <div className="flex h-16.5 flex-col justify-center whitespace-nowrap p-8 text-right text-body-secondary text-sm">
+          <GammaSpendLimit limit={row.spendLimit} symbol={symbol} />
+        </div>
+      )}
       {!!row.locked && row.meta && tokenId && (
         <LockedExtra
           tokenId={tokenId}

@@ -41,6 +41,8 @@ export type BalanceDetailRow = {
   meta?: any
   /** validator (hotkey) a dtao conviction lock is keyed to, if this row is such a lock */
   lockHotkey?: string
+  /** tokens a capped gamma loan's spender may use per day; zero: paused; absent: no cap */
+  spendLimit?: BigNumber
   isLoading?: boolean
   balance: Balance | null
 }
@@ -80,6 +82,9 @@ const getGammaBorrowersOfShownLenders = (balances: Balance[]) => {
 
 const toTokens = (planck: bigint, decimals: number) =>
   BigNumber(planckToTokens(planck.toString(), decimals))
+
+const toSpendLimit = (dailySpendCap: bigint | null, decimals: number) =>
+  dailySpendCap === null ? undefined : toTokens(dailySpendCap, decimals)
 
 type TokenBalancesParams = {
   tokenId: TokenId
@@ -154,12 +159,13 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
         // deposits on the account's own keys are in its Available row
         return getGammaDeposits(b.toJSON())
           .filter(({ ownership }) => ownership === "lent")
-          .map(({ hotkey, balance }) => ({
+          .map(({ hotkey, balance, dailySpendCap }) => ({
             key: `${b.id}-gamma-${hotkey}`,
             tokens: toTokens(balance, token.decimals),
             fiat: new BalanceFormatter(balance, token.decimals, b.rates).fiat(currency),
             locked: true,
             title: t("Lent"),
+            spendLimit: toSpendLimit(dailySpendCap, token.decimals),
             // one account's view names the key it lent to, all accounts' view the lender
             address: account ? hotkey : b.address,
             balance: b,
@@ -186,7 +192,7 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
       const gammaBorrowed = token?.type === "substrate-gamma" && getGammaBorrowed(b.toJSON())
       // its lender's Lent row, on this screen too, already shows it
       if (!gammaBorrowed || borrowersOfShownLenders.has(b.id)) return []
-      const { lender, balance } = gammaBorrowed
+      const { lender, balance, dailySpendCap } = gammaBorrowed
       return [
         {
           key: `${b.id}-gamma-borrowed`,
@@ -194,6 +200,7 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
           fiat: new BalanceFormatter(balance, token.decimals, b.rates).fiat(currency),
           locked: true,
           title: t("Borrowed"),
+          spendLimit: toSpendLimit(dailySpendCap, token.decimals),
           // one account's view names the lender, all accounts' view the borrower
           address: account ? lender : b.address,
           balance: b,

@@ -8,6 +8,7 @@ import { cn } from "@ui/util/cn"
 
 import { StaleBalancesIcon } from "../../StaleBalancesIcon"
 import { ConvictionLockHotkeyTag } from "../ConvictionLockHotkeyTag"
+import { GammaSpendLimit } from "../GammaSpendLimit"
 import { PortfolioAccount } from "../PortfolioAccount"
 import type { BalanceDetailRow } from "../useTokenBalances"
 import { LockedExtra } from "./LockedExtra"
@@ -38,6 +39,11 @@ export const TokenBalancesDetailRow = ({
         <div className="flex h-10 w-full items-center gap-2 font-bold text-white">
           <div className="shrink-0 truncate capitalize">{row.title}</div>
           {row.lockHotkey && <ConvictionLockHotkeyTag hotkey={row.lockHotkey} />}
+          {row.spendLimit && (
+            <div className="truncate font-normal text-body-secondary text-xs">
+              <GammaSpendLimit limit={row.spendLimit} symbol={symbol} />
+            </div>
+          )}
           {!!row.locked && tokenId && row.meta && (
             <LockedExtra
               tokenId={tokenId}

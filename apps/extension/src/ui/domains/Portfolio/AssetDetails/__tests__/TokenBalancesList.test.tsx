@@ -53,11 +53,11 @@ const deposit = (
   },
 })
 
-const borrowed = (lender: string, balance: string) => ({
+const borrowed = (lender: string, balance: string, dailySpendCap: string | null = null) => ({
   type: "extra",
   label: `gamma-borrowed:${lender}`,
   amount: balance,
-  meta: { type: "gamma-borrowed", lender, spendable: balance, dailySpendCap: null },
+  meta: { type: "gamma-borrowed", lender, spendable: balance, dailySpendCap },
 })
 
 // 1 gamma is 1 USD: in AUD it takes TAO's AUD/USD cross rate
@@ -95,9 +95,11 @@ vi.mock("@ui/state/chaindata", () => ({
   useTokensMap: () => ({ [token.id]: token }),
   useNetworksMapById: () => ({ [network.id]: network }),
 }))
+/** the wallet's hide balances setting */
+const settings = vi.hoisted(() => ({ hideBalances: false }))
 vi.mock("@ui/state/settings", () => ({
   useSelectedCurrency: () => "aud",
-  useSettingValue: () => false,
+  useSettingValue: (key: string) => key === "hideBalances" && settings.hideBalances,
   useSetting: () => ["talisman-orb", () => {}],
 }))
 vi.mock("@ui/state/tokenRates", () => ({
@@ -196,7 +198,8 @@ describe.each([
     await waitFor(() =>
       expect(rowTextOf("5CPkt5…9vC51F")).toContain("Lent5CPkt5…9vC51F3,504 بSN53")
     )
-    await waitFor(() => expect(rowTextOf("5DbyUg…JCP5Ck")).toContain("Lent5DbyUg…JCP5Ck2 بSN53"))
+    await waitFor(() => expect(rowTextOf("5DbyUg…JCP5Ck")).toContain("2 بSN53"))
+    expect(rowTextOf("5DbyUg…JCP5Ck")).toContain("Paused")
     expect(screen.queryByText("5ExmGp…UokHns")).toBeNull()
     expect(screen.queryByRole("button", { name: "Lent" })).toBeNull()
     await waitFor(() => expect(rowTextOf("Available")).toContain("0.1548 بSN53"))
@@ -213,7 +216,20 @@ describe.each([
     expect(screen.queryByText("Lender")).toBeNull()
     expect(screen.queryByRole("button", { name: "Borrowed" })).toBeNull()
     expect(screen.queryByText("Available")).toBeNull()
+    expect(screen.queryByText(/Daily limit/)).toBeNull()
     await waitFor(() => expect(fiatTextsIn(container)).toEqual(fiatTexts.borrowed))
+  })
+
+  it("shows a capped loan's daily limit on its Borrowed row", async () => {
+    render(
+      <View
+        tokenId={token.id}
+        balances={toBalances([borrowed(OTHER_COLDKEY, "198130878", "50000000")])}
+      />
+    )
+
+    await waitFor(() => expect(rowTextOf("5F4oDY…KmgvT6")).toContain("0.1981 بSN53"))
+    expect(rowTextOf("5F4oDY…KmgvT6")).toContain("Daily limit: 0.05 بSN53")
   })
 
   it("names a lender that is a contact, beside the account's own deposits", async () => {
@@ -307,6 +323,59 @@ describe("dashboard TokenBalancesDetailRow", () => {
 
     const tag = screen.getByText("5ExmGp…UokHns").parentElement
     expect(tag?.parentElement?.className).toBe("min-w-0 self-center")
+  })
+
+  it("puts a locked row's spend limit in the Available column", () => {
+    const { container } = render(
+      <TokenBalancesDetailRow
+        row={{
+          key: "gamma-borrowed",
+          title: "Borrowed",
+          tokens: BigNumber(1),
+          fiat: null,
+          locked: true,
+          spendLimit: BigNumber(0.1),
+          balance: null,
+        }}
+        status={{ status: "live" }}
+        symbol="بSN53"
+        tokenId={token.id}
+      />
+    )
+
+    // title, Locked, Available
+    const [title, locked, available] = [...(container.firstElementChild?.children ?? [])]
+    expect(title?.textContent).toBe("Borrowed")
+    expect(locked?.textContent).not.toContain("Daily limit")
+    expect(available?.textContent).toContain("Daily limit: 0.1 بSN53")
+  })
+
+  it("hides a spend limit with the other balances", () => {
+    settings.hideBalances = true
+    try {
+      render(
+        <TokenBalancesDetailRow
+          row={{
+            key: "gamma-borrowed",
+            title: "Borrowed",
+            tokens: BigNumber(1),
+            fiat: null,
+            locked: true,
+            spendLimit: BigNumber(0.1),
+            balance: null,
+          }}
+          status={{ status: "live" }}
+          symbol="بSN53"
+          tokenId={token.id}
+        />
+      )
+
+      const limit = screen.getByText(/Daily limit/)
+      expect(limit.textContent).not.toContain("0.1")
+      expect(limit.querySelector(".tokens")?.classList).toContain("balance-revealable")
+    } finally {
+      settings.hideBalances = false
+    }
   })
 })
 
