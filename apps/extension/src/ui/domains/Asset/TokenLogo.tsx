@@ -31,7 +31,8 @@ const GammaTokenLogo: FC<{ token: SubGammaToken; className?: string }> = ({ clas
       <span
         role="img"
         aria-label={t("Gamma credits")}
-        className="absolute -right-[0.15em] -bottom-[0.15em] flex size-[1.25em] items-center justify-center rounded-full border border-black bg-primary font-bold text-[0.4em] text-black leading-none before:content-['γ']"
+        data-symbol={token.subnetSymbol ?? "γ"}
+        className="absolute -right-[0.15em] -bottom-[0.15em] flex size-[1.25em] items-center justify-center rounded-full border border-black bg-white font-bold text-[0.4em] text-black leading-none before:content-[attr(data-symbol)]"
       />
     </div>
   )
