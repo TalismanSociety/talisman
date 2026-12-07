@@ -29,11 +29,14 @@ export class OfflineWebSocket extends EventTarget implements WebSocket {
   constructor(url: string | URL) {
     super()
     this.url = String(url)
+    this.addEventListener("error", (event) => this.onerror?.(event))
+    this.addEventListener("close", (event) => this.onclose?.(event as CloseEvent))
     setTimeout(() => this.failToConnect())
   }
 
   send() {
-    throw new DOMException("WebSocket is not open", "InvalidStateError")
+    if (this.readyState === CONNECTING)
+      throw new DOMException("WebSocket is still connecting", "InvalidStateError")
   }
 
   close() {
@@ -42,11 +45,7 @@ export class OfflineWebSocket extends EventTarget implements WebSocket {
 
   private failToConnect() {
     this.readyState = CLOSED
-    const error = new Event("error")
-    this.dispatchEvent(error)
-    this.onerror?.call(this, error)
-    const close = new CloseEvent("close", { code: ABNORMAL_CLOSURE, wasClean: false })
-    this.dispatchEvent(close)
-    this.onclose?.call(this, close)
+    this.dispatchEvent(new Event("error"))
+    this.dispatchEvent(new CloseEvent("close", { code: ABNORMAL_CLOSURE, wasClean: false }))
   }
 }
