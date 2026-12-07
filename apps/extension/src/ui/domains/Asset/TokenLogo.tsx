@@ -1,13 +1,8 @@
-import {
-  type EvmUniswapV2Token,
-  evmErc20TokenId,
-  type SubGammaToken,
-} from "@talismn/chaindata-provider"
+import { type EvmUniswapV2Token, evmErc20TokenId } from "@talismn/chaindata-provider"
 import { AssetLogo } from "@ui/domains/Asset/AssetLogo"
 import { useToken } from "@ui/state/chaindata"
 import { cn } from "@ui/util/cn"
 import type { FC } from "react"
-import { useTranslation } from "react-i18next"
 
 export const TokenLogo: FC<{
   tokenId?: string
@@ -15,26 +10,10 @@ export const TokenLogo: FC<{
 }> = ({ className, tokenId }) => {
   const token = useToken(tokenId)
 
-  if (token?.type === "evm-uniswapv2") return <LpTokenLogo token={token} className={className} />
-  if (token?.type === "substrate-gamma")
-    return <GammaTokenLogo token={token} className={className} />
-
-  return <AssetLogo tokenId={tokenId} url={token?.logo} className={className} />
-}
-
-const GammaTokenLogo: FC<{ token: SubGammaToken; className?: string }> = ({ className, token }) => {
-  const { t } = useTranslation()
-
-  return (
-    <div className={cn("relative block aspect-square w-[1em] shrink-0", className)}>
-      <AssetLogo tokenId={token.id} url={token.logo} className="h-full w-full" />
-      <span
-        role="img"
-        aria-label={t("Gamma credits")}
-        data-symbol={token.subnetSymbol ?? "γ"}
-        className="absolute -right-[0.15em] -bottom-[0.15em] flex size-[1.25em] items-center justify-center rounded-full border border-black bg-white font-bold text-[0.4em] text-black leading-none before:content-[attr(data-symbol)]"
-      />
-    </div>
+  return token?.type === "evm-uniswapv2" ? (
+    <LpTokenLogo token={token} className={className} />
+  ) : (
+    <AssetLogo tokenId={tokenId} url={token?.logo} className={className} />
   )
 }
 
