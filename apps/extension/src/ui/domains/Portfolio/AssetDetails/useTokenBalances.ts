@@ -25,15 +25,15 @@ import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { usePortfolioNavigation } from "../usePortfolioNavigation"
-import { splitAvailableLocked, useTokenBalancesSummary } from "../useTokenBalancesSummary"
-
-/** gamma another coldkey funded on the account's own key: never part of the balance's total */
-export type GammaBorrowedRow = { lender: Address }
+import {
+  getGammaBorrowersOfShownLenders,
+  splitBalance,
+  useTokenBalancesSummary,
+} from "../useTokenBalancesSummary"
 
 export type BalanceDetailRow = {
   key: string | BalanceLockType
-  /** omitted on a lent gamma deposit row, which the API key's tag names */
-  title?: string
+  title: string
   description?: string
   tokens: BigNumber
   fiat: number | null
@@ -42,11 +42,8 @@ export type BalanceDetailRow = {
   address?: Address
   // biome-ignore lint/suspicious/noExplicitAny: legacy
   meta?: any
-  /** validator of a dtao conviction lock, or API key of a gamma deposit, if this row is one */
-  hotkey?: string
-  /** a gamma deposit on another coldkey's key: the account owns it, that key spends it */
-  gammaLent?: boolean
-  gammaBorrowed?: GammaBorrowedRow
+  /** validator (hotkey) a dtao conviction lock is keyed to, if this row is such a lock */
+  lockHotkey?: string
   isLoading?: boolean
   balance: Balance | null
 }
@@ -72,6 +69,8 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
   const detailRows = useMemo((): BalanceDetailRow[] => {
     if (!summary) return []
 
+    const borrowersOfShownLenders = getGammaBorrowersOfShownLenders(tokenBalances.each)
+
     // AVAILABLE
     const available = account
       ? [
@@ -85,7 +84,7 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
           },
         ]
       : tokenBalances.each.map((b) => {
-          const { available } = splitAvailableLocked(b)
+          const { available } = splitBalance(b, false)
           return {
             key: `${b.id}-available`,
             title: t("Available"),
@@ -108,7 +107,7 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
         // only show address when we're viewing balances for all accounts
         address: account ? undefined : b.address,
         // dtao conviction locks are keyed to a validator (hotkey) — surface it on the row
-        hotkey: findDTaoConvictionLock([lock])?.hotkey,
+        lockHotkey: findDTaoConvictionLock([lock])?.hotkey,
         meta: isDTaoClaimableLock(lock)
           ? { claimable: true }
           : isEvmMirrorWithdrawableLock(lock)
@@ -130,9 +129,9 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
             tokens: toTokens(balance, token.decimals),
             fiat: new BalanceFormatter(balance, token.decimals, b.rates).fiat(currency),
             locked: true,
-            ...(account
-              ? { title: t("Lent"), address: hotkey }
-              : { address: b.address, hotkey, gammaLent: true }),
+            title: t("Lent"),
+            // one account's view names the key it lent to, all accounts' view the lender
+            address: account ? hotkey : b.address,
             balance: b,
           }))
 
@@ -155,7 +154,8 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
     const borrowed = tokenBalances.each.flatMap((b): BalanceDetailRow[] => {
       const token = b.token
       const gammaBorrowed = token?.type === "substrate-gamma" && getGammaBorrowed(b.toJSON())
-      if (!gammaBorrowed) return []
+      // its lender's Lent row, on this screen too, already shows it
+      if (!gammaBorrowed || borrowersOfShownLenders.has(b.id)) return []
       const { lender, balance } = gammaBorrowed
       return [
         {
@@ -163,9 +163,9 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
           tokens: toTokens(balance, token.decimals),
           fiat: new BalanceFormatter(balance, token.decimals, b.rates).fiat(currency),
           locked: true,
-          ...(account
-            ? { title: t("Borrowed"), address: lender }
-            : { title: t("Lender"), address: b.address, gammaBorrowed: { lender } }),
+          title: t("Borrowed"),
+          // one account's view names the lender, all accounts' view the borrower
+          address: account ? lender : b.address,
           balance: b,
         },
       ]

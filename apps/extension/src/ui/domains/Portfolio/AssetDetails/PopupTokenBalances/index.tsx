@@ -53,7 +53,7 @@ export const PopupTokenBalances = ({ balances, tokenId }: TokenBalancesParams) =
             const { symbol } = token
             const { meta: { dynamicInfo = {} } = {}, title } = row
 
-            const balanceDetailSymbol = title?.toLowerCase().includes("subnet")
+            const balanceDetailSymbol = title.toLowerCase().includes("subnet")
               ? dynamicInfo?.tokenSymbol
               : symbol
             return (

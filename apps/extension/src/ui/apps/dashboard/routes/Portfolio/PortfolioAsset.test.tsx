@@ -45,6 +45,18 @@ const LENT = {
     hotkeyOwner: null,
   },
 }
+/** gamma a coldkey outside the wallet funded on the account's own key */
+const BORROWED = {
+  type: "extra",
+  label: "gamma-borrowed:5F4oDYTCPv7MbVspR74DHfPRG7jXC45hC32NakodepKmgvT6",
+  amount: "200000000",
+  meta: {
+    type: "gamma-borrowed",
+    lender: "5F4oDYTCPv7MbVspR74DHfPRG7jXC45hC32NakodepKmgvT6",
+    spendable: "200000000",
+    dailySpendCap: null,
+  },
+}
 /** gamma the account holds at no key */
 const HELD = { type: "free", label: "free", amount: "300000000" }
 
@@ -106,6 +118,11 @@ describe("dashboard PortfolioAsset header for gamma credits", () => {
       "a lent deposit as locked and an own one as available",
       [DEPOSIT, LENT],
       ["Locked0.2 بSN53A$0.30", "Available0.1548 بSN53A$0.23"],
+    ],
+    [
+      "gamma borrowed from outside the wallet as locked",
+      [BORROWED],
+      ["Locked0.2 بSN53A$0.30", "Available0 بSN53A$0.00"],
     ],
   ])("shows %s", async (_, values, cells) => {
     portfolio.allBalances = new Balances([

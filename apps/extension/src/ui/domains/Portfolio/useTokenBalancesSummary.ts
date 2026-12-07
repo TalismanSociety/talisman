@@ -1,5 +1,12 @@
-import { type Balance, BalanceFormatter, type Balances, getGammaDeposits } from "@talismn/balances"
+import {
+  type Balance,
+  BalanceFormatter,
+  type Balances,
+  getGammaBorrowed,
+  getGammaDeposits,
+} from "@talismn/balances"
 import { isNetworkDot, type Network, type Token } from "@talismn/chaindata-provider"
+import { normalizeAddress } from "@talismn/crypto"
 import type { TokenRatesList } from "@talismn/token-rates"
 import { isNotNil } from "@talismn/util"
 import { useNetworksMapById, useTokensMap } from "@ui/state/chaindata"
@@ -18,26 +25,59 @@ export type BalanceSummary = {
 }
 
 /**
- * What a balance can spend and what is locked. Gamma credits on the account's own keys are its to
- * spend, so they count as available; credits it lent to another key stay locked.
+ * A balance's total, what it can spend and what is locked. Gamma credits on the account's own keys
+ * are its to spend, so they count as available; credits it lent to another key stay locked. Gamma
+ * it borrowed is in no balance's own total: `countsBorrowed` adds it to the locked amount.
  */
-export const splitAvailableLocked = (b: Balance) => {
-  const ownGamma =
-    b.token?.type === "substrate-gamma"
-      ? getGammaDeposits(b.toJSON())
-          .filter(({ ownership }) => ownership === "balance")
-          .reduce((sum, { balance }) => sum + balance, 0n)
-      : 0n
-  if (!ownGamma) return { available: b.transferable, locked: b.unavailable }
+export const splitBalance = (b: Balance, countsBorrowed: boolean) => {
+  if (b.token?.type !== "substrate-gamma")
+    return { total: b.total, available: b.transferable, locked: b.unavailable }
+
+  const json = b.toJSON()
+  const own = getGammaDeposits(json)
+    .filter(({ ownership }) => ownership === "balance")
+    .reduce((sum, { balance }) => sum + balance, 0n)
+  const borrowed = countsBorrowed ? (getGammaBorrowed(json)?.balance ?? 0n) : 0n
+  const format = (planck: bigint) => new BalanceFormatter(planck, b.decimals ?? undefined, b.rates)
 
   return {
-    available: new BalanceFormatter(
-      b.transferable.planck + ownGamma,
-      b.decimals ?? undefined,
-      b.rates
-    ),
-    locked: new BalanceFormatter(b.unavailable.planck - ownGamma, b.decimals ?? undefined, b.rates),
+    total: format(b.total.planck + borrowed),
+    available: format(b.transferable.planck + own),
+    locked: format(b.unavailable.planck - own + borrowed),
   }
+}
+
+/** an address that does not decode matches only itself */
+const toComparable = (address: string) => {
+  try {
+    return normalizeAddress(address)
+  } catch {
+    return address
+  }
+}
+
+const loanKey = (tokenId: string, borrower: string, lender: string) =>
+  `${tokenId}|${toComparable(borrower)}|${toComparable(lender)}`
+
+/**
+ * Ids of the balances whose borrowed gamma came from a lender among these same balances. The
+ * lender's deposit already shows and counts it, so the borrower's side must do neither.
+ */
+export const getGammaBorrowersOfShownLenders = (balances: Balance[]) => {
+  const gamma = balances.filter((b) => b.token?.type === "substrate-gamma")
+  const deposits = new Set(
+    gamma.flatMap((b) =>
+      getGammaDeposits(b.toJSON()).map(({ hotkey }) => loanKey(b.tokenId, hotkey, b.address))
+    )
+  )
+  return new Set(
+    gamma
+      .filter((b) => {
+        const borrowed = getGammaBorrowed(b.toJSON())
+        return !!borrowed && deposits.has(loanKey(b.tokenId, b.address, borrowed.lender))
+      })
+      .map((b) => b.id)
+  )
 }
 
 const DEFAULT_SUMMARY: BalanceSummary = {
@@ -125,15 +165,17 @@ export const useTokenBalancesSummary = (balances: Balances) => {
       ? 0
       : null
 
+    const borrowersOfShownLenders = getGammaBorrowersOfShownLenders(tokenBalances.each)
+
     // sum is only available for fiat, so we sum ourselves both tokens & fiat
     const summary = tokenBalances.each.reduce<BalanceSummary>(
       ({ totalTokens, totalFiat, lockedTokens, lockedFiat, availableTokens, availableFiat }, b) => {
-        const { available, locked } = splitAvailableLocked(b)
+        const { total, available, locked } = splitBalance(b, !borrowersOfShownLenders.has(b.id))
         return {
-          totalTokens: totalTokens.plus(b.total.tokens),
+          totalTokens: totalTokens.plus(total.tokens),
           totalFiat:
             b.token && tokenBalanceRates[b.token.id]
-              ? (totalFiat ?? 0) + (b.total.fiat(currency) ?? 0)
+              ? (totalFiat ?? 0) + (total.fiat(currency) ?? 0)
               : totalFiat,
           lockedTokens: lockedTokens.plus(locked.tokens),
           lockedFiat:

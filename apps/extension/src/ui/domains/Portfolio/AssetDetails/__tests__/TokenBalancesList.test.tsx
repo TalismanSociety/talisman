@@ -1,7 +1,7 @@
 import { Balance, type BalanceJson, Balances } from "@talismn/balances"
 import type { Network, SubGammaToken } from "@talismn/chaindata-provider"
 import type { TokenRates } from "@talismn/token-rates"
-import { act, render, screen, waitFor } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
 import BigNumber from "bignumber.js"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -66,22 +66,22 @@ const GAMMA_RATES = { aud: { price: 1.5 } } as TokenRates
 /** gamma the account holds at no key */
 const held = (amount: string) => ({ type: "free", label: "free", amount })
 
-const toBalances = (
-  values: (ReturnType<typeof deposit> | ReturnType<typeof borrowed> | ReturnType<typeof held>)[]
-) =>
-  new Balances([
-    new Balance(
-      {
-        source: "substrate-gamma",
-        status: "live",
-        networkId: "bittensor",
-        address: ADDRESS,
-        tokenId: token.id,
-        values,
-      } as BalanceJson,
-      { tokens: { [token.id]: token }, tokenRates: { [token.id]: GAMMA_RATES } }
-    ),
-  ])
+type GammaValue = ReturnType<typeof deposit> | ReturnType<typeof borrowed> | ReturnType<typeof held>
+
+const gammaBalance = (address: string, values: GammaValue[]) =>
+  new Balance(
+    {
+      source: "substrate-gamma",
+      status: "live",
+      networkId: "bittensor",
+      address,
+      tokenId: token.id,
+      values,
+    } as BalanceJson,
+    { tokens: { [token.id]: token }, tokenRates: { [token.id]: GAMMA_RATES } }
+  )
+
+const toBalances = (values: GammaValue[]) => new Balances([gammaBalance(ADDRESS, values)])
 
 const balances = toBalances([
   deposit(OPEN_HOTKEY, "154770370", "154770370", null),
@@ -157,8 +157,8 @@ describe.each([
     TokenBalances,
     {
       own: ["A$3.23", "A$3.23"],
-      borrowed: ["A$0.00", "A$0.30"],
-      withBorrowed: ["A$3.23", "A$3.23", "A$0.30"],
+      borrowed: ["A$0.30", "A$0.00", "A$0.30"],
+      withBorrowed: ["A$0.30", "A$3.23", "A$3.23", "A$0.30"],
     },
   ],
   [
@@ -202,7 +202,7 @@ describe.each([
     await waitFor(() => expect(rowTextOf("Available")).toContain("0.1548 بSN53"))
   })
 
-  it("shows borrowed gamma as a Borrowed row named by the lender, outside every total", async () => {
+  it("shows borrowed gamma as a locked Borrowed row named by the lender", async () => {
     const { container } = render(
       <View tokenId={token.id} balances={toBalances([borrowed(OTHER_COLDKEY, "198130878")])} />
     )
@@ -241,7 +241,7 @@ describe.each([
     navigation.selectedAccount = undefined
   })
 
-  it("tags a lent deposit with its key and explains it", async () => {
+  it("shows a lent deposit as a Lent row of the lender", async () => {
     render(
       <View
         tokenId={token.id}
@@ -249,24 +249,39 @@ describe.each([
       />
     )
 
-    expect(screen.getByText("5CPkt5…9vC51F")).toBeTruthy()
-    const tag = screen.getByRole("button", { name: "Lent" })
-    act(() => tag.focus())
-    expect(document.activeElement).toBe(tag)
-    const tooltip = await screen.findByRole("tooltip")
-    expect(textOf(tooltip)).toBe(
-      "You own this. The API key it sits on can spend it. Move it back any time; spent gamma isn't returned."
-    )
-    expect(tag.getAttribute("aria-describedby")).toBe(tooltip.id)
+    await waitFor(() => expect(rowTextOf("Lent")).toContain("LentMain3,504 بSN53"))
+    expect(screen.queryByText("5CPkt5…9vC51F")).toBeNull()
+    expect(screen.queryByRole("button")).toBeNull()
   })
 
-  it("names the lender of borrowed gamma beside a Borrowed tag", async () => {
+  it("shows gamma borrowed from outside the wallet as a Borrowed row of the borrower", async () => {
     render(<View tokenId={token.id} balances={toBalances([borrowed(CONTACT, "198130878")])} />)
 
-    expect(rowTextOf("Lium")).toContain("Lender")
-    act(() => screen.getByRole("button", { name: "Borrowed" }).focus())
-    expect(textOf(await screen.findByRole("tooltip"))).toBe(
-      "Lent to this account by Lium. This account can spend it. It isn't counted in your total, and the lender can take it back at any time."
+    await waitFor(() => expect(rowTextOf("Borrowed")).toContain("BorrowedMain0.1981 بSN53"))
+    expect(screen.queryByText("Lium")).toBeNull()
+  })
+
+  it("shows a loan between two of the wallet's accounts once, as the lender's Lent row", async () => {
+    const { container } = render(
+      <View
+        tokenId={token.id}
+        balances={
+          new Balances([
+            gammaBalance(ADDRESS, [
+              deposit(SECOND_ACCOUNT, "198130878", "198130878", null, SECOND_ACCOUNT),
+            ]),
+            gammaBalance(SECOND_ACCOUNT, [borrowed(ADDRESS, "198130878")]),
+          ])
+        }
+      />
+    )
+
+    await waitFor(() => expect(rowTextOf("Lent")).toContain("LentMain0.1981 بSN53"))
+    expect(screen.queryByText("Borrowed")).toBeNull()
+    await waitFor(() =>
+      expect(fiatTextsIn(container).filter((f) => f === "A$0.30").length).toBe(
+        View === TokenBalances ? 2 : 1
+      )
     )
   })
 })
@@ -281,7 +296,7 @@ describe("dashboard TokenBalancesDetailRow", () => {
           tokens: BigNumber(1),
           fiat: null,
           locked: true,
-          hotkey: OPEN_HOTKEY,
+          lockHotkey: OPEN_HOTKEY,
           balance: null,
         }}
         status={{ status: "live" }}
@@ -296,6 +311,10 @@ describe("dashboard TokenBalancesDetailRow", () => {
 })
 
 describe("dashboard TokenBalancesList header for gamma credits", () => {
+  beforeEach(() => {
+    navigation.selectedAccount = { address: ADDRESS }
+  })
+
   const OWN_DEPOSIT = deposit(OPEN_HOTKEY, "154770370", "154770370", null)
   const LENT_DEPOSIT = deposit(LENT_HOTKEY, "200000000", "200000000", null, null)
 
