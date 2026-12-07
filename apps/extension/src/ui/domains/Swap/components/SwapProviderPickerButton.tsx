@@ -213,7 +213,7 @@ const SwapProviderButton = memo(
         </div>
         {showBestRate && (
           <div className="shrink-0 whitespace-nowrap rounded-full bg-primary/10 px-4 py-2 text-primary text-xs">
-            {t("Best Rate")}
+            {t("Best")}
           </div>
         )}
         <ChevronRightIcon className="h-[20px] w-[20px] shrink-0 text-body-secondary" />
