@@ -208,7 +208,7 @@ Read a flag in the UI with `useFeatureFlag("FLAG_NAME")` from `@ui/state/remoteC
 - Unit tests: vitest, colocated or in `__tests__/`. Shared setup, mocks and fixtures are in `tests/`.
 - The tests run in jsdom with global mocks (`setupFiles` in `vitest.config.mts`). Unit tests need no network and no secrets.
   - `@ui/api` is `mockedApi` (`tests/mocks/api.ts`). A method that it does not define returns `undefined`. In your test, mock the methods you use: `vi.mock("@ui/api", () => ({ api: { ... } }))`. Code that imports `@ui/api/api` needs `vi.mock("@ui/api/api", ...)`.
-  - `react-i18next` returns the English string. `chrome.*` is sinon-chrome with in-memory storage. IndexedDB is `fake-indexeddb`. Chaindata network fetches and remote config are mocked.
+  - `react-i18next` returns the English string. `chrome.*` and `browser.*` are WXT's `fakeBrowser` (`wxt/testing/fake-browser`), an in-memory fake that throws on an API it does not implement. `tests/setup.ts` adds what the tests need on top: ports from `runtime.connect`, a `runtime.onConnect` event, `vi.fn` storage methods, and a `windows.create` that opens no popup. `WebSocket` is `OfflineWebSocket` (`tests/OfflineWebSocket.ts`), which never connects. IndexedDB is `fake-indexeddb`. Chaindata network fetches and remote config are mocked.
   - Wrap a component that uses `bind()` hooks in `TestWrapper` (`tests/TestWrapper.tsx`).
 - Guard tests in `src/__tests__/` scan the source for banned patterns (e.g. `instanceof` on classes that bundles can duplicate). When one fails, read its header.
 - Ambient type declarations go in `src/types/`.

@@ -51,5 +51,3 @@ overrides:
   "uuid@<11.1.1": ">=11.1.1 <12.0.0"
   # GHSA-ggr8-5vv4-36mx: 7.x has no patched release of its own; 8.0.0 is the fix line
   "deepmerge-ts@<8.0.0": ">=8.0.0 <9.0.0"
-  # @types/sinon-chrome pulls @types/chrome through `*`, and 0.3.x breaks the extension's chrome types
-  "@types/chrome": "0.0.279"

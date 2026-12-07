@@ -19,7 +19,6 @@ vi.mock("./libs/migrations", () => ({
 beforeEach(async () => {
   vi.clearAllMocks()
   vi.resetModules()
-  chrome.action ??= { setBadgeBackgroundColor: vi.fn() } as unknown as typeof chrome.action
   await chrome.storage.local.clear()
   await chrome.storage.session.clear()
 })
