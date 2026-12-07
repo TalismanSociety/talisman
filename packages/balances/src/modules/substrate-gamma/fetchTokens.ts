@@ -18,7 +18,7 @@ const toGammaToken = (
   networkId,
   netuid,
   isDefault: true,
-  symbol: `${subnetSymbol ?? ""}SN${netuid}`,
+  symbol: `γSN${netuid}`,
   decimals: 9,
   name: subnetName ? `SN${netuid} ${subnetName} credits` : `SN${netuid} credits`,
   ...(subnetName && { subnetName }),
