@@ -24,19 +24,14 @@ export const GammaDepositSummary = ({
       {t("Spendable")} <Tokens amount={spendable} symbol={symbol} isBalance noCountUp />
     </span>
   )
-  const capText = (
-    <span className="whitespace-nowrap">
-      {status === "paused" ? (
-        <span className="text-alert-warn">{t("Paused")}</span>
-      ) : dailySpendCap === null ? (
-        t("No cap")
-      ) : (
-        <>
-          {t("Daily cap")} <Tokens amount={dailySpendCap} symbol={symbol} isBalance noCountUp />
-        </>
-      )}
-    </span>
-  )
+  const capText =
+    status === "paused" ? (
+      <span className="whitespace-nowrap text-alert-warn">{t("Paused")}</span>
+    ) : dailySpendCap === null ? null : (
+      <span className="whitespace-nowrap">
+        {t("Daily limit:")} <Tokens amount={dailySpendCap} symbol={symbol} isBalance noCountUp />
+      </span>
+    )
 
   if (stacked)
     return (

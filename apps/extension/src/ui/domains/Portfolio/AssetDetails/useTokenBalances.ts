@@ -29,16 +29,15 @@ import { useTranslation } from "react-i18next"
 import { usePortfolioNavigation } from "../usePortfolioNavigation"
 import { useTokenBalancesSummary } from "../useTokenBalancesSummary"
 
-type GammaAmountsRow = {
+export type GammaDepositRow = {
   spendable: BigNumber
   dailySpendCap: BigNumber | null
   status: GammaDepositStatus
+  ownership: GammaDepositOwnership
 }
 
-export type GammaDepositRow = GammaAmountsRow & { ownership: GammaDepositOwnership }
-
 /** gamma another coldkey funded on the account's own key: never part of the balance's total */
-export type GammaBorrowedRow = GammaAmountsRow & { lender: Address }
+export type GammaBorrowedRow = { lender: Address }
 
 export type BalanceDetailRow = {
   key: string | BalanceLockType
@@ -132,7 +131,8 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
             key: `${b.id}-gamma-${hotkey}`,
             tokens: toTokens(balance, token.decimals),
             fiat: new BalanceFormatter(balance, token.decimals, b.rates).fiat(currency),
-            locked: true,
+            // the account spends its own deposit; a lent one is out of its hands
+            locked: ownership === "lent",
             address: account ? undefined : b.address,
             hotkey,
             gammaDeposit: {
@@ -166,7 +166,7 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
       const token = b.token
       const gammaBorrowed = token?.type === "substrate-gamma" && getGammaBorrowed(b.toJSON())
       if (!gammaBorrowed) return []
-      const { lender, balance, spendable, dailySpendCap, status } = gammaBorrowed
+      const { lender, balance } = gammaBorrowed
       return [
         {
           key: `${b.id}-gamma-borrowed`,
@@ -175,12 +175,7 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
           fiat: new BalanceFormatter(balance, token.decimals, b.rates).fiat(currency),
           locked: true,
           address: account ? undefined : b.address,
-          gammaBorrowed: {
-            lender,
-            spendable: toTokens(spendable, token.decimals),
-            dailySpendCap: dailySpendCap === null ? null : toTokens(dailySpendCap, token.decimals),
-            status,
-          },
+          gammaBorrowed: { lender },
           balance: b,
         },
       ]

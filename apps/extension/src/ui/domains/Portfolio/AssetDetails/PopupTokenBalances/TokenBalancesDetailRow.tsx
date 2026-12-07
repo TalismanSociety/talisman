@@ -28,7 +28,7 @@ export const TokenBalancesDetailRow = ({
   symbol,
   tokenId,
 }: TokenBalancesDetailRowProps) => {
-  const gammaAmounts = row.gammaDeposit ?? row.gammaBorrowed
+  const ownGammaDeposit = row.gammaDeposit?.ownership === "balance" ? row.gammaDeposit : null
 
   return (
     <div
@@ -60,9 +60,9 @@ export const TokenBalancesDetailRow = ({
         {!row.address && row.isLoading && !row.description && row.locked && (
           <div className="h-7 max-w-48 animate-pulse rounded-xs bg-grey-800" />
         )}
-        {gammaAmounts && (
+        {ownGammaDeposit && (
           <div className="text-xs">
-            <GammaDepositSummary deposit={gammaAmounts} symbol={symbol} />
+            <GammaDepositSummary deposit={ownGammaDeposit} symbol={symbol} />
           </div>
         )}
         {!row.address && row.description && (

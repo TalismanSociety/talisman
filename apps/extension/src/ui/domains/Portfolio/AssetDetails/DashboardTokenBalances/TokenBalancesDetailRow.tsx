@@ -22,7 +22,7 @@ export const TokenBalancesDetailRow = ({
   symbol: string
   tokenId: TokenId
 }) => {
-  const gammaAmounts = row.gammaDeposit ?? row.gammaBorrowed
+  const ownGammaDeposit = row.gammaDeposit?.ownership === "balance" ? row.gammaDeposit : null
 
   return (
     <div
@@ -52,22 +52,23 @@ export const TokenBalancesDetailRow = ({
         />
       </div>
       {!row.locked && <div></div>}
-      <div>
-        <AssetBalanceCellValue
-          render
-          tokens={row.tokens}
-          fiat={row.fiat}
-          symbol={symbol}
-          locked={row.locked}
-          balancesStatus={status}
-          className={cn(
-            (status.status === "fetching" || row.isLoading) && "animate-pulse transition-opacity"
-          )}
-        />
-      </div>
-      {gammaAmounts && (
+      {ownGammaDeposit ? (
         <div className="flex h-full items-center justify-end p-8 text-right">
-          <GammaDepositSummary deposit={gammaAmounts} symbol={symbol} stacked />
+          <GammaDepositSummary deposit={ownGammaDeposit} symbol={symbol} stacked />
+        </div>
+      ) : (
+        <div>
+          <AssetBalanceCellValue
+            render
+            tokens={row.tokens}
+            fiat={row.fiat}
+            symbol={symbol}
+            locked={row.locked}
+            balancesStatus={status}
+            className={cn(
+              (status.status === "fetching" || row.isLoading) && "animate-pulse transition-opacity"
+            )}
+          />
         </div>
       )}
       {!!row.locked && row.meta && tokenId && (
