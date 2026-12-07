@@ -3,7 +3,7 @@ import type { Network, SubGammaToken } from "@talismn/chaindata-provider"
 import type { TokenRates } from "@talismn/token-rates"
 import { act, render, screen, waitFor } from "@testing-library/react"
 import BigNumber from "bignumber.js"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TokenBalances } from "../DashboardTokenBalances"
 import { TokenBalancesDetailRow } from "../DashboardTokenBalances/TokenBalancesDetailRow"
@@ -98,6 +98,7 @@ vi.mock("@ui/state/chaindata", () => ({
 vi.mock("@ui/state/settings", () => ({
   useSelectedCurrency: () => "aud",
   useSettingValue: () => false,
+  useSetting: () => ["talisman-orb", () => {}],
 }))
 vi.mock("@ui/state/tokenRates", () => ({
   useTokenRates: () => ({ usd: { price: 250 } }),
@@ -115,8 +116,12 @@ vi.mock("@ui/state/accounts", () => ({
     ].find((account) => account.address === address),
 }))
 vi.mock("@ui/hooks/useOnChainId", () => ({ useOnChainId: () => [null] }))
+/** the selected account; undefined shows all accounts */
+const navigation = vi.hoisted(() => ({
+  selectedAccount: undefined as { address: string } | undefined,
+}))
 vi.mock("@ui/domains/Portfolio/usePortfolioNavigation", () => ({
-  usePortfolioNavigation: () => ({ selectedAccount: { address: ADDRESS } }),
+  usePortfolioNavigation: () => navigation,
 }))
 
 vi.mock("@ui/domains/Asset/TokenLogo", () => ({ TokenLogo: () => null }))
@@ -162,6 +167,10 @@ describe.each([
     { own: ["A$3.23"], borrowed: ["A$0.30"], withBorrowed: ["A$3.23", "A$0.30"] },
   ],
 ])("%s TokenBalancesList for gamma credits", (_, View, fiatTexts) => {
+  beforeEach(() => {
+    navigation.selectedAccount = { address: ADDRESS }
+  })
+
   it("puts the deposits on the account's own keys in its Available row", async () => {
     const { container } = render(<View tokenId={token.id} balances={balances} />)
 
@@ -172,7 +181,7 @@ describe.each([
     await waitFor(() => expect(fiatTextsIn(container)).toEqual(fiatTexts.own))
   })
 
-  it("lists each deposit lent to another key as a locked row, tagged lent", async () => {
+  it("shows one Lent row per key the account lent to, named by the key", async () => {
     render(
       <View
         tokenId={token.id}
@@ -184,41 +193,27 @@ describe.each([
       />
     )
 
-    expect(rowTextOf("5CPkt5…9vC51F")).toContain("Lent")
-    expect(rowTextOf("5DbyUg…JCP5Ck")).toContain("Lent")
-    expect(screen.queryByText("5ExmGp…UokHns")).toBeNull()
-    await waitFor(() => expect(rowTextOf("Available")).toContain("0.1548 بSN53"))
-
-    const [tag] = screen.getAllByRole("button", { name: "Lent" })
-    act(() => tag.focus())
-    expect(document.activeElement).toBe(tag)
-    const tooltip = await screen.findByRole("tooltip")
-    expect(textOf(tooltip)).toBe(
-      "You own this. The API key it sits on can spend it. Move it back any time; spent gamma isn't returned."
+    await waitFor(() =>
+      expect(rowTextOf("5CPkt5…9vC51F")).toContain("Lent5CPkt5…9vC51F3,504 بSN53")
     )
-    expect(tag.getAttribute("aria-describedby")).toBe(tooltip.id)
+    await waitFor(() => expect(rowTextOf("5DbyUg…JCP5Ck")).toContain("Lent5DbyUg…JCP5Ck2 بSN53"))
+    expect(screen.queryByText("5ExmGp…UokHns")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Lent" })).toBeNull()
+    await waitFor(() => expect(rowTextOf("Available")).toContain("0.1548 بSN53"))
   })
 
-  it("shows borrowed gamma of an account without its own, outside every total", async () => {
+  it("shows borrowed gamma as a Borrowed row named by the lender, outside every total", async () => {
     const { container } = render(
       <View tokenId={token.id} balances={toBalances([borrowed(OTHER_COLDKEY, "198130878")])} />
     )
 
-    const row = rowTextOf("5F4oDY…KmgvT6")
-    expect(row).toContain("Lender")
-    expect(row).toContain("Borrowed")
-    await waitFor(() => expect(rowTextOf("5F4oDY…KmgvT6")).toContain("0.1981 بSN53"))
+    await waitFor(() =>
+      expect(rowTextOf("5F4oDY…KmgvT6")).toContain("Borrowed5F4oDY…KmgvT60.1981 بSN53")
+    )
+    expect(screen.queryByText("Lender")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Borrowed" })).toBeNull()
     expect(screen.queryByText("Available")).toBeNull()
     await waitFor(() => expect(fiatTextsIn(container)).toEqual(fiatTexts.borrowed))
-
-    const tag = screen.getByRole("button", { name: "Borrowed" })
-    act(() => tag.focus())
-    expect(document.activeElement).toBe(tag)
-    const tooltip = await screen.findByRole("tooltip")
-    expect(textOf(tooltip)).toBe(
-      "Lent to this account by 5F4oDY…KmgvT6. This account can spend it. It isn't counted in your total, and the lender can take it back at any time."
-    )
-    expect(tag.getAttribute("aria-describedby")).toBe(tooltip.id)
   })
 
   it("names a lender that is a contact, beside the account's own deposits", async () => {
@@ -233,9 +228,42 @@ describe.each([
       />
     )
 
-    expect(screen.getByText("Lium")).toBeTruthy()
+    expect(rowTextOf("Lium")).toContain("Borrowed")
     await waitFor(() => expect(fiatTextsIn(container)).toEqual(fiatTexts.withBorrowed))
+  })
+})
 
+describe.each([
+  ["dashboard", TokenBalances],
+  ["popup", PopupTokenBalances],
+])("%s TokenBalancesList for gamma credits of all accounts", (_, View) => {
+  beforeEach(() => {
+    navigation.selectedAccount = undefined
+  })
+
+  it("tags a lent deposit with its key and explains it", async () => {
+    render(
+      <View
+        tokenId={token.id}
+        balances={toBalances([deposit(LENT_HOTKEY, "3504019047047", "3504019047047", null, null)])}
+      />
+    )
+
+    expect(screen.getByText("5CPkt5…9vC51F")).toBeTruthy()
+    const tag = screen.getByRole("button", { name: "Lent" })
+    act(() => tag.focus())
+    expect(document.activeElement).toBe(tag)
+    const tooltip = await screen.findByRole("tooltip")
+    expect(textOf(tooltip)).toBe(
+      "You own this. The API key it sits on can spend it. Move it back any time; spent gamma isn't returned."
+    )
+    expect(tag.getAttribute("aria-describedby")).toBe(tooltip.id)
+  })
+
+  it("names the lender of borrowed gamma beside a Borrowed tag", async () => {
+    render(<View tokenId={token.id} balances={toBalances([borrowed(CONTACT, "198130878")])} />)
+
+    expect(rowTextOf("Lium")).toContain("Lender")
     act(() => screen.getByRole("button", { name: "Borrowed" }).focus())
     expect(textOf(await screen.findByRole("tooltip"))).toBe(
       "Lent to this account by Lium. This account can spend it. It isn't counted in your total, and the lender can take it back at any time."

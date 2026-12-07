@@ -38,6 +38,7 @@ export type BalanceDetailRow = {
   tokens: BigNumber
   fiat: number | null
   locked: boolean
+  /** the account the row belongs to; in one account's view, the other side of its gamma loan */
   address?: Address
   // biome-ignore lint/suspicious/noExplicitAny: legacy
   meta?: any
@@ -129,9 +130,9 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
             tokens: toTokens(balance, token.decimals),
             fiat: new BalanceFormatter(balance, token.decimals, b.rates).fiat(currency),
             locked: true,
-            address: account ? undefined : b.address,
-            hotkey,
-            gammaLent: true,
+            ...(account
+              ? { title: t("Lent"), address: hotkey }
+              : { address: b.address, hotkey, gammaLent: true }),
             balance: b,
           }))
 
@@ -159,12 +160,12 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
       return [
         {
           key: `${b.id}-gamma-borrowed`,
-          title: t("Lender"),
           tokens: toTokens(balance, token.decimals),
           fiat: new BalanceFormatter(balance, token.decimals, b.rates).fiat(currency),
           locked: true,
-          address: account ? undefined : b.address,
-          gammaBorrowed: { lender },
+          ...(account
+            ? { title: t("Borrowed"), address: lender }
+            : { title: t("Lender"), address: b.address, gammaBorrowed: { lender } }),
           balance: b,
         },
       ]
