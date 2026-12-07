@@ -3,7 +3,6 @@ import { Tokens } from "@ui/domains/Asset/Tokens"
 import { AccountNameOrAddress } from "@ui/domains/TaoDashboard/shared/AccountNameOrAddress"
 import { useAccountByAddress } from "@ui/state/accounts"
 import { shortenAddress } from "@ui/util/shortenAddress"
-import type BigNumber from "bignumber.js"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -114,32 +113,3 @@ export const GammaLender = ({ lender }: { lender: string }) => (
     <GammaBorrowedTag lender={lender} />
   </span>
 )
-
-export const GammaSubtotals = ({
-  lent,
-  borrowed,
-  symbol,
-}: {
-  lent: BigNumber | null
-  borrowed: BigNumber | null
-  symbol: string
-}) => {
-  const { t } = useTranslation()
-
-  if (!lent && !borrowed) return null
-
-  return (
-    <div className="flex flex-wrap gap-x-6 whitespace-nowrap text-body-secondary text-sm">
-      {lent && (
-        <div>
-          {t("Lent")} <Tokens amount={lent} symbol={symbol} isBalance noCountUp />
-        </div>
-      )}
-      {borrowed && (
-        <div>
-          {t("Borrowed")} <Tokens amount={borrowed} symbol={symbol} isBalance noCountUp />
-        </div>
-      )}
-    </div>
-  )
-}

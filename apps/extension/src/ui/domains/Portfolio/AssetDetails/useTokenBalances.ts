@@ -62,9 +62,6 @@ export type BalanceDetailRow = {
 const toTokens = (planck: bigint, decimals: number) =>
   BigNumber(planckToTokens(planck.toString(), decimals))
 
-const sumTokens = (rows: BalanceDetailRow[]) =>
-  rows.length ? BigNumber.sum(...rows.map((row) => row.tokens)) : null
-
 type TokenBalancesParams = {
   tokenId: TokenId
   balances: Balances
@@ -211,23 +208,12 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
       .sort(sortBigBy("tokens", true))
   }, [summary, account, t, tokenBalances, tokenId, currency])
 
-  const gammaLent = useMemo(
-    () => sumTokens(detailRows.filter((row) => row.gammaDeposit?.ownership === "lent")),
-    [detailRows]
-  )
-  const gammaBorrowed = useMemo(
-    () => sumTokens(detailRows.filter((row) => row.gammaBorrowed)),
-    [detailRows]
-  )
-
   const status = useBalancesStatus(balances)
 
   return {
     summary,
     token,
     detailRows,
-    gammaLent,
-    gammaBorrowed,
     status,
     network,
   }

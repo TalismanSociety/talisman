@@ -7,14 +7,12 @@ import { NetworkName } from "@ui/domains/Networks/NetworkName"
 import { BondButton } from "@ui/domains/Staking/Bond/BondButton"
 import { useNetworkById, useToken } from "@ui/state/chaindata"
 import { cn } from "@ui/util/cn"
-import type BigNumber from "bignumber.js"
 import { type ReactNode, Suspense } from "react"
 import { useTranslation } from "react-i18next"
 
 import { BittensorUnstakeButton } from "../BittensorUnstakeButton"
 import { CopyAddressButton } from "../CopyAddressButton"
 import { BittensorValidatorName } from "../DashboardTokenBalances/BittensorValidatorName"
-import { GammaSubtotals } from "../GammaDepositSummary"
 import { SendFundsTokenButton } from "../SendFundsTokenButton"
 import { TokenContextMenu } from "../TokenContextMenu"
 
@@ -23,8 +21,6 @@ type TokenBalancesListProps = {
   balances: Balances
   detailRowsLength: number
   chainOrNetworkId: string
-  gammaLent: BigNumber | null
-  gammaBorrowed: BigNumber | null
   children: ReactNode
 }
 
@@ -33,8 +29,6 @@ export const TokenBalancesList = ({
   balances,
   detailRowsLength,
   chainOrNetworkId,
-  gammaLent,
-  gammaBorrowed,
   children,
 }: TokenBalancesListProps) => {
   const { t } = useTranslation()
@@ -83,7 +77,6 @@ export const TokenBalancesList = ({
               )}
             </span>
           </div>
-          <GammaSubtotals lent={gammaLent} borrowed={gammaBorrowed} symbol={token.symbol} />
         </div>
         <div className="size-9.5 shrink-0 empty:hidden">
           <Suspense fallback={<SuspenseTracker name="StakeButton" />}>

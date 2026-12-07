@@ -168,7 +168,7 @@ describe.each([
     expect(screen.queryByText("Lent")).toBeNull()
   })
 
-  it("tags a deposit as lent when its key is neither the account nor linked to it, and shows the lent subtotal", async () => {
+  it("tags a deposit as lent when its key is neither the account nor linked to it, with no subtotal in the header", async () => {
     render(
       <View
         tokenId={token.id}
@@ -184,7 +184,7 @@ describe.each([
     expect(rowTextOf("5DbyUg…JCP5Ck")).toContain("Lent")
     expect(rowTextOf("5ExmGp…UokHns")).not.toContain("Lent")
     const header = screen.getByText("SN53 engy credits").parentElement?.parentElement
-    expect(header && textOf(header)).toContain("Lent 3,506 بSN53")
+    expect(header && textOf(header)).not.toContain("Lent")
     expect(header && textOf(header)).not.toContain("Borrowed")
 
     const [tag] = screen.getAllByRole("button", { name: "Lent" })
@@ -207,7 +207,7 @@ describe.each([
     expect(row).toContain("Borrowed")
     expect(row).toContain("Spendable 0.1981 بSN53")
     const header = screen.getByText("SN53 engy credits").parentElement?.parentElement
-    expect(header && textOf(header)).toContain("Borrowed 0.1981 بSN53")
+    expect(header && textOf(header)).not.toContain("Borrowed")
     expect(header && textOf(header)).not.toContain("Lent")
     await waitFor(() => expect(fiatTextsIn(container)).toEqual(["A$0.30"]))
 
