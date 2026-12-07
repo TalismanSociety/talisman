@@ -1,5 +1,5 @@
 /** @dev temporarily change branch here when testing changes in chaindata */
-const CHAINDATA_BRANCH = "4150e3140a317bcf55a5442970be5e9dd67e4916"
+const CHAINDATA_BRANCH = "a6c244de51c6541f45dbb9bc37f497f8e7b96e2e"
 
 // pub subfolder needs to be incremented each time the schema of chaindata changes, or when the content of the minimetadata changes
 export const CHAINDATA_PUB_FOLDER = "pub/v16"
