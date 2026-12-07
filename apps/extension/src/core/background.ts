@@ -15,7 +15,7 @@ import { assetDiscoveryScanner } from "./domains/assetDiscovery/scanner"
 import { initialiseSolanaAssetDiscovery } from "./domains/assetDiscovery/solana"
 import { initialiseSubstrateAssetDiscovery } from "./domains/assetDiscovery/substrate"
 import { initialiseBittensorDevnet } from "./domains/bittensor/devnet"
-import { proofOfWorkSolves$ } from "./domains/gandalf/registration"
+import { registrations$ } from "./domains/gandalf/registration"
 import { cleanupLegacyKeyringOnEachUnlock } from "./domains/keyring/cleanupLegacyKeyring"
 import talismanHandler from "./handlers"
 import { IconManager } from "./libs/IconManager"
@@ -30,10 +30,11 @@ blobWriteErrors$.subscribe((err) =>
 )
 analyticsEngine.start()
 startAnalyticsMechanisms()
-proofOfWorkSolves$.subscribe(({ durationMs, difficulty }) =>
+registrations$.subscribe(({ proofOfWork: { durationMs, difficulty }, replacesLostInstall }) =>
   track("api_credential_registered", {
     duration_ms: Math.round(durationMs / 1000) * 1000,
     difficulty,
+    replaces_lost_install: replacesLostInstall,
   })
 )
 
