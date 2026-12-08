@@ -11,6 +11,7 @@ import {
   isAccountPlatformSolana,
 } from "@core/domains/keyring/exports"
 import { isAddressEqual } from "@talismn/crypto"
+import { useUnregisteredRotatingAddresses } from "@ui/domains/Account/BittensorRegistration/useBittensorRegistration"
 import { useAccounts } from "@ui/state/accounts"
 import { useBalances } from "@ui/state/balances"
 import { useNetworkById, useToken } from "@ui/state/chaindata"
@@ -47,6 +48,14 @@ export function useSwapAddresses({
   const toNetwork = useNetworkById(toToken?.networkId)
   const fromPlatform = fromToken?.platform ?? null
   const toPlatform = toToken?.platform ?? null
+
+  const toNetworkIds = useMemo(() => (toNetwork ? [toNetwork.id] : []), [toNetwork])
+  const unregisteredOnToNetwork = useUnregisteredRotatingAddresses(ownedAccounts, toNetworkIds)
+  const isUnregisteredOnToNetwork = useCallback(
+    (address: string) =>
+      [...unregisteredOnToNetwork].some((unregistered) => isAddressEqual(unregistered, address)),
+    [unregisteredOnToNetwork]
+  )
 
   // Track whether the user has explicitly picked an account via the account picker.
   // When true, auto-selection is suppressed to respect the user's choice.
@@ -140,12 +149,17 @@ export function useSwapAddresses({
         return setToAddress(fromAddress)
       }
       case "polkadot": {
-        if (toAddress && (!toNetwork || isAddressCompatibleWithNetwork(toNetwork, toAddress)))
+        if (
+          toAddress &&
+          (!toNetwork || isAddressCompatibleWithNetwork(toNetwork, toAddress)) &&
+          !isUnregisteredOnToNetwork(toAddress)
+        )
           return
 
         if (
           !isAccountPlatformPolkadot(fromAccount) ||
-          (toNetwork && !isAccountCompatibleWithNetwork(toNetwork, fromAccount))
+          (toNetwork && !isAccountCompatibleWithNetwork(toNetwork, fromAccount)) ||
+          isUnregisteredOnToNetwork(fromAccount.address)
         )
           return setToAddress(null)
 
@@ -163,7 +177,16 @@ export function useSwapAddresses({
         return setToAddress(null)
       }
     }
-  }, [fromAccount, fromAddress, setToAddress, toTokenId, toPlatform, toAddress, toNetwork])
+  }, [
+    fromAccount,
+    fromAddress,
+    setToAddress,
+    toTokenId,
+    toPlatform,
+    toAddress,
+    toNetwork,
+    isUnregisteredOnToNetwork,
+  ])
 
   // ─── Callbacks for FromToAccountSelector ──────────────────────────
 

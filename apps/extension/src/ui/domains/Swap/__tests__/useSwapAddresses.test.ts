@@ -53,6 +53,11 @@ vi.mock("@talismn/crypto", () => ({
   isSolanaAddress: vi.fn(() => false),
 }))
 
+const mockUnregisteredRotatingAddresses = vi.fn((): Set<string> => new Set())
+vi.mock("@ui/domains/Account/BittensorRegistration/useBittensorRegistration", () => ({
+  useUnregisteredRotatingAddresses: () => mockUnregisteredRotatingAddresses(),
+}))
+
 // ── Import after mocks ────────────────────────────────────────────
 
 import { useSwapAddresses } from "../hooks/useSwapAddresses"
@@ -288,5 +293,47 @@ describe("useSwapAddresses — auto-select from address", () => {
 
     // Should auto-select 0xBBB (highest balance for evm-token-2)
     expect(setFromAddress).toHaveBeenCalledWith("0xBBB")
+  })
+})
+
+describe("useSwapAddresses — recipients that must register first", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUseAccounts.mockImplementation(() => ALL_ACCOUNTS)
+    mockUseBalances.mockReturnValue(createMockBalances({}))
+    mockUseToken.mockImplementation(mockTokenForId)
+    mockUseNetworkById.mockImplementation(mockNetworkForId)
+    mockUnregisteredRotatingAddresses.mockImplementation(() => new Set([SUB_ACCOUNT_A.address]))
+  })
+
+  it("does not fill in a sender that is unregistered on the destination network", () => {
+    const setToAddress = vi.fn()
+    renderHook(() =>
+      useSwapAddresses(
+        defaultProps({
+          fromAddress: SUB_ACCOUNT_A.address,
+          fromTokenId: "sub-token",
+          toTokenId: "sub-token",
+          setToAddress,
+        })
+      )
+    )
+    expect(setToAddress).toHaveBeenLastCalledWith(null)
+  })
+
+  it("drops a recipient that is unregistered on the destination network", () => {
+    const setToAddress = vi.fn()
+    renderHook(() =>
+      useSwapAddresses(
+        defaultProps({
+          fromAddress: SUB_ACCOUNT_B.address,
+          toAddress: SUB_ACCOUNT_A.address,
+          fromTokenId: "sub-token",
+          toTokenId: "sub-token",
+          setToAddress,
+        })
+      )
+    )
+    expect(setToAddress).toHaveBeenLastCalledWith(SUB_ACCOUNT_B.address)
   })
 })

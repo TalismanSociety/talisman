@@ -14,6 +14,7 @@ import { ScrollContainer } from "@ui/components/ScrollContainer"
 import { SearchInput } from "@ui/components/SearchInput"
 import { AccountIcon } from "@ui/domains/Account/AccountIcon"
 import { Address } from "@ui/domains/Account/Address"
+import { useUnregisteredRotatingAddresses } from "@ui/domains/Account/BittensorRegistration/useBittensorRegistration"
 import { SendFundsAccountsList } from "@ui/domains/SendFunds/SendFundsAccountsList"
 import { useResolveNsName } from "@ui/hooks/useResolveNsName"
 import { useAccounts } from "@ui/state/accounts"
@@ -179,6 +180,10 @@ const SwapAccountPickerModalContent = memo(
       return null
     }, [allowInput, deferredQuery, isNsLookup, nsLookup])
 
+    const networkIds = useMemo(() => (network ? [network.id] : []), [network])
+    const unregisteredAddresses = useUnregisteredRotatingAddresses(compatibleAccounts, networkIds)
+    const { t } = useTranslation()
+
     const filteredAccounts = useMemo(() => {
       const lowerQuery = deferredQuery.trim().toLowerCase()
 
@@ -197,8 +202,12 @@ const SwapAccountPickerModalContent = memo(
         results = [accountFromInput, ...results]
       }
 
-      return results
-    }, [compatibleAccounts, deferredQuery, accountFromInput])
+      return results.map((account) =>
+        [...unregisteredAddresses].some((address) => isAddressEqual(address, account.address))
+          ? { ...account, disabledReason: t("Register on Bittensor first") }
+          : account
+      )
+    }, [compatibleAccounts, deferredQuery, accountFromInput, unregisteredAddresses, t])
 
     return (
       <AccountPickerDialog
