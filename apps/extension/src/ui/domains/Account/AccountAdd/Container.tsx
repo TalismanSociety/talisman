@@ -172,9 +172,9 @@ function NewAccountMethodButtons() {
         disabled={!!network && !isBittensorNetworkId(network.networkId)}
         title={
           <SelectAccountTypeButtonHeader
-            title={t("New Quantum-Resistant Account")}
+            title={t("Quantum-Resistant Account")}
             tooltip={t(
-              "Pick this option for a Bittensor account that signs with ML-DSA, a quantum-resistant algorithm. Fees are higher, it can't sign messages, and some dapps don't support it."
+              "Pick this option for a Bittensor account that signs with a quantum-resistant algorithm. Fees are higher, it can't sign messages, and some dapps don't support it."
             )}
           />
         }

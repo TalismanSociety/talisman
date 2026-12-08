@@ -138,7 +138,7 @@ export const useAccountKindText = (kind: AccountKind | undefined) => {
             "Works on Bittensor only. Transactions cost more than with a Substrate account. It can't sign messages, and some dapps don't support it."
           ),
           addressHint: t(
-            'Choose the key type you originally used (btcli calls rotating accounts "hashed"). The same recovery phrase gives a different address for each key type, and for a Substrate account.'
+            'Choose the scheme and key type you originally used (btcli calls rotating accounts "hashed"). The same recovery phrase gives a different address for each combination, and for a Substrate account.'
           ),
         }
     }

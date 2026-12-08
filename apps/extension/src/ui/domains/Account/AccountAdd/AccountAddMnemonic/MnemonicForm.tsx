@@ -24,7 +24,7 @@ import {
   isQuantumResistantKind,
   useAccountKindText,
 } from "@ui/domains/Account/accountKinds"
-import { QuantumResistantKeyTypeSelector } from "@ui/domains/Account/QuantumResistantKeyTypeSelector"
+import { QuantumResistantAccountSelector } from "@ui/domains/Account/QuantumResistantAccountSelector"
 import { flows } from "@ui/hooks/analytics/flows"
 import { useAccounts } from "@ui/state/accounts"
 import { cn } from "@ui/util/cn"
@@ -263,7 +263,7 @@ export const AccountAddMnemonicForm = () => {
       {text.restriction && <p className="text-body-secondary text-sm">{text.restriction}</p>}
 
       {kind && isQuantumResistantKind(kind) && (
-        <QuantumResistantKeyTypeSelector value={kind} onChange={handleKindChange} />
+        <QuantumResistantAccountSelector value={kind} onChange={handleKindChange} />
       )}
 
       <form onSubmit={handleSubmit(submit)}>

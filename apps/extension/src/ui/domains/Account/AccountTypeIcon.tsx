@@ -1,6 +1,6 @@
 import type { Account } from "@core/domains/keyring/exports"
 import { getAccountSignetUrl, isAccountBittensorPq } from "@core/domains/keyring/exports"
-import { getBittensorPqCurve } from "@talismn/crypto"
+import { BITTENSOR_PQ_CURVE_INFO } from "@talismn/crypto"
 import {
   AtomIcon,
   EyeIcon,
@@ -28,13 +28,17 @@ export const AccountTypeIcon: FC<AccountTypeIconProps> = ({ account, showLinked,
     if (!account) return [undefined, undefined]
     const { type } = account
 
-    if (isAccountBittensorPq(account))
+    if (isAccountBittensorPq(account)) {
+      const { scheme, mode } = BITTENSOR_PQ_CURVE_INFO[account.curve]
       return [
         AtomIcon,
-        getBittensorPqCurve(account.curve)?.mode === "rotating"
-          ? t("Quantum-resistant account, rotating keys (Bittensor only)")
-          : t("Quantum-resistant account (Bittensor only)"),
+        mode === "rotating"
+          ? t("Quantum-resistant account, {{scheme}}, rotating keys (Bittensor only)", {
+              scheme,
+            })
+          : t("Quantum-resistant account, {{scheme}} (Bittensor only)", { scheme }),
       ]
+    }
     if (showLinked && type === "keypair") return [LinkIcon, t("Local account")]
     if (["ledger-ethereum", "ledger-polkadot", "ledger-solana"].includes(type))
       return [UsbIcon, t("Ledger account")]

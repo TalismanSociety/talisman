@@ -31,7 +31,7 @@ import {
   isQuantumResistantKind,
   useAccountKindText,
 } from "@ui/domains/Account/accountKinds"
-import { QuantumResistantKeyTypeSelector } from "@ui/domains/Account/QuantumResistantKeyTypeSelector"
+import { QuantumResistantAccountSelector } from "@ui/domains/Account/QuantumResistantAccountSelector"
 import { flows } from "@ui/hooks/analytics/flows"
 import { useDebouncedValue } from "@ui/hooks/useDebouncedValue"
 import { useOpenClose } from "@ui/hooks/useOpenClose"
@@ -174,7 +174,9 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
               if (allAccounts.some((a) => a.address === address))
                 return ctx.createError({
                   path: "mnemonicId",
-                  message: t("This recovery phrase already has a quantum-resistant account."),
+                  message: t(
+                    "This recovery phrase already has an account with this scheme and key type."
+                  ),
                 })
               return true
             } catch (err) {
@@ -314,7 +316,7 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
     [setFocus, setValue]
   )
 
-  const handleKeyTypeChange = useCallback(
+  const handleQuantumResistantChange = useCallback(
     (kind: AccountKind) => setValue("curve", kind.curve, { shouldValidate: true }),
     [setValue]
   )
@@ -366,7 +368,7 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
           )}
         >
           {kind && isQuantumResistantKind(kind) && (
-            <QuantumResistantKeyTypeSelector value={kind} onChange={handleKeyTypeChange} />
+            <QuantumResistantAccountSelector value={kind} onChange={handleQuantumResistantChange} />
           )}
           {!!mnemonics.length && (
             <div className="flex flex-col gap-2">
