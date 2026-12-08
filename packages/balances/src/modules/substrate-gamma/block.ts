@@ -6,7 +6,7 @@ import { u32 } from "scale-ts"
 
 import log from "../../log"
 import type { MiniMetadata } from "../../types"
-import { fetchBestBlockHash, hasStorageItem } from "../shared"
+import { fetchBestBlockHash, hasStorageItem, isStaleRpcError } from "../shared"
 import { parseMetadataRpcCached } from "../shared/parseMetadataRpcCached"
 import { GAMMA_BALANCES, PALLET } from "./chain"
 import { MODULE_TYPE } from "./config"
@@ -68,7 +68,10 @@ export const fetchBlockNumber = async (
   return BigInt(number)
 }
 
-/** The spec version the chain runs, pushed once and then on each runtime upgrade */
+/**
+ * The spec version the chain runs, pushed once and then on each runtime upgrade. A StaleRpcError
+ * does not end the stream: the connector keeps the subscription and re-issues it on reconnect.
+ */
 export const watchSpecVersion = (connector: IChainConnectorDot, networkId: string) =>
   new Observable<number>((subscriber) => {
     const unsubscribe = connector.subscribe(
@@ -77,8 +80,10 @@ export const watchSpecVersion = (connector: IChainConnectorDot, networkId: strin
       "state_runtimeVersion",
       [],
       (error, result: { specVersion: number } | null) => {
-        if (error) subscriber.error(error)
-        else if (result) subscriber.next(result.specVersion)
+        if (error) {
+          if (isStaleRpcError(error)) log.warn(`Runtime version subscription stale on ${networkId}`)
+          else subscriber.error(error)
+        } else if (result) subscriber.next(result.specVersion)
       },
       false
     )
