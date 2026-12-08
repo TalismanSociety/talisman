@@ -5,7 +5,7 @@ import type { ReactNode } from "react"
 import { PortfolioAccount } from "../PortfolioAccount"
 
 type AssetStateProps = {
-  title: string
+  title: ReactNode
   titleSuffix?: ReactNode
   description?: string
   render: boolean

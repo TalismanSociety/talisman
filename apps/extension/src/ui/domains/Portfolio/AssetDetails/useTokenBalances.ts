@@ -27,6 +27,7 @@ import { useTranslation } from "react-i18next"
 
 import { usePortfolioNavigation } from "../usePortfolioNavigation"
 import { splitAvailableLocked, useTokenBalancesSummary } from "../useTokenBalancesSummary"
+import type { GammaLoan } from "./GammaLoanTitle"
 
 export type BalanceDetailRow = {
   key: string | BalanceLockType
@@ -35,12 +36,13 @@ export type BalanceDetailRow = {
   tokens: BigNumber
   fiat: number | null
   locked: boolean
-  /** the account the row belongs to; in one account's view, the other side of its gamma loan */
   address?: Address
   // biome-ignore lint/suspicious/noExplicitAny: legacy
   meta?: any
   /** validator (hotkey) a dtao conviction lock is keyed to, if this row is such a lock */
   lockHotkey?: string
+  /** the gamma loan the row shows, named in its title */
+  gammaLoan?: GammaLoan
   /** tokens a capped gamma loan's spender may use per day; zero: paused; absent: no cap */
   spendLimit?: BigNumber
   isLoading?: boolean
@@ -165,9 +167,10 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
             fiat: new BalanceFormatter(balance, token.decimals, b.rates).fiat(currency),
             locked: true,
             title: t("Lent"),
+            gammaLoan: { direction: "lent", counterparty: hotkey },
             spendLimit: toSpendLimit(dailySpendCap, token.decimals),
-            // one account's view names the key it lent to, all accounts' view the lender
-            address: account ? hotkey : b.address,
+            // only show address when we're viewing balances for all accounts
+            address: account ? undefined : b.address,
             balance: b,
           }))
 
@@ -200,9 +203,10 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
           fiat: new BalanceFormatter(balance, token.decimals, b.rates).fiat(currency),
           locked: true,
           title: t("Borrowed"),
+          gammaLoan: { direction: "borrowed", counterparty: lender },
           spendLimit: toSpendLimit(dailySpendCap, token.decimals),
-          // one account's view names the lender, all accounts' view the borrower
-          address: account ? lender : b.address,
+          // only show address when we're viewing balances for all accounts
+          address: account ? undefined : b.address,
           balance: b,
         },
       ]

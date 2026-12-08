@@ -1,5 +1,6 @@
 import { Balance, type BalanceJson, Balances } from "@talismn/balances"
 import type { Network, SubGammaToken } from "@talismn/chaindata-provider"
+import { TalismanOrb } from "@talismn/orb"
 import type { TokenRates } from "@talismn/token-rates"
 import { render, screen, waitFor } from "@testing-library/react"
 import BigNumber from "bignumber.js"
@@ -140,11 +141,17 @@ vi.mock("../TokenContextMenu", () => ({ TokenContextMenu: () => null }))
 vi.mock("../DashboardTokenBalances/LockedExtra", () => ({ LockedExtra: () => null }))
 vi.mock("../PopupTokenBalances/LockedExtra", () => ({ LockedExtra: () => null }))
 
-const textOf = (element: HTMLElement) => element.textContent?.replaceAll("\u200E", "")
+const textOf = (element: Element) => element.textContent?.replaceAll("\u200E", "")
+
+/** the innermost element that reads `text`, even when it is split across elements like a loan title */
+const byWholeText = (text: string) => (_: string, element: Element | null) =>
+  !!element &&
+  textOf(element) === text &&
+  ![...element.children].some((child) => textOf(child) === text)
 
 /** the row a text sits in: the nearest element around it that holds an amount's fiat */
 const rowTextOf = (text: string) => {
-  let row = screen.getByText(text)
+  let row = screen.getByText(byWholeText(text))
   while (!row.querySelector(".fiat") && row.parentElement) row = row.parentElement
   return textOf(row)
 }
@@ -183,7 +190,7 @@ describe.each([
     await waitFor(() => expect(fiatTextsIn(container)).toEqual(fiatTexts.own))
   })
 
-  it("shows one Lent row per key the account lent to, named by the key", async () => {
+  it("shows one Lent row per key the account lent to, titled with the key", async () => {
     render(
       <View
         tokenId={token.id}
@@ -196,23 +203,28 @@ describe.each([
     )
 
     await waitFor(() =>
-      expect(rowTextOf("5CPkt5…9vC51F")).toContain("Lent5CPkt5…9vC51F3,504 بSN53")
+      expect(rowTextOf("Lent to 5CPkt5…9vC51F")).toContain("Lent to 5CPkt5…9vC51F3,504 بSN53")
     )
-    await waitFor(() => expect(rowTextOf("5DbyUg…JCP5Ck")).toContain("2 بSN53"))
-    expect(rowTextOf("5DbyUg…JCP5Ck")).toContain("Paused")
-    expect(screen.queryByText("5ExmGp…UokHns")).toBeNull()
+    await waitFor(() => expect(rowTextOf("Lent to 5DbyUg…JCP5Ck")).toContain("2 بSN53"))
+    expect(rowTextOf("Lent to 5DbyUg…JCP5Ck")).toContain("Paused")
+    expect(screen.queryByText(/5ExmGp…UokHns/)).toBeNull()
+    // one account's view names no owner, as for every other token
+    expect(screen.queryByText("Main")).toBeNull()
     expect(screen.queryByRole("button", { name: "Lent" })).toBeNull()
     await waitFor(() => expect(rowTextOf("Available")).toContain("0.1548 بSN53"))
   })
 
-  it("shows borrowed gamma as a Borrowed row named by the lender, outside every total", async () => {
+  it("shows borrowed gamma as a Borrowed row titled with the lender, outside every total", async () => {
     const { container } = render(
       <View tokenId={token.id} balances={toBalances([borrowed(OTHER_COLDKEY, "198130878")])} />
     )
 
     await waitFor(() =>
-      expect(rowTextOf("5F4oDY…KmgvT6")).toContain("Borrowed5F4oDY…KmgvT60.1981 بSN53")
+      expect(rowTextOf("Borrowed from 5F4oDY…KmgvT6")).toContain(
+        "Borrowed from 5F4oDY…KmgvT60.1981 بSN53"
+      )
     )
+    expect(screen.queryByText("Main")).toBeNull()
     expect(screen.queryByText("Lender")).toBeNull()
     expect(screen.queryByRole("button", { name: "Borrowed" })).toBeNull()
     expect(screen.queryByText("Available")).toBeNull()
@@ -228,8 +240,8 @@ describe.each([
       />
     )
 
-    await waitFor(() => expect(rowTextOf("5F4oDY…KmgvT6")).toContain("0.1981 بSN53"))
-    expect(rowTextOf("5F4oDY…KmgvT6")).toContain("Daily limit: 0.05 بSN53")
+    await waitFor(() => expect(rowTextOf("Borrowed from 5F4oDY…KmgvT6")).toContain("0.1981 بSN53"))
+    expect(rowTextOf("Borrowed from 5F4oDY…KmgvT6")).toContain("Daily limit: 0.05 بSN53")
   })
 
   it("names a lender that is a contact, beside the account's own deposits", async () => {
@@ -244,7 +256,7 @@ describe.each([
       />
     )
 
-    expect(rowTextOf("Lium")).toContain("Borrowed")
+    await waitFor(() => expect(rowTextOf("Borrowed from Lium")).toContain("0.1981 بSN53"))
     await waitFor(() => expect(fiatTextsIn(container)).toEqual(fiatTexts.withBorrowed))
   })
 })
@@ -257,7 +269,7 @@ describe.each([
     navigation.selectedAccount = undefined
   })
 
-  it("shows a lent deposit as a Lent row of the lender", async () => {
+  it("shows a lent deposit as a Lent row of the lender, titled with the key", async () => {
     render(
       <View
         tokenId={token.id}
@@ -265,16 +277,33 @@ describe.each([
       />
     )
 
-    await waitFor(() => expect(rowTextOf("Lent")).toContain("LentMain3,504 بSN53"))
-    expect(screen.queryByText("5CPkt5…9vC51F")).toBeNull()
+    await waitFor(() =>
+      expect(rowTextOf("Lent to 5CPkt5…9vC51F")).toContain("Lent to 5CPkt5…9vC51FMain3,504 بSN53")
+    )
     expect(screen.queryByRole("button")).toBeNull()
   })
 
-  it("shows gamma borrowed from outside the wallet as a Borrowed row of the borrower", async () => {
+  it("shows the key's icon, not the lender's, beside its name in a Lent title", async () => {
+    render(
+      <View
+        tokenId={token.id}
+        balances={toBalances([deposit(LENT_HOTKEY, "3504019047047", "3504019047047", null, null)])}
+      />
+    )
+    const { container: keyOrb } = render(<TalismanOrb seed={LENT_HOTKEY} />)
+    const coloursOf = (element: Element | null | undefined) =>
+      [...(element?.querySelectorAll("stop") ?? [])].map((stop) => stop.getAttribute("stop-color"))
+
+    const title = await screen.findByText(byWholeText("Lent to 5CPkt5…9vC51F"))
+    expect(coloursOf(title.querySelector("svg"))).toEqual(coloursOf(keyOrb))
+  })
+
+  it("shows gamma borrowed from outside the wallet as a Borrowed row of the borrower, titled with the lender", async () => {
     render(<View tokenId={token.id} balances={toBalances([borrowed(CONTACT, "198130878")])} />)
 
-    await waitFor(() => expect(rowTextOf("Borrowed")).toContain("BorrowedMain0.1981 بSN53"))
-    expect(screen.queryByText("Lium")).toBeNull()
+    await waitFor(() =>
+      expect(rowTextOf("Borrowed from Lium")).toContain("Borrowed from LiumMain0.1981 بSN53")
+    )
   })
 
   it("shows a loan between two of the wallet's accounts once, as the lender's Lent row", async () => {
@@ -292,8 +321,10 @@ describe.each([
       />
     )
 
-    await waitFor(() => expect(rowTextOf("Lent")).toContain("LentMain0.1981 بSN53"))
-    expect(screen.queryByText("Borrowed")).toBeNull()
+    await waitFor(() =>
+      expect(rowTextOf("Lent to Ledger")).toContain("Lent to LedgerMain0.1981 بSN53")
+    )
+    expect(screen.queryByText(/^Borrowed/)).toBeNull()
     await waitFor(() =>
       expect(fiatTextsIn(container).filter((f) => f === "A$0.30").length).toBe(
         View === TokenBalances ? 2 : 1

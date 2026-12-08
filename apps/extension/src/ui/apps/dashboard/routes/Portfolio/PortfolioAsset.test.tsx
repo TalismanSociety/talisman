@@ -124,6 +124,11 @@ describe("dashboard PortfolioAsset header for gamma credits", () => {
       [DEPOSIT, BORROWED],
       ["Locked0 بSN53A$0.00", "Available0.1548 بSN53A$0.23"],
     ],
+    [
+      "zero totals for a borrower, as the lender's page shows a header",
+      [BORROWED],
+      ["Locked0 بSN53A$0.00", "Available0 بSN53A$0.00"],
+    ],
   ])("shows %s", async (_, values, cells) => {
     portfolio.allBalances = new Balances([
       new Balance(

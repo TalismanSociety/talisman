@@ -1,4 +1,4 @@
-import type { Balances } from "@talismn/balances"
+import { type Balances, getGammaBorrowed } from "@talismn/balances"
 import type { Token, TokenId } from "@talismn/chaindata-provider"
 import { SendIcon } from "@talismn/icons"
 import { Breadcrumb } from "@ui/components/Breadcrumb"
@@ -30,14 +30,22 @@ import { type FC, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { useParams } from "react-router-dom"
 
+/** gamma lent to these balances' accounts: shown below, outside every total */
+const hasBorrowedGamma = (balances: Balances | undefined) =>
+  !!balances?.each.some(
+    (b) => b.token?.type === "substrate-gamma" && !!getGammaBorrowed(b.toJSON())
+  )
+
 const HeaderRow: FC<{
   token: Token | undefined
   summary: BalanceSummary
-}> = ({ token, summary }) => {
+  balances: Balances | undefined
+}> = ({ token, summary, balances }) => {
   const { t } = useTranslation()
   const canHaveLockedState = Boolean(token?.networkId)
 
-  if (summary.totalTokens.isZero()) return null
+  // a borrower's page keeps the header, as the lender's does, though borrowed gamma totals zero
+  if (summary.totalTokens.isZero() && !hasBorrowedGamma(balances)) return null
 
   return (
     <div className="rounded bg-grey-850 p-8 text-left text-base text-body-secondary">
@@ -172,7 +180,7 @@ export const PortfolioAsset = () => {
   return (
     <>
       <TokenBreadcrumb symbol={symbol} balances={balancesToDisplay} />
-      <HeaderRow token={token} summary={summary} />
+      <HeaderRow token={token} summary={summary} balances={balancesToDisplay} />
       <DashboardAssetDetails balances={balancesToDisplay} symbol={symbol} />
     </>
   )
