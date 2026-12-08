@@ -11,6 +11,7 @@ import { extensionStores } from "../../../handlers/stores"
 import { sessionStorage } from "../../../util/sessionStorageCompat"
 import { keyringStore } from "../../keyring/store"
 import { withSecretKey } from "../../keyring/withSecretKey"
+import { encryptMnemonic } from "../../mnemonics/legacy/store.mnemonics"
 
 vi.mock("@talismn/crypto", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@talismn/crypto")>()
@@ -24,6 +25,7 @@ vi.mock("@talismn/crypto", async (importOriginal) => {
 vi.setConfig({ testTimeout: 20_000 })
 
 const mnemonic = "seed sock milk update focus rotate barely fade car face mechanic mercy"
+const otherMnemonic = "legal winner thank year wave sausage worth useful legal winner thank yellow"
 const SALT = "salt-13"
 
 const passwordStore = extensionStores.password
@@ -239,6 +241,25 @@ describe("onboarding", () => {
 
     expect(await createPassword("password A")).toBe(true)
     expect(isUnlocked()).toBe(true)
+  })
+})
+
+describe("onboarding an onboarded wallet", () => {
+  beforeEach(() => seedWallet({ unlockRecordPassword: "password A" }))
+
+  test("refuses a new password and keeps the unlock record", async () => {
+    const record = await passwordStore.get()
+
+    await expect(
+      messageSender("pri(app.onboardCreatePassword)", {
+        pass: "password B",
+        passConfirm: "password B",
+      })
+    ).rejects.toThrow("The wallet already has a password")
+
+    expect(await passwordStore.get()).toEqual(record)
+    expect((await storedKeyring()).hasPassword()).toBe(false)
+    expect(await unlock("password A")).toBe("unlocked")
   })
 })
 
@@ -520,5 +541,83 @@ describe("first unlock of a wallet that stores nothing to check the password aga
 
     expect(await unlock("password A")).toBe("incorrect")
     expect((await storedKeyring()).hasPassword()).toBe(false)
+  })
+})
+
+describe("first unlock of a wallet whose only secrets are recovery phrases", () => {
+  const phraseCipher = async (phrase: string, pass: string) => ({
+    cipher: await encryptMnemonic(phrase, await passwordStore.transformPassword(pass)),
+    confirmed: true,
+  })
+
+  const addPhrases = async (phrases: [phrase: string, pass: string][]) =>
+    chrome.storage.local.set({
+      mnemonics: Object.fromEntries(
+        await Promise.all(
+          phrases.map(async ([phrase, pass], index) => [
+            `phrase-${index}`,
+            {
+              id: `phrase-${index}`,
+              name: `Phrase ${index}`,
+              ...(await phraseCipher(phrase, pass)),
+            },
+          ])
+        )
+      ),
+    })
+
+  const passwordCheckOfLastUnlock = () => vi.mocked(passwordStore.setPassword).mock.lastCall?.[1]
+
+  beforeEach(async () => {
+    vi.restoreAllMocks()
+    vi.spyOn(passwordStore, "setPassword")
+    await seedWallet({})
+  })
+
+  test("refuses a password that opens none of its recovery phrases", async () => {
+    await addPhrases([[mnemonic, "password A"]])
+
+    expect(await unlock("password B")).toBe("incorrect")
+
+    expect((await storedKeyring()).hasPassword()).toBe(false)
+    expect(await unlock("password A")).toBe("unlocked")
+    expect(passwordCheckOfLastUnlock()).toMatchObject({ passwordCheck: "phrase_moved" })
+  })
+
+  test("accepts the password of any one of its recovery phrases", async () => {
+    await addPhrases([
+      [mnemonic, "password A"],
+      [otherMnemonic, "password B"],
+    ])
+
+    expect(await unlock("password B")).toBe("unlocked")
+  })
+
+  test.each(["nursery", "verifierCertificateMnemonic"])(
+    "checks the password against its %s phrase when it has no other",
+    async (storageKey) => {
+      await chrome.storage.local.set({ [storageKey]: await phraseCipher(mnemonic, "password A") })
+
+      expect(await unlock("password B")).toBe("incorrect")
+      expect(await unlock("password A")).toBe("unlocked")
+    }
+  )
+
+  test("checks its recovery phrases before the copy an earlier version left behind", async () => {
+    await addPhrases([[mnemonic, "password B"]])
+    await chrome.storage.local.set({ nursery: await phraseCipher(mnemonic, "password A") })
+
+    expect(await unlock("password A")).toBe("incorrect")
+    expect(await unlock("password B")).toBe("unlocked")
+  })
+
+  test("makes the typed password the wallet's when no phrase holds a secret", async () => {
+    await chrome.storage.local.set({
+      mnemonics: { empty: { id: "empty", name: "Empty", confirmed: false } },
+      nursery: { confirmed: false },
+    })
+
+    expect(await unlock("password A")).toBe("unlocked")
+    expect(passwordCheckOfLastUnlock()).toMatchObject({ passwordCheck: "nothing_to_check" })
   })
 })
