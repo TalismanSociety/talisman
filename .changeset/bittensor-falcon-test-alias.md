@@ -1,8 +1,8 @@
 ---
-"@talismn/balances": none
-"@talismn/on-chain-id": none
-"@talismn/orb": none
-"@talismn/solana": none
+"@talismn/balances": patch
+"@talismn/on-chain-id": patch
+"@talismn/orb": patch
+"@talismn/solana": patch
 ---
 
 Tests resolve `@talismn/bittensor-falcon` from source
