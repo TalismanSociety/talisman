@@ -17,13 +17,13 @@ execFileSync("cargo", ["build", "--release", "--locked", "--target", "wasm32-unk
     ...process.env,
     RUSTFLAGS: [
       `--remap-path-prefix=${cargoHome}=/cargo`,
-      `--remap-path-prefix=${crateDir}=/bittensor-falcon`,
+      `--remap-path-prefix=${crateDir}=/seeded-falcon`,
     ].join(" "),
   },
 })
 
 const wasm = readFileSync(
-  join(crateDir, "target/wasm32-unknown-unknown/release/bittensor_falcon.wasm")
+  join(crateDir, "target/wasm32-unknown-unknown/release/seeded_falcon.wasm")
 )
 const sha256 = createHash("sha256").update(wasm).digest("hex")
 

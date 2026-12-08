@@ -5,4 +5,4 @@
 "@talismn/solana": patch
 ---
 
-Tests resolve `@talismn/bittensor-falcon` from source
+Tests resolve `@talismn/seeded-falcon` from source

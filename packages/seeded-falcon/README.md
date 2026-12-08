@@ -1,6 +1,12 @@
-# @talismn/bittensor-falcon
+# @talismn/seeded-falcon
 
 Seeded Falcon-512 and Falcon-1024 for Bittensor post-quantum accounts: public key from a 32-byte seed, signature over a 64-byte digest, and verification. It is a WebAssembly build of [fn-dsa](https://github.com/pornin/rust-fn-dsa) with the key-generation and signing streams that Bittensor defines.
+
+What is standard and what is not:
+
+- The algorithm is the original Falcon (NIST round 3, padded signatures), not FN-DSA (FIPS 206). A round-3 Falcon verifier that reads the padded format accepts its public keys and signatures, with the 64-byte digest as the message.
+- Keys derived from a seed are not portable. The derivation is defined by the chain and depends on how fn-dsa `0.3.0` consumes its random stream. Another Falcon library, or another fn-dsa version, gives a different key from the same seed, so the version is pinned exactly.
+- There is no random key generation, no secret-key import or export, and no message signing. The caller hashes the message into the digest.
 
 It does not build transactions, headers or digests. `@talismn/crypto` does that.
 
@@ -24,7 +30,7 @@ Pass 32 fresh random bytes as `randomness` for each signature.
 ## Usage
 
 ```ts
-import { getFalconPublicKey, signFalconDigest, verifyFalconDigest } from "@talismn/bittensor-falcon"
+import { getFalconPublicKey, signFalconDigest, verifyFalconDigest } from "@talismn/seeded-falcon"
 
 const publicKey = getFalconPublicKey(7, seed)
 const signature = signFalconDigest(7, seed, digest, crypto.getRandomValues(new Uint8Array(32)))
@@ -47,7 +53,7 @@ The three calls that need Rust go through one synchronous backend, `FalconBacken
 `src/wasm.gen.ts` holds the module, base64-encoded. To regenerate it from `rust/`, install Rust with rustup, then run:
 
 ```sh
-pnpm --filter @talismn/bittensor-falcon build:wasm
+pnpm --filter @talismn/seeded-falcon build:wasm
 ```
 
 `rust/rust-toolchain.toml` pins the compiler, and `rust/Cargo.lock` pins the crates, so the output is byte-identical to the committed module. The script prints its sha256, which also appears at the top of `src/wasm.gen.ts`.

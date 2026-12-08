@@ -21,7 +21,7 @@ export default defineConfig({
       "@talismn/chaindata-provider": path.join(packagesDir, "chaindata-provider/src"),
       "@talismn/balances/src/": path.join(packagesDir, "balances/src/"),
       "@talismn/balances": path.join(packagesDir, "balances/src"),
-      "@talismn/bittensor-falcon": path.join(packagesDir, "bittensor-falcon/src"),
+      "@talismn/seeded-falcon": path.join(packagesDir, "seeded-falcon/src"),
       "@talismn/crypto": path.join(packagesDir, "crypto/src"),
       "@talismn/util": path.join(packagesDir, "util/src"),
       "@talismn/keyring": path.join(packagesDir, "keyring/src"),

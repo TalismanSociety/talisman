@@ -7,7 +7,7 @@ const packagesDir = path.resolve(import.meta.dirname, "..")
 export default defineConfig({
   resolve: {
     alias: {
-      "@talismn/bittensor-falcon": path.join(packagesDir, "bittensor-falcon/src"),
+      "@talismn/seeded-falcon": path.join(packagesDir, "seeded-falcon/src"),
     },
   },
   test: {

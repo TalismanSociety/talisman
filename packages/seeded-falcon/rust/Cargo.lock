@@ -3,7 +3,7 @@
 version = 4
 
 [[package]]
-name = "bittensor-falcon"
+name = "seeded-falcon"
 version = "0.1.0"
 dependencies = [
  "fn-dsa-comm",

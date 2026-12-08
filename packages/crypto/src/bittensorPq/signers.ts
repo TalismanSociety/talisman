@@ -5,7 +5,7 @@ import {
   getFalconPublicKey,
   signFalconDigest,
   verifyFalconDigest,
-} from "@talismn/bittensor-falcon"
+} from "@talismn/seeded-falcon"
 import { Bytes } from "scale-ts"
 
 import { concat } from "./bytes"

@@ -841,7 +841,7 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
-  packages/bittensor-falcon:
+  packages/seeded-falcon:
     devDependencies:
       '@noble/curves':
         specifier: 2.4.0
@@ -968,9 +968,9 @@ importers:
       '@scure/sr25519':
         specifier: 2.4.0
         version: 2.4.0
-      '@talismn/bittensor-falcon':
+      '@talismn/seeded-falcon':
         specifier: workspace:*
-        version: link:../bittensor-falcon
+        version: link:../seeded-falcon
       bech32:
         specifier: 2.0.0
         version: 2.0.0

@@ -16,7 +16,7 @@ const resolveWith = (...conditions: string[]) =>
       [
         ...conditions.map((condition) => `--conditions=${condition}`),
         "-p",
-        'require.resolve("@talismn/bittensor-falcon")',
+        'require.resolve("@talismn/seeded-falcon")',
       ],
       { cwd: consumerDir, encoding: "utf8" }
     ).trim()
