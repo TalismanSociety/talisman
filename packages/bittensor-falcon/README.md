@@ -31,7 +31,16 @@ const signature = signFalconDigest(7, seed, digest, crypto.getRandomValues(new U
 verifyFalconDigest(7, publicKey, digest, signature) // true
 ```
 
-The calls are synchronous. The first call compiles and instantiates the module, about 190 KB, with `new WebAssembly.Module`. An environment without WebAssembly, such as Hermes, gets an error on the first call. A browser extension page needs `'wasm-unsafe-eval'` in its content security policy.
+The calls are synchronous. The first call compiles and instantiates the module, about 190 KB, with `new WebAssembly.Module`. An environment without WebAssembly gets an error on the first call; React Native resolves the `react-native` entry instead (see below). A browser extension page needs `'wasm-unsafe-eval'` in its content security policy.
+
+## Entries and native builds
+
+The package has two entries, chosen by export condition. Both share the API, the profiles and the input checks:
+
+- The default entry runs the WebAssembly module.
+- The `react-native` entry never loads the module. It has no Falcon backend yet: `isFalconAvailable()` returns `false`, and the other calls throw. A UI uses `isFalconAvailable()` to hide Falcon options.
+
+The three calls that need Rust go through one synchronous backend, `FalconBackend`: `publicKey`, `signDigest` and `verifyDigest`, on raw bytes. The C exports of `rust/src/lib.rs` (`falcon_public_key`, `falcon_sign_digest`, `falcon_verify_digest`, `falcon_alloc`, `falcon_free`) are the contract for every build. To add native signing, compile the same crate for iOS and Android, call those exports from a native module, wrap them in a `FalconBackend`, and use it in `src/index.native.ts` in place of the backend that throws. Callers such as `@talismn/crypto` need no change.
 
 ## Build the module
 

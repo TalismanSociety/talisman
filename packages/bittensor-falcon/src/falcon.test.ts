@@ -15,6 +15,7 @@ import {
   type FalconProfile,
   getFalconLengths,
   getFalconPublicKey,
+  isFalconAvailable,
   signFalconDigest,
   verifyFalconDigest,
 } from "."
@@ -118,6 +119,12 @@ describe("Bittensor's recovery vectors", () => {
   )
 })
 
+describe("the default entry", () => {
+  it("reports Falcon as available where WebAssembly runs", () => {
+    expect(isFalconAvailable()).toBe(true)
+  })
+})
+
 describe("public keys", () => {
   // sha256 of subtensor_hashed::falcon::public_key_from_seed(profile, [7; 32]), from
   // packages/crypto/test-vectors/falcon (see its README)
@@ -196,19 +203,27 @@ describe("digest signatures", () => {
 })
 
 describe("profiles", () => {
-  it.each([263, 262, 0, 5, 10])("rejects profile %i before calling the backend", (profile) => {
-    const unsupported = profile as FalconProfile
-    const seed = new Uint8Array(32)
+  it.each<unknown>([263, 262, 0, 5, 10, "7"])(
+    "rejects profile %j before calling the backend",
+    (profile) => {
+      const unsupported = profile as FalconProfile
+      const seed = new Uint8Array(32)
 
-    expect(() => getFalconLengths(unsupported)).toThrow("Unsupported Falcon profile")
-    expect(() => getFalconPublicKey(unsupported, seed)).toThrow("Unsupported Falcon profile")
-    expect(() =>
-      signFalconDigest(unsupported, seed, new Uint8Array(64), new Uint8Array(32))
-    ).toThrow("Unsupported Falcon profile")
-    expect(() =>
-      verifyFalconDigest(unsupported, new Uint8Array(897), new Uint8Array(64), new Uint8Array(666))
-    ).toThrow("Unsupported Falcon profile")
-  })
+      expect(() => getFalconLengths(unsupported)).toThrow("Unsupported Falcon profile")
+      expect(() => getFalconPublicKey(unsupported, seed)).toThrow("Unsupported Falcon profile")
+      expect(() =>
+        signFalconDigest(unsupported, seed, new Uint8Array(64), new Uint8Array(32))
+      ).toThrow("Unsupported Falcon profile")
+      expect(() =>
+        verifyFalconDigest(
+          unsupported,
+          new Uint8Array(897),
+          new Uint8Array(64),
+          new Uint8Array(666)
+        )
+      ).toThrow("Unsupported Falcon profile")
+    }
+  )
 })
 
 describe("secret material", () => {

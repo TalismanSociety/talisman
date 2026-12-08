@@ -46,6 +46,17 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
+      "react-native": {
+        "@talismn/source": "./src/index.native.ts",
+        "import": {
+          "types": "./dist/index.native.d.mts",
+          "default": "./dist/index.native.mjs"
+        },
+        "require": {
+          "types": "./dist/index.native.d.ts",
+          "default": "./dist/index.native.js"
+        }
+      },
       "@talismn/source": "./src/index.ts",
       "import": {
         "types": "./dist/index.d.mts",
