@@ -34,6 +34,10 @@ export type KeyringPasswordCheck = "matched" | "mismatched" | "no_password"
  * Keyring with data stored in extension's local storage.
  * Also provides observables for accounts and mnemonics.
  */
+const assertPasswordOpensEverySecret = async (json: KeyringStorage, password: string) => {
+  await Keyring.load(json).export(password, password)
+}
+
 class KeyringStore {
   #json$ = new ReplaySubject<KeyringStorage>(1)
   #lock = false
@@ -283,6 +287,7 @@ class KeyringStore {
     return this.withLock(async () => {
       const keyring = await this.load()
       const json = await keyring.export(oldPassword, newPassword)
+      await assertPasswordOpensEverySecret(json, newPassword)
       await chrome.storage.local.set({
         ...(await passwordStore.storageItemWithSettings(passwordSettings)),
         [TALISMAN_KEYRING_LOCAL_STORAGE_KEY]: json,

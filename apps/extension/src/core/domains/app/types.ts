@@ -27,7 +27,7 @@ export interface RequestLogin {
   pass: string
 }
 
-export type AuthenticateResult = "unlocked" | "incorrect" | "keyring_mismatch"
+export type AuthenticateResult = "unlocked" | "incorrect" | "keyring_mismatch" | "error"
 
 export interface RequestRoute {
   route: string

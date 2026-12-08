@@ -50,20 +50,24 @@ const moveIntoKeyring = async (hashedPw: string) => {
   await deleteUnlockRecord()
 }
 
-const verifyWithLegacyPhrases = async (hashedPw: string): Promise<PasswordVerdict> => {
-  switch (await checkLegacyPhrasePassword(hashedPw)) {
-    case "matched":
-      await moveIntoKeyring(hashedPw)
-      return accepted("phrase_moved")
-    case "mismatched":
-      return INCORRECT
-    case "no_phrase":
-      await moveIntoKeyring(hashedPw)
-      return accepted("nothing_to_check")
+const verifyWithoutLegacySecrets = async (
+  hashedPw: string,
+  record: Required<LegacyUnlockRecord> | undefined
+): Promise<PasswordVerdict> => {
+  if (record) {
+    if (!(await opensUnlockRecord(record, hashedPw))) return INCORRECT
+    await moveIntoKeyring(hashedPw)
+    return accepted("record_moved")
   }
+  if (!(await appStore.getIsOnboarded())) return INCORRECT
+  await moveIntoKeyring(hashedPw)
+  return accepted("nothing_to_check")
 }
 
-const verifyWithoutRecord = async (hashedPw: string): Promise<PasswordVerdict> => {
+const verifyWithLegacySecrets = async (
+  hashedPw: string,
+  record: Required<LegacyUnlockRecord> | undefined
+): Promise<PasswordVerdict> => {
   switch (await checkLegacyKeystorePassword(hashedPw)) {
     case "matched":
       await moveIntoKeyring(hashedPw)
@@ -71,8 +75,17 @@ const verifyWithoutRecord = async (hashedPw: string): Promise<PasswordVerdict> =
     case "mismatched":
       return INCORRECT
     case "no_encrypted_account":
-      if (!(await appStore.getIsOnboarded())) return INCORRECT
-      return verifyWithLegacyPhrases(hashedPw)
+      break
+  }
+
+  switch (await checkLegacyPhrasePassword(hashedPw)) {
+    case "matched":
+      await moveIntoKeyring(hashedPw)
+      return accepted("phrase_moved")
+    case "mismatched":
+      return INCORRECT
+    case "no_phrase":
+      return verifyWithoutLegacySecrets(hashedPw, record)
   }
 }
 
@@ -89,9 +102,6 @@ export const verifyWalletPassword = async (hashedPw: string): Promise<PasswordVe
         ? { result: "keyring_mismatch" }
         : INCORRECT
     case "no_password":
-      if (!record) return verifyWithoutRecord(hashedPw)
-      if (!(await opensUnlockRecord(record, hashedPw))) return INCORRECT
-      await moveIntoKeyring(hashedPw)
-      return accepted("record_moved")
+      return verifyWithLegacySecrets(hashedPw, record)
   }
 }

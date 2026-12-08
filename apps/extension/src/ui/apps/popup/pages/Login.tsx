@@ -45,6 +45,7 @@ import {
   PasswordMismatchScreen,
   reportKeyringMismatch,
   reportUnlockFailed,
+  unlockError,
 } from "./LoginPasswordMismatch"
 
 const HideBalancesToggle = () => {
@@ -307,6 +308,7 @@ const Login = ({
           reportKeyringMismatch()
           return onKeyringMismatch()
         }
+        if (result === "error") throw unlockError(t)
         throw attachErrorCategory(new Error(t("Talisman access denied")), "wrong_password")
       } catch (err) {
         const category = classifyError(err)
