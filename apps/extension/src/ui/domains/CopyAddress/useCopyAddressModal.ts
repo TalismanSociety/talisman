@@ -1,5 +1,5 @@
 import { addressFormatOf, copiedNetworkId, type ReceiveEntry } from "@common/analytics/funds"
-import { isAccountBittensorMlDsaRotating } from "@core/domains/keyring/exports"
+import { isAccountBittensorPqRotating } from "@core/domains/keyring/exports"
 import type { Network } from "@talismn/chaindata-provider"
 import { detectAddressEncoding, encodeAnyAddress, normalizeAddress } from "@talismn/crypto"
 import { track } from "@ui/api/track"
@@ -36,8 +36,7 @@ export const useCopyAddressModal = () => {
   const open = useCallback(
     (opts: CopyAddressOpenInputs) => {
       const mustCheckRegistration =
-        !!opts.address &&
-        isAccountBittensorMlDsaRotating(accountsMap[normalizeAddress(opts.address)])
+        !!opts.address && isAccountBittensorPqRotating(accountsMap[normalizeAddress(opts.address)])
 
       // skip wizard if we have all information we need, unless qr is explicitely requested
       if (opts.address && !opts.qr && !mustCheckRegistration) {

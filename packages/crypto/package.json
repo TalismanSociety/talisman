@@ -36,6 +36,7 @@
     "@scure/bip32": "2.4.0",
     "@scure/bip39": "2.4.0",
     "@scure/sr25519": "2.4.0",
+    "@talismn/bittensor-falcon": "workspace:*",
     "bech32": "2.0.0",
     "bs58check": "4.0.0",
     "mlkem": "3.0.0",

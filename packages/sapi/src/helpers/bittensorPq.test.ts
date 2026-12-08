@@ -9,8 +9,8 @@ import {
   getTestChain,
 } from "../__fixtures__/chains"
 import { CUSTOM_SIGNED_EXTENSIONS } from "../customSignedExtensions"
+import { createBittensorPqTx, getBittensorPqFeeEstimateProof } from "./bittensorPq"
 import { getFeeEstimate } from "./getFeeEstimate"
-import { createMlDsaTx, getMlDsaFeeEstimateProof } from "./mlDsa"
 
 const fixture = getMlDsaTransactionFixture()
 const { callData, extra } = getPjsTxHelper(
@@ -28,20 +28,23 @@ const FEE_338602 = toHex(
   ])
 )
 
-describe("ML-DSA transactions", () => {
+describe("post-quantum transactions", () => {
   it("assembles the extrinsic that Bittensor testnet accepted", () => {
-    expect(toHex(createMlDsaTx(fromHex(fixture.proof), extra, callData))).toBe(
+    expect(toHex(createBittensorPqTx(fromHex(fixture.proof), extra, callData))).toBe(
       fixture.signedTransaction
     )
   })
 
   it("rejects a proof of another length", () => {
-    expect(() => createMlDsaTx(new Uint8Array(64), extra, callData)).toThrow("proof length")
+    expect(() => createBittensorPqTx(new Uint8Array(64), extra, callData)).toThrow("proof length")
   })
 
   it("estimates the fee with a stand-in proof of the real size and profile", async () => {
     const rpc = createRpcStub(() => FEE_338602)
-    const chain = getTestChain("bittensor-testnet", { send: rpc.send, getMlDsaProfile: () => 5 })
+    const chain = getTestChain("bittensor-testnet", {
+      send: rpc.send,
+      getBittensorPqProfile: () => 5,
+    })
 
     expect(await getFeeEstimate(chain, fixture.payload)).toBe(338_602n)
 
@@ -59,8 +62,25 @@ describe("ML-DSA transactions", () => {
   it("puts the account, version and profile at the head of the stand-in proof", () => {
     const accountId = new Uint8Array(32).fill(9)
 
-    expect(getMlDsaFeeEstimateProof(accountId, 4).subarray(0, 34)).toEqual(
+    expect(getBittensorPqFeeEstimateProof(accountId, 4).subarray(0, 34)).toEqual(
       Uint8Array.of(...accountId, 2, 4)
     )
   })
+
+  it.each([
+    [4, 5367],
+    [5, 5367],
+    [6, 1669],
+    [7, 1669],
+    [8, 3179],
+    [9, 3179],
+  ] as const)(
+    "sizes the profile %i stand-in proof like subtensor's proof_len (%i bytes)",
+    (profile, length) => {
+      const proof = getBittensorPqFeeEstimateProof(new Uint8Array(32), profile)
+
+      expect(proof.length).toBe(length)
+      expect(() => createBittensorPqTx(proof, extra, callData)).not.toThrow()
+    }
+  )
 })

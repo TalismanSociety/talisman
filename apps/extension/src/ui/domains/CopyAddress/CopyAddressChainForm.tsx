@@ -1,7 +1,7 @@
 import { isAccountCompatibleWithNetwork } from "@core/domains/accounts/helpers"
 import {
   getAccountGenesisHash,
-  isAccountBittensorMlDsa,
+  isAccountBittensorPq,
   isAccountLedgerPolkadotGeneric,
 } from "@core/domains/keyring/exports"
 import { encodeAnyAddress, isEthereumAddress, normalizeAddress } from "@talismn/crypto"
@@ -182,7 +182,7 @@ export const CopyAddressChainForm = () => {
   const formats: ChainFormat[] = useMemo(() => {
     if (!address || !chains.length) return []
 
-    const isBittensorOnly = isAccountBittensorMlDsa(account)
+    const isBittensorOnly = isAccountBittensorPq(account)
     const polkadotPrefixNetworkIds = new Set(
       chains.filter((c) => c.prefix === POLKADOT_PREFIX).map((c) => c.id)
     )

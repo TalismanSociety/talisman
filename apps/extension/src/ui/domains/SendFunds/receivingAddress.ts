@@ -4,6 +4,7 @@ import {
   hex,
   type ReceivingAddress,
 } from "@talismn/crypto"
+import { getBittensorPqRegistrationDescriptor } from "@ui/domains/Account/BittensorRegistration/registerTx"
 
 export type ReceivingRecipient = {
   receivingAddress: string
@@ -31,22 +32,17 @@ export const parseReceivingAddress = (
 
 const HASHED_SCHEMES: Record<number, string> = { 1: "Sr25519", 3: "Ed25519" }
 
-export const getRegistrationDescriptor = ({ kind, descriptor }: ReceivingRecipient) => {
-  const initial_commitment = `0x${hex.encode(descriptor.subarray(2))}`
-  return kind === "hashed"
+export const getRegistrationDescriptor = ({ kind, descriptor }: ReceivingRecipient) =>
+  kind === "hashed"
     ? {
         type: "Classical",
         value: {
           version: descriptor[0],
           scheme: { type: HASHED_SCHEMES[descriptor[1] ?? 0] },
-          initial_commitment,
+          initial_commitment: `0x${hex.encode(descriptor.subarray(2))}`,
         },
       }
-    : {
-        type: "MlDsa65",
-        value: { version: descriptor[0], algorithm: descriptor[1], initial_commitment },
-      }
-}
+    : getBittensorPqRegistrationDescriptor(descriptor)
 
 export const isSameDescriptor = (
   stored: {

@@ -1,11 +1,12 @@
 import {
+  type BittensorPqCurve,
   detectAddressEncoding,
   getAccountPlatformFromAddress,
   getAccountPlatformFromCurve,
-  getMlDsaCurveProfile,
+  getBittensorPqCurve,
   isBitcoinAddress,
+  isBittensorPqCurve,
   isEthereumAddress,
-  isMlDsaCurve,
   isSolanaAddress,
 } from "@talismn/crypto"
 
@@ -179,23 +180,23 @@ export const isAccountLedgerPolkadotLegacy = (
   return isAccountOfType(account, "ledger-polkadot") && !!account.genesisHash
 }
 
-export const isAccountBittensorMlDsa = (
+export const isAccountBittensorPq = (
   account: Account | null | undefined
-): account is AccountKeypair & { curve: "bittensor-mldsa65" | "bittensor-mldsa65-rotating" } =>
-  isAccountOfType(account, "keypair") && isMlDsaCurve(account.curve)
+): account is AccountKeypair & { curve: BittensorPqCurve } =>
+  isAccountOfType(account, "keypair") && isBittensorPqCurve(account.curve)
 
-export const isAccountBittensorMlDsaRotating = (
+export const isAccountBittensorPqRotating = (
   account: Account | null | undefined
 ): account is AccountKeypair & {
-  curve: "bittensor-mldsa65-rotating"
+  curve: BittensorPqCurve
   mlDsaDescriptor: `0x${string}`
 } =>
   isAccountOfType(account, "keypair") &&
-  account.curve === "bittensor-mldsa65-rotating" &&
+  getBittensorPqCurve(account.curve)?.mode === "rotating" &&
   !!account.mlDsaDescriptor
 
-export const getAccountMlDsaProfile = (account: Account | null | undefined) =>
-  isAccountOfType(account, "keypair") ? getMlDsaCurveProfile(account.curve) : null
+export const getAccountBittensorPqProfile = (account: Account | null | undefined) =>
+  isAccountOfType(account, "keypair") ? (getBittensorPqCurve(account.curve)?.profile ?? null) : null
 
 type AccountBitcoin = Extract<Account, { type: (typeof ACCOUNT_TYPES_BITCOIN)[number] }>
 export const isAccountBitcoin = (

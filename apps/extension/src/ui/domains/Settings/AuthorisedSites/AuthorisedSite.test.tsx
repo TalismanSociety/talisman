@@ -1,7 +1,7 @@
 import type { Account } from "@core/domains/keyring/exports"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
-import { getMlDsaRegistrationStorageKey } from "@ui/domains/Account/BittensorRegistration/registrationStorageKey"
+import { getBittensorPqRegistrationStorageKey } from "@ui/domains/Account/BittensorRegistration/registrationStorageKey"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
@@ -46,7 +46,7 @@ vi.mock("@ui/api", () => ({
     authorizedSiteUpdate,
     subSend: async (_networkId: string, method: string, params: string[]) => {
       if (method === "chain_getFinalizedHead") return "0x01"
-      return params[0] === getMlDsaRegistrationStorageKey(REGISTERED) ? "0x01" : null
+      return params[0] === getBittensorPqRegistrationStorageKey(REGISTERED) ? "0x01" : null
     },
   },
 }))

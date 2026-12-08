@@ -1,5 +1,5 @@
 import { Twox128 } from "@polkadot-api/substrate-bindings"
-import { getMlDsaCurveProfile, type KeypairCurve, MLDSA_ROTATING_PROFILE } from "@talismn/crypto"
+import { getBittensorPqCurve, type KeypairCurve } from "@talismn/crypto"
 import type { SignerPayloadJSON } from "@talismn/sapi"
 import { assert, type HexString, u8aConcat, u8aToHex } from "@talismn/util"
 
@@ -53,18 +53,18 @@ export const signSubstratePayload = async (
   }
 ): Promise<SignPjsPayloadResult> => {
   const metadataRpc = await getPayloadMetadataRpc(payload)
-  const mlDsaProfile = getMlDsaCurveProfile(curve)
-  if (mlDsaProfile === null) return signPjsPayload(metadataRpc, payload, secretKey, curve, options)
+  const pqCurve = getBittensorPqCurve(curve)
+  if (!pqCurve) return signPjsPayload(metadataRpc, payload, secretKey, curve, options)
 
   const chain = await chaindataProvider.getNetworkByGenesisHash(payload.genesisHash)
   assert(chain, `Chain not found for genesis hash ${payload.genesisHash}`)
   await assertHashedAccountsEnabled(chain.id)
-  const mlDsaGeneration =
-    mlDsaProfile === MLDSA_ROTATING_PROFILE
-      ? await getRotatingMlDsaGeneration(chain.id, payload, metadataRpc, options?.isShieldedInner)
+  const pqGeneration =
+    pqCurve.mode === "rotating"
+      ? await getRotatingKeyGeneration(chain.id, payload, metadataRpc, options?.isShieldedInner)
       : undefined
 
-  return signPjsPayload(metadataRpc, payload, secretKey, curve, { ...options, mlDsaGeneration })
+  return signPjsPayload(metadataRpc, payload, secretKey, curve, { ...options, pqGeneration })
 }
 
 const HASHED_ACCOUNTS_ENABLED_KEY = u8aToHex(
@@ -89,7 +89,7 @@ const assertHashedAccountsEnabled = async (chainId: string) => {
  * Each included transaction of a rotating account consumes one nonce and one key generation, and
  * the chain accepts only the stored generation, so the account can have one pending transaction.
  */
-const getRotatingMlDsaGeneration = async (
+const getRotatingKeyGeneration = async (
   chainId: string,
   payload: SignerPayloadJSON,
   metadataRpc: HexString,

@@ -1,5 +1,5 @@
 import type { EthNetworkId } from "@talismn/chaindata-provider"
-import { type Account, isAccountBittensorMlDsa } from "@talismn/keyring"
+import { type Account, isAccountBittensorPq } from "@talismn/keyring"
 import type { RpcTransactionRequest } from "viem"
 import { requestStore } from "../../libs/requests/store"
 import { chaindataProvider } from "../../rpcs/chaindata"
@@ -83,7 +83,7 @@ export const requestSubstrateSign = async (
   account: Account,
   port: Port
 ) => {
-  if (isAccountBittensorMlDsa(account)) await assertQuantumResistantRequestSupported(request)
+  if (isAccountBittensorPq(account)) await assertQuantumResistantRequestSupported(request)
 
   return requestStore.createRequest(
     {

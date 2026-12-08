@@ -319,6 +319,10 @@ function createPackageSourceAliases(): Alias[] {
       find: "@talismn/chaindata-provider",
       replacement: resolve(packagesDir, "chaindata-provider/src"),
     },
+    {
+      find: "@talismn/bittensor-falcon",
+      replacement: resolve(packagesDir, "bittensor-falcon/src"),
+    },
     { find: "@talismn/crypto", replacement: resolve(packagesDir, "crypto/src") },
     { find: "@talismn/icons", replacement: resolve(packagesDir, "icons/src") },
     { find: "@talismn/keyring", replacement: resolve(packagesDir, "keyring/src") },

@@ -1,12 +1,12 @@
 import { BITTENSOR_NETWORK_IDS } from "@core/domains/bittensor/constants"
-import { type Account, isAccountBittensorMlDsaRotating } from "@core/domains/keyring/exports"
+import { type Account, isAccountBittensorPqRotating } from "@core/domains/keyring/exports"
 import type { HexString } from "@talismn/util"
 import { queryOptions, useQueries, useQuery } from "@tanstack/react-query"
 import { api } from "@ui/api"
 import { useBittensorNetworkIds } from "@ui/state/bittensor"
 import { useMemo } from "react"
 
-import { getMlDsaRegistrationStorageKey } from "./registrationStorageKey"
+import { getBittensorPqRegistrationStorageKey } from "./registrationStorageKey"
 
 export type BittensorRegistration = "not-needed" | "registered" | "unregistered" | "unknown"
 
@@ -17,7 +17,7 @@ const isRegisteredQueryOptions = (networkId: string | null | undefined, address:
       if (!networkId || !address) return null
       const finalizedHead = await api.subSend<HexString>(networkId, "chain_getFinalizedHead", [])
       const registration = await api.subSend<HexString | null>(networkId, "state_getStorage", [
-        getMlDsaRegistrationStorageKey(address),
+        getBittensorPqRegistrationStorageKey(address),
         finalizedHead,
       ])
       return !!registration
@@ -39,7 +39,7 @@ export const useBittensorRegistration = (
   account: Account | null | undefined,
   networkId: string | null | undefined
 ): BittensorRegistration => {
-  const isRotating = isAccountBittensorMlDsaRotating(account)
+  const isRotating = isAccountBittensorPqRotating(account)
   const { data } = useQuery(
     isRegisteredQueryOptions(networkId, isRotating ? account.address : null)
   )
@@ -54,7 +54,7 @@ export const useUnregisteredRotatingAddresses = (
   networkIds: readonly string[] = BITTENSOR_NETWORK_IDS
 ) => {
   const rotatingAddresses = useMemo(
-    () => accounts.filter(isAccountBittensorMlDsaRotating).map((account) => account.address),
+    () => accounts.filter(isAccountBittensorPqRotating).map((account) => account.address),
     [accounts]
   )
   const results = useQueries({
@@ -78,7 +78,7 @@ export const useUnregisteredRotatingAddresses = (
 }
 
 export const useActiveNetworkRegistrations = (account: Account | null | undefined) => {
-  const isRotating = isAccountBittensorMlDsaRotating(account)
+  const isRotating = isAccountBittensorPqRotating(account)
   const networkIds = useBittensorNetworkIds()
   const results = useQueries({
     queries: networkIds.map((networkId) =>

@@ -67,7 +67,7 @@ const rejectSend: JsonRpcRequestSend = async (method) => {
 
 type TestScaleApiOptions = {
   send?: JsonRpcRequestSend
-  getMlDsaProfile?: SapiConnectorProps["getMlDsaProfile"]
+  getBittensorPqProfile?: SapiConnectorProps["getBittensorPqProfile"]
   hasCheckMetadataHash?: boolean
   hexMetadata?: `0x${string}`
 }
@@ -104,10 +104,10 @@ export const getTestScaleApi = (
 
 export const getTestChain = (
   chain: FixtureChain,
-  { send = rejectSend, getMlDsaProfile, ...options }: TestScaleApiOptions = {}
+  { send = rejectSend, getBittensorPqProfile, ...options }: TestScaleApiOptions = {}
 ): Chain => ({
   ...getTestScaleApi(chain, options).chain,
-  connector: getSapiConnector({ chainId: chain, send, getMlDsaProfile }),
+  connector: getSapiConnector({ chainId: chain, send, getBittensorPqProfile }),
 })
 
 export const getPolkadotV16Metadata = (): `0x${string}` =>

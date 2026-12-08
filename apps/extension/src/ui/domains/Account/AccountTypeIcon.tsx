@@ -1,5 +1,6 @@
 import type { Account } from "@core/domains/keyring/exports"
-import { getAccountSignetUrl, isAccountBittensorMlDsa } from "@core/domains/keyring/exports"
+import { getAccountSignetUrl, isAccountBittensorPq } from "@core/domains/keyring/exports"
+import { getBittensorPqCurve } from "@talismn/crypto"
 import {
   AtomIcon,
   EyeIcon,
@@ -27,10 +28,10 @@ export const AccountTypeIcon: FC<AccountTypeIconProps> = ({ account, showLinked,
     if (!account) return [undefined, undefined]
     const { type } = account
 
-    if (isAccountBittensorMlDsa(account))
+    if (isAccountBittensorPq(account))
       return [
         AtomIcon,
-        account.curve === "bittensor-mldsa65-rotating"
+        getBittensorPqCurve(account.curve)?.mode === "rotating"
           ? t("Quantum-resistant account, rotating keys (Bittensor only)")
           : t("Quantum-resistant account (Bittensor only)"),
       ]

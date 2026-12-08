@@ -1,25 +1,25 @@
 import { createV4Tx } from "@polkadot-api/signers-common"
 import { Blake2256 } from "@polkadot-api/substrate-bindings"
 import {
+  BITTENSOR_PQ_SCHEMES,
+  type BittensorPqCurveInfo,
+  type BittensorPqKey,
   blake2b256,
-  findFixedMlDsaKeyIndex,
-  getFixedMlDsaKey,
-  getMlDsaCurveProfile,
-  getRotatingMlDsaKey,
+  findFixedBittensorPqKeyIndex,
+  getBittensorPqCurve,
+  getFixedBittensorPqKey,
+  getRotatingBittensorPqKey,
   type KeypairCurve,
-  MLDSA_FIXED_PROFILE,
-  type MlDsaKey,
-  type MlDsaProfile,
   SIGNATURE_TYPE_PREFIX,
-  signMlDsaTransaction,
+  signBittensorPqTransaction,
   signSubstrate,
 } from "@talismn/crypto"
 import {
+  BITTENSOR_PQ_SIGNATURE_PLACEHOLDER,
   CUSTOM_SIGNED_EXTENSIONS,
-  createMlDsaTx,
+  createBittensorPqTx,
   getAddressBytes,
   getPjsTxHelper,
-  MLDSA_SIGNATURE_PLACEHOLDER,
   type SignerPayloadJSON,
 } from "@talismn/sapi"
 import {
@@ -100,18 +100,18 @@ export const signPjsPayload = async (
   options?: {
     /** chaindata override forcing the signature type prefix on/off (LAOS signing quirk) */
     hasExtrinsicSignatureTypePrefix?: boolean
-    mlDsaGeneration?: bigint
+    pqGeneration?: bigint
   }
 ): Promise<SignPjsPayloadResult> => {
   const parsed = getParsedMetadata(metadataRpc)
   const { txHelper, unifiedMetadata, hasSignatureTypePrefix } = parsed
   const { callData, extra, additionalSigned } = txHelper(payload)
 
-  const mlDsaProfile = getMlDsaCurveProfile(curve)
-  if (mlDsaProfile !== null) {
-    assert(acceptsMlDsaProfile(parsed, mlDsaProfile), MLDSA_UNSUPPORTED_RUNTIME_ERROR)
-    const key = getMlDsaSigningKey(secretKey, mlDsaProfile, options?.mlDsaGeneration)
-    return signMlDsaPayload(
+  const pqCurve = getBittensorPqCurve(curve)
+  if (pqCurve) {
+    assert(acceptsBittensorPqCurve(parsed, pqCurve), PQ_UNSUPPORTED_RUNTIME_ERROR)
+    const key = getBittensorPqSigningKey(secretKey, pqCurve, options?.pqGeneration)
+    return signBittensorPqPayload(
       key,
       getAddressBytes(payload.address),
       u8aConcat(callData, extra, additionalSigned),
@@ -149,57 +149,59 @@ export const signPjsPayload = async (
   }
 }
 
-const MLDSA_UNSUPPORTED_RUNTIME_ERROR = "This network does not accept quantum-resistant accounts"
-const MLDSA_SIGNER_MISMATCH_ERROR = "The key does not belong to the signing account"
+const PQ_UNSUPPORTED_RUNTIME_ERROR = "This network does not accept quantum-resistant accounts"
+const PQ_SIGNER_MISMATCH_ERROR = "The key does not belong to the signing account"
 
-const acceptsMlDsaProfile = (
+const acceptsBittensorPqCurve = (
   { builder, unifiedMetadata }: ParsedMetadata,
-  profile: MlDsaProfile
+  { scheme, profile }: BittensorPqCurveInfo
 ) => {
+  const { profilesConstant } = BITTENSOR_PQ_SCHEMES[scheme].runtime
   const declaresProfiles = unifiedMetadata.pallets
     .find(({ name }) => name === "HashedAccounts")
-    ?.constants.some(({ name }) => name === "MldsaAccountProfiles")
+    ?.constants.some(({ name }) => name === profilesConstant)
   if (!declaresProfiles) return false
 
   const profiles = getConstantValueFromMetadata<HexString>(
     { builder, unifiedMetadata },
     "HashedAccounts",
-    "MldsaAccountProfiles"
+    profilesConstant
   )
   return hexToU8a(profiles).includes(profile)
 }
 
-const getMlDsaSigningKey = (
+const getBittensorPqSigningKey = (
   master: Uint8Array,
-  profile: MlDsaProfile,
+  { mode, profile }: BittensorPqCurveInfo,
   generation: bigint | undefined
-): MlDsaKey => {
-  if (profile === MLDSA_FIXED_PROFILE)
-    return getFixedMlDsaKey(master, findFixedMlDsaKeyIndex(master))
+): BittensorPqKey => {
+  if (mode === "fixed")
+    return getFixedBittensorPqKey(profile, master, findFixedBittensorPqKeyIndex(profile, master))
   assert(generation !== undefined, "Missing the key generation of a rotating account")
-  return getRotatingMlDsaKey(master, generation)
+  return getRotatingBittensorPqKey(profile, master, generation)
 }
 
 /**
- * ML-DSA signs the whole payload, never its hash, and the extrinsic carries the proof in its signer
- * field. The signature field holds a fixed placeholder, so the extrinsic cannot be rebuilt from it.
+ * Post-quantum accounts sign the whole payload, never its hash, and the extrinsic carries the proof
+ * in its signer field. The signature field holds a fixed placeholder, so the extrinsic cannot be
+ * rebuilt from it.
  */
-const signMlDsaPayload = (
-  key: MlDsaKey,
+const signBittensorPqPayload = (
+  key: BittensorPqKey,
   signer: Uint8Array,
   payload: Uint8Array,
   extra: Uint8Array,
   callData: Uint8Array
 ): SignPjsPayloadResult => {
   try {
-    assert(u8aEq(key.accountId, signer), MLDSA_SIGNER_MISMATCH_ERROR)
-    const signedTransactionBytes = createMlDsaTx(
-      signMlDsaTransaction(key, payload),
+    assert(u8aEq(key.accountId, signer), PQ_SIGNER_MISMATCH_ERROR)
+    const signedTransactionBytes = createBittensorPqTx(
+      signBittensorPqTransaction(key, payload),
       extra,
       callData
     )
     return {
-      signature: u8aToHex(MLDSA_SIGNATURE_PLACEHOLDER),
+      signature: u8aToHex(BITTENSOR_PQ_SIGNATURE_PLACEHOLDER),
       signedTransaction: u8aToHex(signedTransactionBytes),
       signedTransactionBytes,
     }

@@ -5,7 +5,7 @@ import {
   encryptPjsKeystore,
   getPublicKeySolana,
   hex,
-  isMlDsaCurve,
+  isBittensorPqCurve,
   type KeypairCurve,
 } from "@talismn/crypto"
 import type { Account, AddAccountKeypairOptions } from "@talismn/keyring"
@@ -102,7 +102,7 @@ export default class AccountsHandler extends ExtensionHandler {
     const account = await keyringStore.getAccount(address)
     assert(account && account.type === "keypair", "Account not found")
     assert(
-      !isMlDsaCurve(account.curve),
+      !isBittensorPqCurve(account.curve),
       "Quantum-resistant accounts are backed up with their recovery phrase only"
     )
 

@@ -7,7 +7,7 @@ const ML_DSA_ACCOUNTS_PREFIX = mergeUint8([
   Twox128(new TextEncoder().encode("MlDsaAccounts")),
 ])
 
-export const getMlDsaRegistrationStorageKey = (address: string) => {
+export const getBittensorPqRegistrationStorageKey = (address: string) => {
   const [accountId] = decodeSs58Address(address)
   return toHex(mergeUint8([ML_DSA_ACCOUNTS_PREFIX, Blake2128Concat(accountId)])) as `0x${string}`
 }

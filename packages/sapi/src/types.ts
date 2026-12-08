@@ -1,4 +1,4 @@
-import type { MlDsaProfile } from "./helpers/mlDsa"
+import type { BittensorPqProfile } from "./helpers/bittensorPq"
 import type { SignerPayloadJSON } from "./pjsInterop"
 
 // biome-ignore lint/suspicious/noExplicitAny: legacy
@@ -18,8 +18,10 @@ export type JsonRpcRequestSend = (
 export type SapiConnectorProps = {
   chainId: string // indicational only, used for logs
   send: JsonRpcRequestSend
-  /** The ML-DSA profile of a wallet account that signs with a quantum-resistant key, else null */
-  getMlDsaProfile?: (address: string) => MlDsaProfile | null | Promise<MlDsaProfile | null>
+  /** The post-quantum profile of a wallet account that signs with a quantum-resistant key, else null */
+  getBittensorPqProfile?: (
+    address: string
+  ) => BittensorPqProfile | null | Promise<BittensorPqProfile | null>
   submit?: (
     payload: SignerPayloadJSON,
     signature?: `0x${string}`,

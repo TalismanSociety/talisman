@@ -40,7 +40,7 @@ describe("isAccountCompatibleWithNetwork", () => {
   })
 })
 
-const quantumResistant: Account = {
+const mlDsaAccount: Account = {
   type: "keypair",
   curve: "bittensor-mldsa65",
   address: "5Fuw396EmC877oPz39aopWXWdEwdJ3KkmYVzpWsDcPTsoy8d",
@@ -48,7 +48,18 @@ const quantumResistant: Account = {
   createdAt: 0,
 }
 
-describe("Bittensor ML-DSA accounts", () => {
+const falconAccount: Account = {
+  type: "keypair",
+  curve: "bittensor-falcon1024-rotating",
+  address: "5DG14D3g6n5gbhBvaUysEASNGzHKRhZc4748BzsvQRbbxcSy",
+  name: "Falcon",
+  createdAt: 0,
+}
+
+describe.each([
+  ["ML-DSA", mlDsaAccount],
+  ["Falcon", falconAccount],
+])("Bittensor %s accounts", (_, quantumResistant) => {
   it("are compatible with Bittensor networks only", () => {
     expect(isAccountCompatibleWithNetwork(dotNetwork("0x01", "bittensor"), quantumResistant)).toBe(
       true

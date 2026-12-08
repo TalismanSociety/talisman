@@ -8,6 +8,7 @@ import {
   type AccountPlatform,
   getAccountPlatformFromAddress,
   isAddressEqual,
+  isBittensorPqCurve,
   type KeypairCurve,
 } from "@talismn/crypto"
 import {
@@ -15,7 +16,7 @@ import {
   getAccountGenesisHash,
   isAccountAddressEthereum,
   isAccountAddressSs58,
-  isAccountBittensorMlDsa,
+  isAccountBittensorPq,
   isAccountLedgerPolkadotGeneric,
   isAccountPlatformEthereum,
   isAccountPlatformPolkadot,
@@ -128,6 +129,8 @@ export const getPublicAccounts = (
     )
 
 export const getDerivationPathForCurve = (curve: KeypairCurve, accountIndex?: number) => {
+  if (isBittensorPqCurve(curve)) return ""
+
   switch (curve) {
     case "ecdsa":
     case "ed25519":
@@ -136,10 +139,6 @@ export const getDerivationPathForCurve = (curve: KeypairCurve, accountIndex?: nu
 
     case "ethereum":
       return getEthDerivationPath(accountIndex)
-
-    case "bittensor-mldsa65":
-    case "bittensor-mldsa65-rotating":
-      return ""
 
     case "solana":
       return getSolDerivationPath(accountIndex ?? 0)
@@ -167,7 +166,7 @@ const isAccountCompatibleWithDotNetwork = (chain: DotNetwork, account: Account) 
   if (!isAccountPlatformPolkadot(account) && !isAccountPlatformEthereum(account)) return false
   // except ethereum ledger accounts which can't sign substrate payloads
   if (account.type === "ledger-ethereum") return false
-  if (isAccountBittensorMlDsa(account)) return isBittensorNetworkId(chain.id)
+  if (isAccountBittensorPq(account)) return isBittensorNetworkId(chain.id)
 
   // check if account is compatible with chain specifics
   const genesisHash = getAccountGenesisHash(account)

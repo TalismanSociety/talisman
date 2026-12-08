@@ -968,6 +968,9 @@ importers:
       '@scure/sr25519':
         specifier: 2.4.0
         version: 2.4.0
+      '@talismn/bittensor-falcon':
+        specifier: workspace:*
+        version: link:../bittensor-falcon
       bech32:
         specifier: 2.0.0
         version: 2.0.0

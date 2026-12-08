@@ -2,7 +2,7 @@ import { signerOf } from "@common/analytics/transactions"
 import { BITTENSOR_NETWORK_ID } from "@core/domains/bittensor/constants"
 import {
   type Account,
-  isAccountBittensorMlDsaRotating,
+  isAccountBittensorPqRotating,
   isAccountPlatformPolkadot,
 } from "@core/domains/keyring/exports"
 import { subNativeTokenId } from "@talismn/chaindata-provider"
@@ -29,7 +29,7 @@ type Step = "form" | "follow-up"
 const useBittensorRegisterWizardProvider = () => {
   const { args, isOpen } = useBittensorRegisterModal()
   const account = useAccountByAddress(args?.address)
-  const descriptor = isAccountBittensorMlDsaRotating(account) ? account.mlDsaDescriptor : null
+  const descriptor = isAccountBittensorPqRotating(account) ? account.mlDsaDescriptor : null
 
   const bittensorNetworkIds = useBittensorNetworkIds()
   const networkIds = useMemo(

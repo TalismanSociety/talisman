@@ -1,4 +1,4 @@
-import { getAccountMlDsaProfile } from "@core/domains/keyring/exports"
+import { getAccountBittensorPqProfile } from "@core/domains/keyring/exports"
 import { normalizeAddress } from "@talismn/crypto"
 import type { SapiConnectorProps } from "@talismn/sapi"
 import { api } from "@ui/api"
@@ -10,8 +10,8 @@ export const getWalletSapiConnector = (chainId: string): SapiConnectorProps => (
   send: (...args) => api.subSend(chainId, ...args),
   submit: api.subSubmit,
   submitWithBittensorMevShield: api.subSubmitWithBittensorMevShield,
-  getMlDsaProfile: async (address) => {
+  getBittensorPqProfile: async (address) => {
     const accounts = await firstValueFrom(accountsMap$)
-    return getAccountMlDsaProfile(accounts[normalizeAddress(address)])
+    return getAccountBittensorPqProfile(accounts[normalizeAddress(address)])
   },
 })

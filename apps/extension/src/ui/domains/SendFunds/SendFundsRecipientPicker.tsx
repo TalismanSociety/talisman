@@ -4,11 +4,7 @@ import {
   isAddressCompatibleWithNetwork,
 } from "@core/domains/accounts/helpers"
 import { isBittensorNetworkId } from "@core/domains/bittensor/exports"
-import {
-  type Account,
-  type AccountType,
-  isAccountBittensorMlDsa,
-} from "@core/domains/keyring/exports"
+import { type Account, type AccountType, isAccountBittensorPq } from "@core/domains/keyring/exports"
 import {
   type DotNetwork,
   getNetworkGenesisHash,
@@ -221,7 +217,7 @@ export const SendFundsRecipientPicker = () => {
       isAddressCompatibleWithNetwork(network, address) &&
       !allAccounts.some(
         (account) =>
-          isAccountBittensorMlDsa(account) &&
+          isAccountBittensorPq(account) &&
           isAddressEqual(account.address, address) &&
           !isAccountCompatibleWithNetwork(network, account)
       )

@@ -1,6 +1,6 @@
 import type { Account } from "@core/domains/keyring/exports"
 import {
-  isAccountBittensorMlDsa,
+  isAccountBittensorPq,
   isAccountOfType,
   isAccountPlatformEthereum,
   isAccountPlatformPolkadot,
@@ -29,7 +29,7 @@ const [useAccountExportOpenClose] = createGlobalOpenClose<Account | null>()
 
 const canExportAccountFunc = (account?: Account | null) =>
   isAccountOfType(account, "keypair") &&
-  !isAccountBittensorMlDsa(account) &&
+  !isAccountBittensorPq(account) &&
   (isAccountPlatformPolkadot(account) || isAccountPlatformEthereum(account))
 
 export const useAccountExportModal = () => {

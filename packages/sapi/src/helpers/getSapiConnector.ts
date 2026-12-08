@@ -7,11 +7,12 @@ export const getSapiConnector = ({
   send,
   submit,
   submitWithBittensorMevShield,
-  getMlDsaProfile,
+  getBittensorPqProfile,
 }: SapiConnectorProps): SapiConnector => ({
   chainId,
   send,
-  getMlDsaProfile: async (address) => (getMlDsaProfile ? getMlDsaProfile(address) : null),
+  getBittensorPqProfile: async (address) =>
+    getBittensorPqProfile ? getBittensorPqProfile(address) : null,
   submit: (...args) => {
     if (submit) return submit(...args)
     throw new Error("submit handler not provided")

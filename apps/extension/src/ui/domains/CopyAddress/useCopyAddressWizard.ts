@@ -2,7 +2,7 @@ import { addressFormatOf, copiedNetworkId } from "@common/analytics/funds"
 import { log } from "@common/log"
 import { isAccountCompatibleWithNetwork } from "@core/domains/accounts/helpers"
 import type { Account } from "@core/domains/keyring/exports"
-import { getAccountGenesisHash, isAccountBittensorMlDsa } from "@core/domains/keyring/exports"
+import { getAccountGenesisHash, isAccountBittensorPq } from "@core/domains/keyring/exports"
 import type { Address } from "@core/types/base"
 import {
   type DotNetwork,
@@ -192,7 +192,7 @@ const useCopyAddressWizardProvider = ({ inputs }: { inputs: CopyAddressWizardInp
         setStateAndUpdateRoute({ address, networkId: chainId })
       } else if (
         state.networkId === null &&
-        isAccountBittensorMlDsa(accounts.find((a) => isAddressEqual(a.address, address)))
+        isAccountBittensorPq(accounts.find((a) => isAddressEqual(a.address, address)))
       )
         setStateAndUpdateRoute({ address, networkId: undefined })
       else setStateAndUpdateRoute({ address })

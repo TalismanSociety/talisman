@@ -1,7 +1,7 @@
 import {
   base58,
   deriveKeypair,
-  encodeMlDsaReceivingAddress,
+  encodeBittensorPqReceivingAddress,
   entropyToSeed,
   hex,
   type KeypairCurve,
@@ -178,9 +178,40 @@ describe("keyring", () => {
       throw new Error("keypair expected")
     expect(account.mlDsaDescriptor).toMatch(/^0x0204[0-9a-f]{128}$/)
     expect(() =>
-      encodeMlDsaReceivingAddress(hex.decode(account.mlDsaDescriptor!.slice(2)))
+      encodeBittensorPqReceivingAddress(hex.decode(account.mlDsaDescriptor!.slice(2)))
     ).not.toThrow()
     expect(standard.mlDsaDescriptor).toBeUndefined()
+  })
+
+  it("rotating Falcon accounts keep their descriptor, fixed ones have none", async () => {
+    const keyring = Keyring.create()
+    const rotating = await keyring.addAccountDerive(
+      {
+        type: "new-mnemonic",
+        name: "rotating",
+        mnemonicName: "quantum",
+        mnemonic: MLDSA_MNEMONIC,
+        confirmed: true,
+        curve: "bittensor-falcon1024-rotating",
+        derivationPath: "",
+      },
+      VALID_PASSWORD
+    )
+    const fixed = await keyring.addAccountDerive(
+      {
+        type: "existing-mnemonic",
+        mnemonicId: keyring.getMnemonics()[0]!.id,
+        name: "fixed",
+        curve: "bittensor-falcon512",
+        derivationPath: "",
+      },
+      VALID_PASSWORD
+    )
+
+    if (rotating.type !== "keypair" || fixed.type !== "keypair") throw new Error("keypair expected")
+    expect(rotating.mlDsaDescriptor).toMatch(/^0x0208[0-9a-f]{128}$/)
+    expect(fixed.mlDsaDescriptor).toBeUndefined()
+    expect(fixed.address).not.toBe(rotating.address)
   })
 
   it("can export", async () => {

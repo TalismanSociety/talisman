@@ -3,9 +3,9 @@ import { getPjsTxHelper } from "@polkadot-api/tx-utils"
 import { CUSTOM_SIGNED_EXTENSIONS } from "../customSignedExtensions"
 import log from "../log"
 import type { SignerPayloadJSON } from "../pjsInterop"
+import { createBittensorPqTx, getBittensorPqFeeEstimateProof } from "./bittensorPq"
 import { getExtrinsicDispatchInfo } from "./getExtrinsicDispatchInfo"
 import { getRuntimeCallResult } from "./getRuntimeCallResult"
-import { createMlDsaTx, getMlDsaFeeEstimateProof } from "./mlDsa"
 import { getAddressBytes, isEthereumAddress } from "./papi"
 import type { Chain } from "./types"
 
@@ -24,9 +24,13 @@ export const getFakeSignedTransaction = async (chain: Chain, payload: SignerPayl
   const { callData, extra } = getPjsTxHelper(chain.hexMetadata, CUSTOM_SIGNED_EXTENSIONS)(payload)
   const accountBytes = getAddressBytes(payload.address)
 
-  const mlDsaProfile = await chain.connector.getMlDsaProfile(payload.address)
-  if (mlDsaProfile)
-    return createMlDsaTx(getMlDsaFeeEstimateProof(accountBytes, mlDsaProfile), extra, callData)
+  const pqProfile = await chain.connector.getBittensorPqProfile(payload.address)
+  if (pqProfile)
+    return createBittensorPqTx(
+      getBittensorPqFeeEstimateProof(accountBytes, pqProfile),
+      extra,
+      callData
+    )
 
   const fakeSignature = isEthereumAddress(payload.address)
     ? new Uint8Array(65) // AccountId20 chains: raw 65-byte signature, no MultiSignature prefix

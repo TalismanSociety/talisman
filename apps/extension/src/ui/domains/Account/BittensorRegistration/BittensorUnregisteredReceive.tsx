@@ -1,5 +1,5 @@
-import { type Account, isAccountBittensorMlDsaRotating } from "@core/domains/keyring/exports"
-import { encodeMlDsaReceivingAddress, hex } from "@talismn/crypto"
+import { type Account, isAccountBittensorPqRotating } from "@core/domains/keyring/exports"
+import { encodeBittensorPqReceivingAddress, hex } from "@talismn/crypto"
 import { CopyIcon } from "@talismn/icons"
 import { Button } from "@ui/components/Button"
 import { useOpenClose } from "@ui/hooks/useOpenClose"
@@ -13,7 +13,7 @@ import type { BittensorRegistration } from "./useBittensorRegistration"
 const ReceivingAddress: FC<{ descriptor: `0x${string}` }> = ({ descriptor }) => {
   const { t } = useTranslation()
   const receivingAddress = useMemo(
-    () => encodeMlDsaReceivingAddress(hex.decode(descriptor.slice(2))),
+    () => encodeBittensorPqReceivingAddress(hex.decode(descriptor.slice(2))),
     [descriptor]
   )
 
@@ -43,7 +43,7 @@ export const BittensorUnregisteredReceive: FC<{
   const { open } = useBittensorRegisterModal()
   const receivingAddress = useOpenClose()
 
-  if (!isAccountBittensorMlDsaRotating(account)) return null
+  if (!isAccountBittensorPqRotating(account)) return null
 
   if (registration === "unknown")
     return (

@@ -1,10 +1,5 @@
 import { base58, hex } from "@scure/base"
-import {
-  deriveFixedMlDsaKeypair,
-  deriveRotatingMlDsaKeypair,
-  getFixedMlDsaAccountId,
-  getRotatingMlDsaAccountId,
-} from "../mldsa"
+import { deriveBittensorPqKeypair, getBittensorPqAccountIdFromMaster } from "../bittensorPq"
 import { entropyToSeed, getDevSeed, mnemonicToEntropy } from "../mnemonic"
 import type { AccountPlatform, KeypairCurve } from "../types"
 import { deriveEcdsa, getPublicKeyEcdsa } from "./deriveEcdsa"
@@ -29,9 +24,12 @@ export const deriveKeypair = (seed: Uint8Array, derivationPath: string, curve: K
     case "solana":
       return deriveSolana(seed, derivationPath)
     case "bittensor-mldsa65":
-      return deriveFixedMlDsaKeypair(seed, derivationPath)
     case "bittensor-mldsa65-rotating":
-      return deriveRotatingMlDsaKeypair(seed, derivationPath)
+    case "bittensor-falcon512":
+    case "bittensor-falcon512-rotating":
+    case "bittensor-falcon1024":
+    case "bittensor-falcon1024-rotating":
+      return deriveBittensorPqKeypair(curve, seed, derivationPath)
   }
 }
 
@@ -51,9 +49,12 @@ export const getPublicKeyFromSecret = (secretKey: Uint8Array, curve: KeypairCurv
     case "solana":
       return getPublicKeySolana(secretKey)
     case "bittensor-mldsa65":
-      return getFixedMlDsaAccountId(secretKey)
     case "bittensor-mldsa65-rotating":
-      return getRotatingMlDsaAccountId(secretKey)
+    case "bittensor-falcon512":
+    case "bittensor-falcon512-rotating":
+    case "bittensor-falcon1024":
+    case "bittensor-falcon1024-rotating":
+      return getBittensorPqAccountIdFromMaster(curve, secretKey)
   }
 }
 

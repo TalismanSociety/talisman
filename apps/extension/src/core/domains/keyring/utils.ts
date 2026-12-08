@@ -1,5 +1,5 @@
 import { log } from "@common/log"
-import { isMlDsaCurve, type KeypairCurve } from "@talismn/crypto"
+import { isBittensorPqCurve, type KeypairCurve } from "@talismn/crypto"
 import { Err, Ok, type Result } from "ts-results"
 import { getDerivationPathForCurve } from "../accounts/helpers"
 import { reportError } from "../analytics/errorReporting"
@@ -27,7 +27,7 @@ export const getNextDerivationPathForMnemonicId = async (
     const password = await passwordStore.getPassword()
     if (!password) throw new Error("Not logged in")
 
-    if (isMlDsaCurve(curve)) return Ok("")
+    if (isBittensorPqCurve(curve)) return Ok("")
 
     const allAccounts = await keyringStore.getAccounts()
     const allAddresses = allAccounts.map(({ address }) => address)

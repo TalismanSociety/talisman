@@ -7,29 +7,30 @@ import { encodeAddressSs58 } from "../address/encoding/ss58"
 import { addressFromMnemonic, deriveKeypair } from "../derivation"
 import { entropyToSeed, mnemonicToEntropy } from "../mnemonic"
 import {
-  decodeMlDsaReceivingAddress,
+  type BittensorPqKey,
+  decodeBittensorPqReceivingAddress,
   decodeReceivingAddress,
-  deriveMlDsaKeySeed,
-  encodeMlDsaReceivingAddress,
-  findFixedMlDsaKeyIndex,
-  getFixedMlDsaAccountId,
-  getFixedMlDsaKey,
-  getMlDsaCommitment,
-  getMlDsaDescriptor,
-  getRotatingMlDsaAccountId,
-  getRotatingMlDsaDescriptor,
-  getRotatingMlDsaKey,
-  isMlDsaMnemonic,
-  MLDSA_COMMITMENT_LENGTH,
-  MLDSA_FIXED_PROFILE,
-  MLDSA_HEADER_LENGTH,
-  MLDSA_PUBLIC_KEY_LENGTH,
-  MLDSA_ROTATING_PROFILE,
-  MLDSA_SIGNER_ADDRESS_LENGTH,
-  type MlDsaKey,
-  signMlDsaTransaction,
-  verifyMlDsaTransaction,
+  deriveBittensorPqKeySeed,
+  encodeBittensorPqReceivingAddress,
+  findFixedBittensorPqKeyIndex,
+  getBittensorPqCommitment,
+  getBittensorPqDescriptor,
+  getFixedBittensorPqAccountId,
+  getFixedBittensorPqKey,
+  getRotatingBittensorPqAccountId,
+  getRotatingBittensorPqDescriptor,
+  getRotatingBittensorPqKey,
+  isBittensorPqMnemonic,
+  signBittensorPqTransaction,
+  verifyBittensorPqTransaction,
 } from "."
+
+const MLDSA_FIXED_PROFILE = 5
+const MLDSA_ROTATING_PROFILE = 4
+const MLDSA_SIGNER_ADDRESS_LENGTH = 5367
+const MLDSA_HEADER_LENGTH = 2058
+const MLDSA_PUBLIC_KEY_LENGTH = 1952
+const MLDSA_COMMITMENT_LENGTH = 64
 
 // Vectors from Bittensor's reference implementation (subtensor v498):
 // sdk/bittensor-core/src/keys/mldsa.rs and docs/design/ml-dsa-accounts-spec.md
@@ -54,20 +55,20 @@ it.each([CURVE, ROTATING_CURVE] as const)(
 
 describe("fixed ML-DSA-65 accounts", () => {
   it("derives key seeds with the reference HKDF", () => {
-    expect(hex.encode(deriveMlDsaKeySeed(REFERENCE_MASTER, MLDSA_FIXED_PROFILE, 0))).toBe(
+    expect(hex.encode(deriveBittensorPqKeySeed(REFERENCE_MASTER, MLDSA_FIXED_PROFILE, 0))).toBe(
       "753832bab3583b97195c3878523e70d03a5695675a62c6527a004ef1957cb736"
     )
   })
 
   it("derives the reference account, skipping keys whose account id is a curve point", () => {
-    const index = findFixedMlDsaKeyIndex(REFERENCE_MASTER)
-    const key = getFixedMlDsaKey(REFERENCE_MASTER, index)
+    const index = findFixedBittensorPqKeyIndex(MLDSA_FIXED_PROFILE, REFERENCE_MASTER)
+    const key = getFixedBittensorPqKey(MLDSA_FIXED_PROFILE, REFERENCE_MASTER, index)
 
     expect(index).toBe(3)
     expect(hex.encode(key.accountId)).toBe(
       "aa4018475de4922453c911cc9b469f6c5b0c85135e77a3db98d8f6fe325064ef"
     )
-    expect(hex.encode(getMlDsaDescriptor(key.profile, key.nextCommitment))).toBe(
+    expect(hex.encode(getBittensorPqDescriptor(key.profile, key.nextCommitment))).toBe(
       "020553f8916ec9b0b73b929d66357198a2ca70b33070e3b740e00c35cfb310c1c03e7c6ec79aaa8fad9714f94504759de1bbe3bf504f81725e0c348466b05996f49b"
     )
     expect(encodeAddressSs58(key.accountId)).toBe(
@@ -94,71 +95,83 @@ describe("fixed ML-DSA-65 accounts", () => {
 
   it("rejects a master seed that is not 32 bytes", () => {
     for (const length of [0, 16, 64])
-      expect(() => getFixedMlDsaAccountId(new Uint8Array(length))).toThrow("32 bytes")
+      expect(() =>
+        getFixedBittensorPqAccountId(MLDSA_FIXED_PROFILE, new Uint8Array(length))
+      ).toThrow("32 bytes")
   })
 
   it("accepts 24-word phrases only", async () => {
-    expect(isMlDsaMnemonic(ABANDON_ART)).toBe(true)
-    expect(isMlDsaMnemonic(ABANDON_ABOUT)).toBe(false)
+    expect(isBittensorPqMnemonic(ABANDON_ART)).toBe(true)
+    expect(isBittensorPqMnemonic(ABANDON_ABOUT)).toBe(false)
     await expect(addressFromMnemonic(ABANDON_ABOUT, "", CURVE)).rejects.toThrow("24-word")
   })
 
   it("signs a payload into a proof that verifies only for that payload", () => {
-    const key = getFixedMlDsaKey(REFERENCE_MASTER, 3)
+    const key = getFixedBittensorPqKey(MLDSA_FIXED_PROFILE, REFERENCE_MASTER, 3)
     const payload = new Uint8Array(300).fill(1)
 
-    const proof = signMlDsaTransaction(key, payload)
+    const proof = signBittensorPqTransaction(key, payload)
 
     expect(proof.length).toBe(MLDSA_SIGNER_ADDRESS_LENGTH)
     expect(proof.subarray(0, 32)).toEqual(key.accountId)
-    expect(verifyMlDsaTransaction(proof, payload)).toBe(true)
-    expect(verifyMlDsaTransaction(proof, new Uint8Array(300))).toBe(false)
+    expect(verifyBittensorPqTransaction(proof, payload)).toBe(true)
+    expect(verifyBittensorPqTransaction(proof, new Uint8Array(300))).toBe(false)
   })
 
-  it.each<[string, Partial<MlDsaKey>]>([
-    ["another account id", { accountId: getFixedMlDsaAccountId(new Uint8Array(32).fill(8)) }],
+  it.each<[string, Partial<BittensorPqKey>]>([
+    [
+      "another account id",
+      {
+        accountId: getFixedBittensorPqAccountId(MLDSA_FIXED_PROFILE, new Uint8Array(32).fill(8)),
+      },
+    ],
     ["a later generation", { generation: 1n }],
   ])("rejects a proof whose header claims %s", (_, claim) => {
-    const key = getFixedMlDsaKey(REFERENCE_MASTER, 3)
+    const key = getFixedBittensorPqKey(MLDSA_FIXED_PROFILE, REFERENCE_MASTER, 3)
     const payload = new Uint8Array(300).fill(1)
 
-    const proof = signMlDsaTransaction({ ...key, ...claim }, payload)
+    const proof = signBittensorPqTransaction({ ...key, ...claim }, payload)
 
-    expect(verifyMlDsaTransaction(proof, payload)).toBe(false)
+    expect(verifyBittensorPqTransaction(proof, payload)).toBe(false)
   })
 
   it.each([0, 1, 2])(
     "rejects a proof from skipped key %i, whose account id is a curve point",
     (index) => {
-      const key = getFixedMlDsaKey(REFERENCE_MASTER, index)
+      const key = getFixedBittensorPqKey(MLDSA_FIXED_PROFILE, REFERENCE_MASTER, index)
       const payload = new Uint8Array(300).fill(1)
 
-      const proof = signMlDsaTransaction(key, payload)
+      const proof = signBittensorPqTransaction(key, payload)
 
-      expect(verifyMlDsaTransaction(proof, payload)).toBe(false)
+      expect(verifyBittensorPqTransaction(proof, payload)).toBe(false)
     }
   )
 })
 
 describe("rotating ML-DSA-65 accounts", () => {
   it("derives each generation's key seed with the reference HKDF", () => {
-    expect(hex.encode(deriveMlDsaKeySeed(REFERENCE_MASTER, MLDSA_ROTATING_PROFILE, 0))).toBe(
+    expect(hex.encode(deriveBittensorPqKeySeed(REFERENCE_MASTER, MLDSA_ROTATING_PROFILE, 0))).toBe(
       "ee5932d8d7f72ace8a35e6a7adaf0ddc3f247fb361e4a5002653af9fbc30675d"
     )
-    expect(hex.encode(deriveMlDsaKeySeed(REFERENCE_MASTER, MLDSA_ROTATING_PROFILE, 41n))).toBe(
-      "226f863895c02488668a98d3bddf3796368b9616de8cea8143c65a9ee92ca379"
-    )
+    expect(
+      hex.encode(deriveBittensorPqKeySeed(REFERENCE_MASTER, MLDSA_ROTATING_PROFILE, 41n))
+    ).toBe("226f863895c02488668a98d3bddf3796368b9616de8cea8143c65a9ee92ca379")
   })
 
   it("keeps one account across generations, each key committing to the next", () => {
-    const first = getRotatingMlDsaKey(REFERENCE_MASTER, 0n)
-    const second = getRotatingMlDsaKey(REFERENCE_MASTER, 1n)
+    const first = getRotatingBittensorPqKey(MLDSA_ROTATING_PROFILE, REFERENCE_MASTER, 0n)
+    const second = getRotatingBittensorPqKey(MLDSA_ROTATING_PROFILE, REFERENCE_MASTER, 1n)
 
     expect(second.accountId).toEqual(first.accountId)
     expect(second.publicKey).not.toEqual(first.publicKey)
-    expect(first.nextCommitment).toEqual(getMlDsaCommitment(second.publicKey))
-    expect(getRotatingMlDsaDescriptor(REFERENCE_MASTER)).toEqual(
-      getMlDsaDescriptor(MLDSA_ROTATING_PROFILE, getMlDsaCommitment(first.publicKey))
+    expect(first.nextCommitment).toEqual(
+      getBittensorPqCommitment(MLDSA_ROTATING_PROFILE, second.publicKey)
+    )
+    expect(getRotatingBittensorPqDescriptor(MLDSA_ROTATING_PROFILE, REFERENCE_MASTER)).toEqual(
+      getBittensorPqDescriptor(
+        MLDSA_ROTATING_PROFILE,
+        getBittensorPqCommitment(MLDSA_ROTATING_PROFILE, first.publicKey)
+      )
     )
   })
 
@@ -169,10 +182,10 @@ describe("rotating ML-DSA-65 accounts", () => {
   })
 
   it("signs with the key the previous generation committed to, committing to the next", () => {
-    const key = getRotatingMlDsaKey(REFERENCE_MASTER, 41n)
+    const key = getRotatingBittensorPqKey(MLDSA_ROTATING_PROFILE, REFERENCE_MASTER, 41n)
     const payload = new Uint8Array(300).fill(1)
 
-    const proof = signMlDsaTransaction(key, payload)
+    const proof = signBittensorPqTransaction(key, payload)
     const header = proof.subarray(0, MLDSA_HEADER_LENGTH)
     const publicKey = header.subarray(42, 42 + MLDSA_PUBLIC_KEY_LENGTH)
     const verifies = (signed: Uint8Array) =>
@@ -183,36 +196,43 @@ describe("rotating ML-DSA-65 accounts", () => {
         { context: utf8ToBytes("bittensor/ms/v2/tx") }
       )
 
-    expect(getMlDsaCommitment(publicKey)).toEqual(
-      getRotatingMlDsaKey(REFERENCE_MASTER, 40n).nextCommitment
+    expect(getBittensorPqCommitment(MLDSA_ROTATING_PROFILE, publicKey)).toEqual(
+      getRotatingBittensorPqKey(MLDSA_ROTATING_PROFILE, REFERENCE_MASTER, 40n).nextCommitment
     )
     expect(header.subarray(-MLDSA_COMMITMENT_LENGTH)).toEqual(
-      getMlDsaCommitment(getRotatingMlDsaKey(REFERENCE_MASTER, 42n).publicKey)
+      getBittensorPqCommitment(
+        MLDSA_ROTATING_PROFILE,
+        getRotatingBittensorPqKey(MLDSA_ROTATING_PROFILE, REFERENCE_MASTER, 42n).publicKey
+      )
     )
     expect(verifies(payload)).toBe(true)
     expect(verifies(new Uint8Array(300))).toBe(false)
   })
 
-  it("is refused by verifyMlDsaTransaction, which checks standard accounts only", () => {
-    const key = getRotatingMlDsaKey(REFERENCE_MASTER, 41n)
+  it("is refused by verifyBittensorPqTransaction, which checks standard accounts only", () => {
+    const key = getRotatingBittensorPqKey(MLDSA_ROTATING_PROFILE, REFERENCE_MASTER, 41n)
     const payload = new Uint8Array(300).fill(1)
 
-    expect(verifyMlDsaTransaction(signMlDsaTransaction(key, payload), payload)).toBe(false)
+    expect(verifyBittensorPqTransaction(signBittensorPqTransaction(key, payload), payload)).toBe(
+      false
+    )
   })
 
   it("round-trips its receiving address, and rejects a damaged one", () => {
-    const descriptor = getRotatingMlDsaDescriptor(REFERENCE_MASTER)
-    const address = encodeMlDsaReceivingAddress(descriptor)
+    const descriptor = getRotatingBittensorPqDescriptor(MLDSA_ROTATING_PROFILE, REFERENCE_MASTER)
+    const address = encodeBittensorPqReceivingAddress(descriptor)
 
     // checked against Python's hashlib.blake2b and base64.urlsafe_b64encode
     expect(address).toBe(
       "tao_AgSeNH6Y7IkHzkYGHXi0UPxzOp04v6qqEWkevEj0_ErpBpOdYqTiKb9wNNCaY4eBvXK8fkJ9ZsU-pHRMvQ7uOp4PyrkSfv1Nor8"
     )
-    expect(decodeMlDsaReceivingAddress(address)).toEqual(descriptor)
+    expect(decodeBittensorPqReceivingAddress(address)).toEqual(descriptor)
     const damaged = `${address.slice(0, 50)}${address[50] === "A" ? "B" : "A"}${address.slice(51)}`
-    expect(() => decodeMlDsaReceivingAddress(damaged)).toThrow()
+    expect(() => decodeBittensorPqReceivingAddress(damaged)).toThrow()
     expect(() =>
-      encodeMlDsaReceivingAddress(getMlDsaDescriptor(MLDSA_FIXED_PROFILE, descriptor.subarray(2)))
+      encodeBittensorPqReceivingAddress(
+        getBittensorPqDescriptor(MLDSA_FIXED_PROFILE, descriptor.subarray(2))
+      )
     ).toThrow()
   })
 })
@@ -233,12 +253,16 @@ describe("receiving addresses", () => {
   })
 
   it("decodes a rotating quantum-resistant account's address to its account", () => {
-    const address = encodeMlDsaReceivingAddress(getRotatingMlDsaDescriptor(REFERENCE_MASTER))
+    const address = encodeBittensorPqReceivingAddress(
+      getRotatingBittensorPqDescriptor(MLDSA_ROTATING_PROFILE, REFERENCE_MASTER)
+    )
 
     const { kind, accountId } = decodeReceivingAddress(address)
 
-    expect(kind).toBe("mldsa")
-    expect(accountId).toEqual(getRotatingMlDsaAccountId(REFERENCE_MASTER))
+    expect(kind).toBe("pq")
+    expect(accountId).toEqual(
+      getRotatingBittensorPqAccountId(MLDSA_ROTATING_PROFILE, REFERENCE_MASTER)
+    )
   })
 
   it("rejects a damaged hashed address", () => {

@@ -2,12 +2,17 @@ import { readFileSync } from "node:fs"
 import path from "node:path"
 import { gunzipSync } from "node:zlib"
 
-import { type KeypairCurve, verifyMlDsaTransaction } from "@talismn/crypto"
 import {
+  encodeAddressSs58,
+  getFixedBittensorPqAccountId,
+  type KeypairCurve,
+  verifyBittensorPqTransaction,
+} from "@talismn/crypto"
+import {
+  BITTENSOR_PQ_SIGNATURE_PLACEHOLDER,
   CUSTOM_SIGNED_EXTENSIONS,
+  getBittensorPqProofLength,
   getPjsTxHelper,
-  MLDSA_PROOF_LENGTH,
-  MLDSA_SIGNATURE_PLACEHOLDER,
 } from "@talismn/sapi"
 import { assert, hexToU8a, u8aConcat, u8aToHex } from "@talismn/util"
 import { describe, expect, it } from "vitest"
@@ -87,7 +92,7 @@ describe("signPjsPayload (Bittensor ML-DSA-65)", () => {
     "0xaa4018475de4922453c911cc9b469f6c5b0c85135e77a3db98d8f6fe325064ef"
   )
   const PROOF_START = 6
-  const PROOF_END = PROOF_START + MLDSA_PROOF_LENGTH
+  const PROOF_END = PROOF_START + getBittensorPqProofLength(5)
 
   it("puts a proof of the account over the whole unhashed payload in the signer field", async () => {
     const result = await signPjsPayload(metadata, masterTransfer, master, "bittensor-mldsa65")
@@ -104,8 +109,10 @@ describe("signPjsPayload (Bittensor ML-DSA-65)", () => {
     expect(signed.subarray(0, PROOF_START)).toEqual(reference.subarray(0, PROOF_START))
     expect(signed.subarray(PROOF_END)).toEqual(reference.subarray(PROOF_END))
     expect(proof.subarray(0, 32)).toEqual(masterAccountId)
-    expect(verifyMlDsaTransaction(proof, u8aConcat(callData, extra, additionalSigned))).toBe(true)
-    expect(result.signature).toBe(u8aToHex(MLDSA_SIGNATURE_PLACEHOLDER))
+    expect(verifyBittensorPqTransaction(proof, u8aConcat(callData, extra, additionalSigned))).toBe(
+      true
+    )
+    expect(result.signature).toBe(u8aToHex(BITTENSOR_PQ_SIGNATURE_PLACEHOLDER))
     expect(result.signedTransaction).toBe(u8aToHex(signed))
   })
 
@@ -122,5 +129,28 @@ describe("signPjsPayload (Bittensor ML-DSA-65)", () => {
     await expect(
       signPjsPayload(METADATA.polkadot, polkadotTransfer.payload, master, "bittensor-mldsa65")
     ).rejects.toThrow("This network does not accept quantum-resistant accounts")
+  })
+
+  it("frames a Falcon-512 proof the same way, sized for its profile", async () => {
+    const falconTransfer = {
+      ...otherAccountTransfer.payload,
+      address: encodeAddressSs58(getFixedBittensorPqAccountId(7, master)),
+    }
+    const result = await signPjsPayload(metadata, falconTransfer, master, "bittensor-falcon512")
+
+    const proofEnd = PROOF_START + getBittensorPqProofLength(7)
+    const proof = result.signedTransactionBytes.subarray(PROOF_START, proofEnd)
+    const { callData, extra, additionalSigned } = getPjsTxHelper(
+      metadata,
+      CUSTOM_SIGNED_EXTENSIONS
+    )(falconTransfer)
+
+    expect(proof[33]).toBe(7)
+    expect(verifyBittensorPqTransaction(proof, u8aConcat(callData, extra, additionalSigned))).toBe(
+      true
+    )
+    expect(result.signedTransactionBytes.subarray(proofEnd, proofEnd + 65)).toEqual(
+      BITTENSOR_PQ_SIGNATURE_PLACEHOLDER
+    )
   })
 })

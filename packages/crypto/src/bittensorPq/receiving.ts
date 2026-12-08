@@ -1,7 +1,7 @@
 import { blake2b } from "@noble/hashes/blake2.js"
 import { base64urlnopad } from "@scure/base"
 
-import { MLDSA_ROTATING_PROFILE } from "./curves"
+import { getBittensorPqCurveByProfile } from "./curves"
 
 const PREFIX = "tao_"
 const RECEIVING_DOMAIN = new TextEncoder().encode("bittensor/ms/v2/receiving")
@@ -16,19 +16,19 @@ const checksum = (descriptor: Uint8Array) =>
     CHECKSUM_LENGTH
   )
 
-const isRotatingMlDsaDescriptor = (descriptor: Uint8Array) =>
+const isRotatingBittensorPqDescriptor = (descriptor: Uint8Array) =>
   descriptor.length === DESCRIPTOR_LENGTH &&
   descriptor[0] === DESCRIPTOR_VERSION &&
-  descriptor[1] === MLDSA_ROTATING_PROFILE &&
+  getBittensorPqCurveByProfile(descriptor[1] ?? 0)?.mode === "rotating" &&
   descriptor.subarray(2).some((byte) => byte !== 0)
 
-export const encodeMlDsaReceivingAddress = (descriptor: Uint8Array) => {
-  if (!isRotatingMlDsaDescriptor(descriptor))
+export const encodeBittensorPqReceivingAddress = (descriptor: Uint8Array) => {
+  if (!isRotatingBittensorPqDescriptor(descriptor))
     throw new Error("Not a rotating quantum-resistant account descriptor")
   return `${PREFIX}${base64urlnopad.encode(Uint8Array.from([...descriptor, ...checksum(descriptor)]))}`
 }
 
-export const decodeMlDsaReceivingAddress = (address: string) => {
+export const decodeBittensorPqReceivingAddress = (address: string) => {
   if (!address.startsWith(PREFIX)) throw new Error("Not a quantum-resistant receiving address")
   const encoded = address.slice(PREFIX.length)
   if (encoded.length !== ENCODED_BODY_LENGTH)
@@ -41,7 +41,7 @@ export const decodeMlDsaReceivingAddress = (address: string) => {
   const expectedChecksum = checksum(descriptor)
   if (body.subarray(DESCRIPTOR_LENGTH).some((byte, i) => byte !== expectedChecksum[i]))
     throw new Error("Invalid receiving address checksum")
-  if (!isRotatingMlDsaDescriptor(descriptor))
+  if (!isRotatingBittensorPqDescriptor(descriptor))
     throw new Error("Not a rotating quantum-resistant account descriptor")
 
   return Uint8Array.from(descriptor)

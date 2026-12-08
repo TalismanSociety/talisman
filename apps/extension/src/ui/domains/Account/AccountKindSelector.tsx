@@ -42,7 +42,10 @@ const AccountTypeButton: FC<{
   </button>
 )
 
-export type AccountKindTileId = Exclude<AccountKindId, "quantum-resistant-rotating">
+export type AccountKindTileId = Extract<
+  AccountKindId,
+  "ethereum" | "substrate" | "solana" | "quantum-resistant"
+>
 
 const DEFAULT_KINDS: readonly AccountKindTileId[] = ["ethereum", "substrate", "solana"]
 

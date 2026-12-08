@@ -6,7 +6,7 @@ import {
 } from "@scure/bip39"
 import { wordlist } from "@scure/bip39/wordlists/english.js"
 
-import { isMlDsaCurve } from "../mldsa/curves"
+import { isBittensorPqCurve } from "../bittensorPq/curves"
 import type { KeypairCurve } from "../types"
 import { pbkdf2 } from "../utils"
 
@@ -60,6 +60,10 @@ const getSeedDerivationType = (curve: KeypairCurve): SeedDerivationType => {
     case "solana":
     case "bittensor-mldsa65":
     case "bittensor-mldsa65-rotating":
+    case "bittensor-falcon512":
+    case "bittensor-falcon512-rotating":
+    case "bittensor-falcon1024":
+    case "bittensor-falcon1024-rotating":
       return "classic"
     case "bitcoin-ecdsa":
     case "bitcoin-ed25519":
@@ -76,7 +80,7 @@ export const entropyToSeed = async (
   curve: KeypairCurve,
   password?: string
 ) => {
-  if (isMlDsaCurve(curve) && entropy.length !== MLDSA_ENTROPY_LENGTH)
+  if (isBittensorPqCurve(curve) && entropy.length !== BITTENSOR_PQ_ENTROPY_LENGTH)
     throw new Error("Quantum-resistant accounts require a 24-word recovery phrase")
 
   const type = getSeedDerivationType(curve)
@@ -89,7 +93,7 @@ export const entropyToSeed = async (
   }
 }
 
-const MLDSA_ENTROPY_LENGTH = 32
+const BITTENSOR_PQ_ENTROPY_LENGTH = 32
 
 export const isValidMnemonic = (mnemonic: string) => {
   return validateMnemonic(mnemonic, wordlist)
