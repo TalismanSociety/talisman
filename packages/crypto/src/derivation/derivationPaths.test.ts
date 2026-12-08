@@ -179,6 +179,13 @@ describe("substrate derivation path parser", () => {
     expect(await isValidDerivationPath("junk", "ed25519")).toBe(false)
     expect(await isValidDerivationPath("///password", "ecdsa")).toBe(false)
   })
+
+  it("accepts only the empty path for quantum-resistant accounts", async () => {
+    expect(await isValidDerivationPath("", "bittensor-falcon512")).toBe(true)
+    expect(await isValidDerivationPath("//0", "bittensor-falcon512")).toBe(false)
+    expect(await isValidDerivationPath("", "bittensor-mldsa65-rotating")).toBe(true)
+    expect(await isValidDerivationPath("//0", "bittensor-mldsa65-rotating")).toBe(false)
+  })
 })
 
 describe("solana derivation path parser", () => {

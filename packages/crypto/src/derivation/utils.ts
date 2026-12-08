@@ -1,5 +1,9 @@
 import { base58, hex } from "@scure/base"
-import { deriveBittensorPqKeypair, getBittensorPqAccountIdFromMaster } from "../bittensorPq"
+import {
+  deriveBittensorPqKeypair,
+  getBittensorPqAccountIdFromMaster,
+  isBittensorPqCurve,
+} from "../bittensorPq"
 import { entropyToSeed, getDevSeed, mnemonicToEntropy } from "../mnemonic"
 import type { AccountPlatform, KeypairCurve } from "../types"
 import { deriveEcdsa, getPublicKeyEcdsa } from "./deriveEcdsa"
@@ -152,6 +156,7 @@ export const parseSecretKey = (secretKey: string, platform: AccountPlatform): Ui
 
 // a path is valid when a keypair derives from it: each curve's parser throws on a malformed path
 export const isValidDerivationPath = async (derivationPath: string, curve: KeypairCurve) => {
+  if (isBittensorPqCurve(curve)) return derivationPath === ""
   try {
     deriveKeypair(await getDevSeed(curve), derivationPath, curve)
     return true
