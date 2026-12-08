@@ -109,6 +109,7 @@ export const getRotatingBittensorPqKey = (
   master: Uint8Array,
   generation: bigint
 ): BittensorPqKey => {
+  const nextCommitment = getCommitmentAt(master, profile, generation + 1n)
   const keySeed = deriveBittensorPqKeySeed(master, profile, generation)
   return {
     profile,
@@ -116,7 +117,7 @@ export const getRotatingBittensorPqKey = (
     keySeed,
     publicKey: getSigner(profile).publicKeyFromSeed(profile, keySeed),
     accountId: getRotatingBittensorPqAccountId(profile, master),
-    nextCommitment: getCommitmentAt(master, profile, generation + 1n),
+    nextCommitment,
   }
 }
 
