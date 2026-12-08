@@ -44,6 +44,7 @@ const PASSWORD_CHECKS = [
   "record_moved",
   "keystore_moved",
   "phrase_moved",
+  "record_only",
   "nothing_to_check",
 ] as const
 
@@ -185,7 +186,7 @@ export const properties = {
   ),
   password_check: p.enum(
     PASSWORD_CHECKS,
-    "What the password was checked against. keyring: the keyring's own password check. keyring_record_removed: the same, and the unlock record an earlier version kept was deleted. record_moved: the keyring had no check, the earlier unlock record accepted the password and it moved into the keyring. keystore_moved: the keyring had no check and there was no unlock record, an account keystore of a version older than 1.19 accepted it. phrase_moved: the keyring had no check, there was no unlock record and no account keystore, a recovery phrase saved by a version older than the current keyring accepted it. nothing_to_check: the wallet stored nothing to check against, so the password became the wallet's."
+    "What the password was checked against. keyring: the keyring's own password check. keyring_record_removed: the same, and the unlock record an earlier version kept was deleted. record_moved: the keyring had no check, the earlier unlock record accepted the password and it moved into the keyring. keystore_moved: the keyring had no check and an account keystore of a version older than 1.19 accepted it. phrase_moved: the keyring had no check, there was no account keystore, and a recovery phrase saved by a version older than the current keyring accepted it. record_only: the keyring had no check, an account keystore or recovery phrase of an earlier version refused the password and the earlier unlock record accepted it, so the wallet opened without moving it into the keyring. nothing_to_check: the wallet stored nothing to check against, so the password became the wallet's."
   ),
 
   trigger: p.enum(

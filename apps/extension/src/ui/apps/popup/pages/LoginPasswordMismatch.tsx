@@ -1,4 +1,8 @@
-import { classifyError, type ErrorCategory } from "@common/analytics/errorCategory"
+import {
+  attachErrorCategory,
+  classifyError,
+  type ErrorCategory,
+} from "@common/analytics/errorCategory"
 import type { UNLOCK_METHODS } from "@common/analytics/properties"
 import { HeadsetIcon, LockIcon } from "@talismn/icons"
 import { getErrorMessage } from "@talismn/util"
@@ -11,6 +15,7 @@ import { FormFieldInputText } from "@ui/components/FormFieldInputText"
 import { type InlineError, useErrorShown } from "@ui/hooks/analytics/errorShown"
 import { useVirtualScreen } from "@ui/hooks/analytics/screens"
 import { cn } from "@ui/util/cn"
+import type { TFunction } from "i18next"
 import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -32,6 +37,12 @@ export const reportKeyringMismatch = () =>
     reason: "keyring_mismatch",
     error_category: "wrong_password",
   })
+
+export const unlockError = (t: TFunction) =>
+  attachErrorCategory(
+    new Error(t("Talisman couldn't open your wallet. Try again or contact support.")),
+    "unknown"
+  )
 
 export const closeIfOpenedToLogin = () => {
   const qs = new URLSearchParams(window.location.search)
@@ -63,6 +74,7 @@ export const PasswordMismatchScreen = ({
       try {
         const result = await api.authenticate(value.password)
         if (result === "unlocked") return closeIfOpenedToLogin()
+        if (result === "error") throw unlockError(t)
 
         if (result === "keyring_mismatch") reportKeyringMismatch()
         else reportUnlockFailed("password", "wrong_password")

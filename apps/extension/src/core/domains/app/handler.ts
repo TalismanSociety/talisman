@@ -8,6 +8,7 @@ import { requestStore } from "../../libs/requests/store"
 import { windowManager } from "../../libs/WindowManager"
 import type { MessageTypes, RequestTypes, ResponseType } from "../../types"
 import type { Port } from "../../types/base"
+import { reportError } from "../analytics/errorReporting"
 import { keyringStore } from "../keyring/store"
 import { addException } from "./protector"
 import { decryptPassword, encryptPassword, isUsablePrfOutput } from "./quickUnlockCrypto"
@@ -98,8 +99,11 @@ export default class AppHandler extends ExtensionHandler {
       return "unlocked"
     } catch (cause) {
       log.error("Unlock failed", { cause })
-      await this.stores.password.clearPassword("error")
-      return "incorrect"
+      reportError(cause)
+      await this.stores.password
+        .clearPassword("error")
+        .catch((cleanupCause) => log.error("Unlock cleanup failed", { cause: cleanupCause }))
+      return "error"
     }
   }
 

@@ -1,5 +1,9 @@
 import { decrypt } from "@metamask/browser-passworder"
 
+import {
+  hasAppliedMigration,
+  SINGLE_PHRASE_MIGRATION,
+} from "../../../libs/migrations/appliedMigrations"
 import { mnemonicsStore } from "./store.mnemonics"
 
 type LegacyPhrase = { cipher?: string } | undefined
@@ -18,11 +22,12 @@ const ciphersOf = (phrases: LegacyPhrase[]) =>
 
 /**
  * Version 1.19 copied the single phrase stores into `mnemonics` and left them behind, and a later
- * password change re-encrypted only `mnemonics`: those copies count only when it holds no phrase.
+ * password change re-encrypted only `mnemonics`: those copies count only until that migration has applied.
  */
 const getLegacyPhraseCiphers = async () => {
   const ciphers = ciphersOf(Object.values(await mnemonicsStore.get()))
   if (ciphers.length) return ciphers
+  if (await hasAppliedMigration(SINGLE_PHRASE_MIGRATION)) return []
 
   const { nursery, verifierCertificateMnemonic } = await chrome.storage.local.get([
     "nursery",
