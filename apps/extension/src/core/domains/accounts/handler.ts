@@ -57,6 +57,15 @@ const assertRenameAllowed = async (account: Account, name: string) => {
     throw new Error("Name already in use")
 }
 
+const JSON_KEYSTORE_CURVES: readonly string[] = ["sr25519", "ed25519", "ecdsa", "ethereum"]
+
+const getJsonKeystoreCurve = (json: PjsKeyringPairJson) => {
+  const curve = json.encoding.content[1]
+  if (!curve || !JSON_KEYSTORE_CURVES.includes(curve))
+    throw new Error(`JSON files cannot import ${curve ?? "this type of"} accounts`)
+  return curve as KeypairCurve
+}
+
 export default class AccountsHandler extends ExtensionHandler {
   private async accountCreateJson({
     unlockedPairs,
@@ -67,7 +76,7 @@ export default class AccountsHandler extends ExtensionHandler {
     const options: AddAccountKeypairOptions[] = unlockedPairs.map((json) => {
       return {
         name: (json.meta?.name as string) || "Json Import",
-        curve: json.encoding.content[1] as KeypairCurve,
+        curve: getJsonKeystoreCurve(json),
         secretKey: getSecretKeyFromPjsJson(json, ""),
       }
     })
