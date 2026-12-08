@@ -8,6 +8,10 @@ import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest"
 import { getMessageSenderFn } from "../../../../../tests/core/util"
 import Extension from "../../../handlers/Extension"
 import { extensionStores } from "../../../handlers/stores"
+import {
+  PJS_KEYRING_MIGRATION,
+  SINGLE_PHRASE_MIGRATION,
+} from "../../../libs/migrations/appliedMigrations"
 import { sessionStorage } from "../../../util/sessionStorageCompat"
 import { keyringStore } from "../../keyring/store"
 import { withSecretKey } from "../../keyring/withSecretKey"
@@ -100,6 +104,11 @@ const saveUnlockRecord = async (password: string) => {
   const check = await encrypt(await passwordStore.transformPassword(password), { secret })
   await passwordStore.set({ secret, check } as object)
 }
+
+const markMigrationsApplied = (...keys: string[]) =>
+  chrome.storage.local.set({
+    migrations: Object.fromEntries(keys.map((key) => [key, { appliedAt: Date.now() }])),
+  })
 
 const seedWallet = async ({
   unlockRecordPassword,
@@ -445,6 +454,22 @@ describe("first unlock when the keyring's storage write fails", () => {
   })
 })
 
+describe("first unlock when the session can't be written or cleared", () => {
+  beforeEach(() =>
+    seedWallet({ unlockRecordPassword: "password A", keyringPassword: "password A" })
+  )
+
+  test("reports an error, stays locked, and the next unlock works", async () => {
+    vi.spyOn(sessionStorage, "set").mockRejectedValueOnce(new Error("session write failed"))
+    vi.spyOn(sessionStorage, "remove").mockRejectedValueOnce(new Error("session cleanup failed"))
+
+    expect(await unlock("password A")).toBe("error")
+    expect(isUnlocked()).toBe(false)
+
+    expect(await unlock("password A")).toBe("unlocked")
+  })
+})
+
 describe("first unlock when the record can't be deleted after the move", () => {
   beforeEach(() => seedWallet({ unlockRecordPassword: "password A" }))
 
@@ -482,7 +507,7 @@ describe("first unlock of a wallet older than v1.19", { timeout: 60_000 }, () =>
       ...encryptPjsKeystore(pkcs8, ["pkcs8", "sr25519"], "password A"),
       meta: { name: "Legacy Account", origin: "ROOT" },
     }
-  })
+  }, 60_000)
 
   beforeEach(async () => {
     await seedWallet({})
@@ -551,13 +576,41 @@ describe("first unlock of a wallet older than v1.19", { timeout: 60_000 }, () =>
     expect(await unlock("password A")).toBe("unlocked")
   })
 
-  test("trusts its account keystore over an unlock record saved for a typo", async () => {
+  test("opens with an unlock record saved for a typo without moving it, and the real password still moves its account keystore", async () => {
     await saveUnlockRecord("a typo")
 
-    expect(await unlock("a typo")).toBe("incorrect")
+    expect(await unlock("a typo")).toBe("unlocked")
+    expect(lastUnlockCheck).toBe("record_only")
+    expect((await storedKeyring()).hasPassword()).toBe(false)
+    await lock()
+
     expect(await unlock("password A")).toBe("unlocked")
     expect(lastUnlockCheck).toBe("keystore_moved")
     expect(await passwordStore.get("secret")).toBeUndefined()
+  })
+
+  test("once its keystores moved into the keyring, trusts the unlock record over a keystore left behind", async () => {
+    await saveUnlockRecord("password B")
+    await markMigrationsApplied(SINGLE_PHRASE_MIGRATION, PJS_KEYRING_MIGRATION)
+
+    expect(await unlock("password A")).toBe("incorrect")
+    expect(await unlock("password B")).toBe("unlocked")
+    expect(lastUnlockCheck).toBe("record_moved")
+  })
+
+  test("until its keystores moved into the keyring, opens with an unlock record its keystore refuses, without moving it", async () => {
+    await saveUnlockRecord("password B")
+    await markMigrationsApplied(SINGLE_PHRASE_MIGRATION)
+
+    expect(await unlock("password C")).toBe("incorrect")
+    expect(await unlock("password B")).toBe("unlocked")
+    expect(lastUnlockCheck).toBe("record_only")
+    expect((await storedKeyring()).hasPassword()).toBe(false)
+    expect(await passwordStore.get("secret")).toBeDefined()
+    await lock()
+
+    expect(await unlock("password A")).toBe("unlocked")
+    expect(lastUnlockCheck).toBe("keystore_moved")
   })
 
   test("refuses a password that doesn't open its account keystore", async () => {
@@ -663,6 +716,26 @@ describe("first unlock of a wallet whose only secrets are recovery phrases", () 
     }
   )
 
+  test("once its phrases moved into the keyring, trusts the unlock record over a phrase left behind", async () => {
+    await saveUnlockRecord("password B")
+    await addPhrases([[mnemonic, "password A"]])
+    await markMigrationsApplied(SINGLE_PHRASE_MIGRATION, PJS_KEYRING_MIGRATION)
+
+    expect(await unlock("password A")).toBe("incorrect")
+    expect(await unlock("password B")).toBe("unlocked")
+    expect(lastUnlockCheck).toBe("record_moved")
+  })
+
+  test("once version 1.19 copied its phrase, trusts the unlock record over the copy left behind", async () => {
+    await saveUnlockRecord("password B")
+    await chrome.storage.local.set({ nursery: await phraseCipher(mnemonic, "password A") })
+    await markMigrationsApplied(SINGLE_PHRASE_MIGRATION)
+
+    expect(await unlock("password A")).toBe("incorrect")
+    expect(await unlock("password B")).toBe("unlocked")
+    expect(lastUnlockCheck).toBe("record_moved")
+  })
+
   test("checks its recovery phrases before the copy an earlier version left behind", async () => {
     await addPhrases([[mnemonic, "password B"]])
     await chrome.storage.local.set({ nursery: await phraseCipher(mnemonic, "password A") })
@@ -671,12 +744,14 @@ describe("first unlock of a wallet whose only secrets are recovery phrases", () 
     expect(await unlock("password B")).toBe("unlocked")
   })
 
-  test("trusts its recovery phrase over an unlock record saved for a typo", async () => {
+  test("opens with an unlock record saved for a typo without moving it, and the real password still moves its recovery phrase", async () => {
     await saveUnlockRecord("a typo")
     await addPhrases([[mnemonic, "password A"]])
 
-    expect(await unlock("a typo")).toBe("incorrect")
+    expect(await unlock("a typo")).toBe("unlocked")
+    expect(lastUnlockCheck).toBe("record_only")
     expect((await storedKeyring()).hasPassword()).toBe(false)
+    await lock()
 
     expect(await unlock("password A")).toBe("unlocked")
     expect(lastUnlockCheck).toBe("phrase_moved")

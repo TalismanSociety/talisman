@@ -1,6 +1,7 @@
 import { log } from "@common/log"
 import { decrypt } from "@metamask/browser-passworder"
 
+import { hasAppliedMigration, PJS_KEYRING_MIGRATION } from "../../libs/migrations/appliedMigrations"
 import { checkLegacyKeystorePassword } from "../accounts/legacy"
 import { keyringStore } from "../keyring/store"
 import { checkLegacyPhrasePassword } from "../mnemonics/legacy/checkPassword"
@@ -13,6 +14,7 @@ export type PasswordCheck =
   | "record_moved"
   | "keystore_moved"
   | "phrase_moved"
+  | "record_only"
   | "nothing_to_check"
 
 export type PasswordVerdict =
@@ -45,24 +47,29 @@ const deleteUnlockRecord = async () => {
   }
 }
 
-const moveIntoKeyring = async (hashedPw: string) => {
+const moveIntoKeyring = async (hashedPw: string, check: PasswordCheck) => {
   await keyringStore.initialisePassword(hashedPw)
   await deleteUnlockRecord()
+  return accepted(check)
 }
 
 const verifyWithoutLegacySecrets = async (
   hashedPw: string,
   record: Required<LegacyUnlockRecord> | undefined
 ): Promise<PasswordVerdict> => {
-  if (record) {
-    if (!(await opensUnlockRecord(record, hashedPw))) return INCORRECT
-    await moveIntoKeyring(hashedPw)
-    return accepted("record_moved")
-  }
+  if (record)
+    return (await opensUnlockRecord(record, hashedPw))
+      ? moveIntoKeyring(hashedPw, "record_moved")
+      : INCORRECT
   if (!(await appStore.getIsOnboarded())) return INCORRECT
-  await moveIntoKeyring(hashedPw)
-  return accepted("nothing_to_check")
+  return moveIntoKeyring(hashedPw, "nothing_to_check")
 }
+
+const verifyWithRecordOnly = async (
+  hashedPw: string,
+  record: Required<LegacyUnlockRecord> | undefined
+): Promise<PasswordVerdict> =>
+  record && (await opensUnlockRecord(record, hashedPw)) ? accepted("record_only") : INCORRECT
 
 const verifyWithLegacySecrets = async (
   hashedPw: string,
@@ -70,20 +77,18 @@ const verifyWithLegacySecrets = async (
 ): Promise<PasswordVerdict> => {
   switch (await checkLegacyKeystorePassword(hashedPw)) {
     case "matched":
-      await moveIntoKeyring(hashedPw)
-      return accepted("keystore_moved")
+      return moveIntoKeyring(hashedPw, "keystore_moved")
     case "mismatched":
-      return INCORRECT
+      return verifyWithRecordOnly(hashedPw, record)
     case "no_encrypted_account":
       break
   }
 
   switch (await checkLegacyPhrasePassword(hashedPw)) {
     case "matched":
-      await moveIntoKeyring(hashedPw)
-      return accepted("phrase_moved")
+      return moveIntoKeyring(hashedPw, "phrase_moved")
     case "mismatched":
-      return INCORRECT
+      return verifyWithRecordOnly(hashedPw, record)
     case "no_phrase":
       return verifyWithoutLegacySecrets(hashedPw, record)
   }
@@ -102,6 +107,8 @@ export const verifyWalletPassword = async (hashedPw: string): Promise<PasswordVe
         ? { result: "keyring_mismatch" }
         : INCORRECT
     case "no_password":
-      return verifyWithLegacySecrets(hashedPw, record)
+      return (await hasAppliedMigration(PJS_KEYRING_MIGRATION))
+        ? verifyWithoutLegacySecrets(hashedPw, record)
+        : verifyWithLegacySecrets(hashedPw, record)
   }
 }

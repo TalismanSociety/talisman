@@ -30,14 +30,14 @@ const TALISMAN_KEYRING_LOCAL_STORAGE_KEY = "keyring"
 
 export type KeyringPasswordCheck = "matched" | "mismatched" | "no_password"
 
-/**
- * Keyring with data stored in extension's local storage.
- * Also provides observables for accounts and mnemonics.
- */
 const assertPasswordOpensEverySecret = async (json: KeyringStorage, password: string) => {
   await Keyring.load(json).export(password, password)
 }
 
+/**
+ * Keyring with data stored in extension's local storage.
+ * Also provides observables for accounts and mnemonics.
+ */
 class KeyringStore {
   #json$ = new ReplaySubject<KeyringStorage>(1)
   #lock = false

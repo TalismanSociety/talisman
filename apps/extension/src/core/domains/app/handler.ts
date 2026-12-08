@@ -100,7 +100,9 @@ export default class AppHandler extends ExtensionHandler {
     } catch (cause) {
       log.error("Unlock failed", { cause })
       reportError(cause)
-      await this.stores.password.clearPassword("error")
+      await this.stores.password
+        .clearPassword("error")
+        .catch((cleanupCause) => log.error("Unlock cleanup failed", { cause: cleanupCause }))
       return "error"
     }
   }
