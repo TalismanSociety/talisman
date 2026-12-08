@@ -358,6 +358,25 @@ describe.each([
     )
   })
 
+  it("keeps the Borrowed row when the lender's deposit on that key is its own, with no Lent row", async () => {
+    render(
+      <View
+        tokenId={token.id}
+        balances={
+          new Balances([
+            gammaBalance(ADDRESS, [
+              deposit(SECOND_ACCOUNT, "198130878", "198130878", null, "free"),
+            ]),
+            gammaBalance(SECOND_ACCOUNT, [borrowed(ADDRESS, "198130878")]),
+          ])
+        }
+      />
+    )
+
+    await waitFor(() => expect(rowTextOf("Borrowed")).toContain("0.1981 بSN53"))
+    expect(screen.queryByText(/^Lent/)).toBeNull()
+  })
+
   it("copies the other side's address, not the owner's, from a loan title's tooltip", async () => {
     render(
       <View

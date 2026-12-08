@@ -67,16 +67,19 @@ const loanKey = (tokenId: string, borrower: string, lender: string) =>
  */
 const getGammaBorrowersOfShownLenders = (balances: Balance[]) => {
   const gamma = balances.filter((b) => b.token?.type === "substrate-gamma")
-  const deposits = new Set(
+  // only a lent deposit has a Lent row
+  const lent = new Set(
     gamma.flatMap((b) =>
-      getGammaDeposits(b.toJSON()).map(({ hotkey }) => loanKey(b.tokenId, hotkey, b.address))
+      getGammaDeposits(b.toJSON())
+        .filter(({ ownership }) => ownership === "lent")
+        .map(({ hotkey }) => loanKey(b.tokenId, hotkey, b.address))
     )
   )
   return new Set(
     gamma
       .filter((b) => {
         const borrowed = getGammaBorrowed(b.toJSON())
-        return !!borrowed && deposits.has(loanKey(b.tokenId, b.address, borrowed.lender))
+        return !!borrowed && lent.has(loanKey(b.tokenId, b.address, borrowed.lender))
       })
       .map((b) => b.id)
   )
