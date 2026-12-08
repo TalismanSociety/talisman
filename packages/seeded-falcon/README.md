@@ -10,6 +10,10 @@ What is standard and what is not:
 
 It does not build transactions, headers or digests. `@talismn/crypto` does that.
 
+## Why "seeded-falcon"
+
+The name states what the package guarantees: the same Falcon key from the same seed, under a chain's seeded derivation. A plain `falcon` would suggest general Falcon: random key generation, key import, and keys that match other Falcon libraries for the same seed. This package does none of that. The name does not say Bittensor, because other chains use the same construction with their own constants. FN-DSA, if it is ever needed, belongs in a separate package, because it changes the key generation, the encodings and the signed message.
+
 ## Protocol
 
 The module follows `subtensor_hashed::falcon` in [subtensor](https://github.com/RaoFoundation/subtensor) at commit `3efc1d78c`:
