@@ -1,4 +1,4 @@
-import { type Balances, getGammaBorrowed } from "@talismn/balances"
+import type { Balances } from "@talismn/balances"
 import type { Token, TokenId } from "@talismn/chaindata-provider"
 import { SendIcon } from "@talismn/icons"
 import { Breadcrumb } from "@ui/components/Breadcrumb"
@@ -13,6 +13,7 @@ import { BittensorStakeToolbarButton } from "@ui/domains/Portfolio/AssetDetails/
 import { BittensorUnstakeToolbarButton } from "@ui/domains/Portfolio/AssetDetails/BittensorUnstakeToolbarButton"
 import { useAssetDetails } from "@ui/domains/Portfolio/AssetDetails/useAssetDetails"
 import { DashboardPortfolioHeader } from "@ui/domains/Portfolio/DashboardPortfolioHeader"
+import { holdsGammaBorrowed } from "@ui/domains/Portfolio/holdsGammaBorrowed"
 import { PortfolioToolbarButton } from "@ui/domains/Portfolio/PortfolioToolbarButton"
 import { Statistics } from "@ui/domains/Portfolio/Statistics"
 import { useDisplayBalances } from "@ui/domains/Portfolio/useDisplayBalances"
@@ -30,12 +31,6 @@ import { type FC, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { useParams } from "react-router-dom"
 
-/** gamma lent to these balances' accounts: shown below, outside every total */
-const hasBorrowedGamma = (balances: Balances | undefined) =>
-  !!balances?.each.some(
-    (b) => b.token?.type === "substrate-gamma" && !!getGammaBorrowed(b.toJSON())
-  )
-
 const HeaderRow: FC<{
   token: Token | undefined
   summary: BalanceSummary
@@ -45,7 +40,7 @@ const HeaderRow: FC<{
   const canHaveLockedState = Boolean(token?.networkId)
 
   // a borrower's page keeps the header, as the lender's does, though borrowed gamma totals zero
-  if (summary.totalTokens.isZero() && !hasBorrowedGamma(balances)) return null
+  if (summary.totalTokens.isZero() && !balances?.each.some(holdsGammaBorrowed)) return null
 
   return (
     <div className="rounded bg-grey-850 p-8 text-left text-base text-body-secondary">
