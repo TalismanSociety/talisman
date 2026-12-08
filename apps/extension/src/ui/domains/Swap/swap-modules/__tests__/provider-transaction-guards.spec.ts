@@ -3,7 +3,37 @@ import { describe, expect, it } from "vitest"
 import {
   assertDepositAmountWithinInput,
   assertNativeValueWithinInput,
+  planckToNumberRoundedDown,
 } from "../provider-transaction-guards"
+
+describe("planckToNumberRoundedDown", () => {
+  it("keeps an amount that a number holds exactly", () => {
+    expect(planckToNumberRoundedDown(1_190_000_000_000_000_000_000n, 18)).toBe(1190)
+    expect(planckToNumberRoundedDown(1_500_000n, 6)).toBe(1.5)
+  })
+
+  it("keeps an amount with more digits than rounding down keeps, when its number is not above it", () => {
+    expect(planckToNumberRoundedDown(2_450_620_985_010_858_000_000_000n, 18)).toBe(
+      2_450_620.985010858
+    )
+  })
+
+  it("rounds down to digits that a number holds exactly", () => {
+    expect(planckToNumberRoundedDown(9_007_199_254_740_995n, 0)).toBe(9_007_199_254_740_990)
+  })
+
+  it("never rounds a full-precision balance up past what the user entered", () => {
+    const fromAmount = 1_189_999_999_999_999_999_999n
+    const decimals = 18
+
+    const amount = planckToNumberRoundedDown(fromAmount, decimals)
+
+    expect(amount).toBeLessThan(1190)
+    expect(() =>
+      assertDepositAmountWithinInput({ depositAmount: amount, fromAmount, decimals })
+    ).not.toThrow()
+  })
+})
 
 describe("assertDepositAmountWithinInput", () => {
   // 1.5 tokens with 18 decimals

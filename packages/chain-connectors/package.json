@@ -1,6 +1,6 @@
 {
   "name": "@talismn/chain-connectors",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "description": "RPC connectors for Polkadot SDK, EVM and Solana networks",
   "author": "Talisman",
   "homepage": "https://talisman.xyz",
@@ -35,7 +35,7 @@
     "@talismn/util": "workspace:*",
     "anylogger": "^1.0.11",
     "lodash-es": "4.18.1",
-    "viem": "2.57.14"
+    "viem": "2.58.8"
   },
   "devDependencies": {
     "@talismn/tsconfig": "workspace:*",

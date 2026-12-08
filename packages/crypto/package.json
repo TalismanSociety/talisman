@@ -37,7 +37,7 @@
     "@scure/sr25519": "2.4.0",
     "bech32": "2.0.0",
     "bs58check": "4.0.0",
-    "mlkem": "2.7.0",
+    "mlkem": "3.0.0",
     "scale-ts": "1.6.1"
   },
   "devDependencies": {

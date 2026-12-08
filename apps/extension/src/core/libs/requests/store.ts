@@ -1,6 +1,5 @@
 import { TEST } from "@common/constants"
 import { map, ReplaySubject, Subject } from "rxjs"
-import { v4 } from "uuid"
 import { genericSubscription } from "../../handlers/subscriptions"
 import type { Port } from "../../types/base"
 import { windowManager } from "../WindowManager"
@@ -106,7 +105,7 @@ class RequestStore {
     TRequest extends Omit<ValidRequests, "id">,
     T extends KnownRequestTypes = TRequest["type"],
   >(requestOptions: TRequest, port?: Port): Promise<KnownResponse<T>> {
-    const id = `${requestOptions.type}.${v4()}` as KnownRequestId<T>
+    const id = `${requestOptions.type}.${crypto.randomUUID()}` as KnownRequestId<T>
 
     return new Promise((resolve, reject): void => {
       // reject pending request if user closes the tab that requested it

@@ -67,16 +67,6 @@ export const getSimpleSwapTalismanFee = async (
     ? SIMPLESWAP_TALISMAN_FEE_DISCOUNTED
     : SIMPLESWAP_TALISMAN_FEE
 
-export const getSimpleSwapApiKey = async (
-  route: SimpleSwapRouteProps,
-  getSwapsConfig: GetSwapsConfig
-): Promise<string> => {
-  const swaps = await getSwapsConfig()
-  return (await isSimpleSwapDiscountedRoute(route, getSwapsConfig))
-    ? (swaps.simpleswapApiKeyDiscounted ?? "")
-    : (swaps.simpleswapApiKey ?? "")
-}
-
 // === LI.FI fee logic ===
 
 export const LIFI_TALISMAN_FEE = 0.002

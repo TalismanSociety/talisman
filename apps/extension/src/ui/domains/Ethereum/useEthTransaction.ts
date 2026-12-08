@@ -30,6 +30,7 @@ import { useNetworkById } from "@ui/state/chaindata"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { encodeFunctionData, type PublicClient, type TransactionRequest } from "viem"
+import { NativeBalanceError } from "./getNativeBalanceError"
 import { useEthEstimateL1DataFee } from "./useEthEstimateL1DataFee"
 import { useIsValidEthTransaction } from "./useIsValidEthTransaction"
 import { decodeEvmTransaction } from "./util/decodeEvmTransaction"
@@ -627,7 +628,7 @@ export const useEthTransaction = (
   )
 
   const { t } = useTranslation()
-  const { error, errorDetails, errorCategory } = useMemo(() => {
+  const { error, errorDetails, errorCategory, nativeBalanceError } = useMemo(() => {
     const anyError = (errorEip1559Support ??
       nonceError ??
       blockFeeDataError ??
@@ -641,9 +642,15 @@ export const useEthTransaction = (
         error: userFriendlyError ?? t("Failed to prepare transaction"),
         errorDetails: anyError.message,
         errorCategory: classifyError(anyError),
+        nativeBalanceError: anyError instanceof NativeBalanceError ? anyError : undefined,
       }
 
-    return { error: undefined, errorDetails: undefined, errorCategory: undefined }
+    return {
+      error: undefined,
+      errorDetails: undefined,
+      errorCategory: undefined,
+      nativeBalanceError: undefined,
+    }
   }, [errorEip1559Support, nonceError, blockFeeDataError, l1FeeError, isValidError, t])
 
   const isLoading = useMemo(
@@ -663,6 +670,7 @@ export const useEthTransaction = (
     error,
     errorDetails,
     errorCategory,
+    nativeBalanceError,
     networkUsage,
     setCustomSettings,
     gasSettingsByPriority,

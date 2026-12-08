@@ -33,11 +33,19 @@ import { CHAIN_PLATFORMS, SETTLED_STATUSES, SIGNERS, SUBMITTERS, TX_TYPES } from
 
 export const UNLOCK_METHODS = ["password", "quick_unlock"] as const
 export const LOCK_REASONS = ["manual", "auto_lock", "error"] as const
-export const UNLOCK_FAILURES = ["rejected", "error"] as const
+export const UNLOCK_FAILURES = ["rejected", "error", "keyring_mismatch"] as const
 export const ERROR_SURFACES = ["toast", "field", "alert", "screen", "boundary"] as const
 export const DISMISS_CAUSES = ["escape", "backdrop", "button", "completed"] as const
 const TVL_TRIGGERS = ["daily", "update"] as const
 const ABANDON_CAUSES = ["left", "page_closed"] as const
+const PASSWORD_CHECKS = [
+  "keyring",
+  "keyring_record_removed",
+  "record_moved",
+  "keystore_moved",
+  "phrase_moved",
+  "nothing_to_check",
+] as const
 
 const range = (description: string) => p.enum(COUNT_BUCKETS, `${description} As a range.`)
 
@@ -77,7 +85,7 @@ export const properties = {
   ),
   error_category: p.enum(
     ERROR_CATEGORIES,
-    "What kind of failure, never its text. input_invalid: a form field's own validation. below_minimum: the amount, or what it would leave, is under the minimum the chain or the product sets. clipboard: the browser refused a copy. A flow's abandoned event: the last error the user saw during the attempt, if any."
+    "What kind of failure, never its text. input_invalid: a form field's own validation. below_minimum: the amount, or what it would leave, is under the minimum the chain or the product sets. clipboard: the browser refused a copy. runtime_mismatch: a transaction built for another runtime version than the one its network runs. background_disconnected: the page lost its connection to the wallet's background, or could not reach it. A flow's abandoned event: the last error the user saw during the attempt, if any."
   ),
   flow: p.slug(
     "The flow running when it happened. Account events: onboarding for the wallet's first account, add_account for the others, as on mobile."
@@ -159,6 +167,9 @@ export const properties = {
     "Leading zero bits the proof of work had to find, set by the server per challenge.",
     { min: 0, max: 256 }
   ),
+  replaces_lost_install: p.bool(
+    "The server no longer knew the install's earlier registration, so the wallet registered it again."
+  ),
   ready_at_unlock: p.bool(
     "Balances had already loaded when the page started measuring, so duration_ms is 0."
   ),
@@ -169,10 +180,13 @@ export const properties = {
     "Why the wallet was locked before this unlock. restart: the browser or the extension restarted."
   ),
   reason: p.enum(
-    [...LOCK_REASONS, "rejected"],
-    "app_locked: why the wallet locked, error when a failed key access or Quick Unlock attempt locked it. app_unlock_failed: rejected when the password or the user refused it, error for any other failure."
+    [...LOCK_REASONS, "rejected", "keyring_mismatch"],
+    "app_locked: why the wallet locked, error when a failed key access or Quick Unlock attempt locked it. app_unlock_failed: rejected when the password or the user refused it, keyring_mismatch when the password is the one an earlier version checked at unlock but the wallet's keys are encrypted with another, error for any other failure."
   ),
-  legacy_password: p.bool("The unlock went through the legacy password path."),
+  password_check: p.enum(
+    PASSWORD_CHECKS,
+    "What the password was checked against. keyring: the keyring's own password check. keyring_record_removed: the same, and the unlock record an earlier version kept was deleted. record_moved: the keyring had no check, the earlier unlock record accepted the password and it moved into the keyring. keystore_moved: the keyring had no check and there was no unlock record, an account keystore of a version older than 1.19 accepted it. phrase_moved: the keyring had no check, there was no unlock record and no account keystore, a recovery phrase saved by a version older than the current keyring accepted it. nothing_to_check: the wallet stored nothing to check against, so the password became the wallet's."
+  ),
 
   trigger: p.enum(
     TVL_TRIGGERS,
