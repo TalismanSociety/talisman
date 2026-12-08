@@ -25,8 +25,9 @@ const RadioCard: FC<{
 }> = ({ name, title, description, tag, selected, onSelect }) => (
   <label
     className={cn(
-      "flex w-full cursor-pointer items-start gap-6 rounded-sm border bg-field p-6 text-left focus-within:border-grey-700 hover:bg-grey-800",
-      selected ? "border-body" : "border-transparent"
+      "flex w-full cursor-pointer items-start gap-6 rounded-sm border bg-field p-6 text-left hover:bg-grey-800",
+      selected ? "border-grey-700" : "border-transparent",
+      "has-[:focus-visible]:border-body"
     )}
   >
     <input
