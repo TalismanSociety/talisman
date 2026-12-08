@@ -7,5 +7,6 @@
   "access": "restricted",
   "baseBranch": "origin/dev",
   "updateInternalDependencies": "patch",
+  "format": false,
   "ignore": ["@polkadot-api/descriptors", "extension", "balances-bench"]
 }

@@ -18,6 +18,7 @@ import { notify } from "@ui/components/Notifications"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/components/Tooltip"
 import { WithTooltip } from "@ui/components/WithTooltip"
 import { TokensAndFiat } from "@ui/domains/Asset/TokensAndFiat"
+import { useDebounce } from "@ui/hooks/useDebounce"
 import {
   type FC,
   type FormEventHandler,
@@ -29,7 +30,6 @@ import {
 } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
-import { useDebounce } from "react-use"
 import { formatGwei, parseGwei, type TransactionRequest } from "viem"
 import * as yup from "yup"
 

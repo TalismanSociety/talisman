@@ -1,3 +1,4 @@
+import { log } from "@common/log"
 import { api } from "@ui/api"
 import throttle from "lodash-es/throttle"
 import { useEffect } from "react"
@@ -19,10 +20,14 @@ export const useKeepWalletUnlocked = ({
 } = {}) => {
   useEffect(() => {
     // throttle this call so we only call it a maximum of once per 10 seconds
-    const keepunlocked = throttle(() => api.keepunlocked(), 10_000, {
-      leading: true,
-      trailing: true,
-    })
+    const keepunlocked = throttle(
+      () => api.keepunlocked().catch((cause) => log.debug("keepunlocked failed", { cause })),
+      10_000,
+      {
+        leading: true,
+        trailing: true,
+      }
+    )
 
     if (mode === "always") {
       const interval = setInterval(keepunlocked, 10_000)

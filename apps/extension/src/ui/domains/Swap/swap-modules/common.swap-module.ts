@@ -50,6 +50,8 @@ export type QuoteFee = {
   additional?: boolean
   /** A network fee the user pays on top of the swap, on any leg's network */
   gas?: boolean
+  /** What the signer must hold for this fee when it is more than `amount`, as gas is signed above its expected price */
+  reserve?: BigNumber
 }
 
 export type NonEmpty<T> = [T, ...T[]]

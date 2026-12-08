@@ -15,7 +15,8 @@ import { assetDiscoveryScanner } from "./domains/assetDiscovery/scanner"
 import { initialiseSolanaAssetDiscovery } from "./domains/assetDiscovery/solana"
 import { initialiseSubstrateAssetDiscovery } from "./domains/assetDiscovery/substrate"
 import { initialiseBittensorDevnet } from "./domains/bittensor/devnet"
-import { proofOfWorkSolves$ } from "./domains/gandalf/registration"
+import { registrations$ } from "./domains/gandalf/registration"
+import { cleanupLegacyKeyringOnEachUnlock } from "./domains/keyring/cleanupLegacyKeyring"
 import talismanHandler from "./handlers"
 import { IconManager } from "./libs/IconManager"
 import { setWalletReady } from "./libs/isWalletReady"
@@ -29,10 +30,11 @@ blobWriteErrors$.subscribe((err) =>
 )
 analyticsEngine.start()
 startAnalyticsMechanisms()
-proofOfWorkSolves$.subscribe(({ durationMs, difficulty }) =>
+registrations$.subscribe(({ proofOfWork: { durationMs, difficulty }, replacesLostInstall }) =>
   track("api_credential_registered", {
     duration_ms: Math.round(durationMs / 1000) * 1000,
     difficulty,
+    replaces_lost_install: replacesLostInstall,
   })
 )
 
@@ -71,8 +73,11 @@ chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
 
 // run migrations on first login after startup
 // Migrations occur on login to ensure that password is present for any migrations that require it
+let isMigrating = false
 const migrationSub = passwordStore.isLoggedIn.subscribe(async (isLoggedIn) => {
-  if (isLoggedIn === "TRUE") {
+  if (isLoggedIn !== "TRUE" || isMigrating) return
+  isMigrating = true
+  try {
     const password = await passwordStore.getPassword()
     if (!password) {
       reportError(new Error("Unable to run migrations, no password present"))
@@ -88,12 +93,16 @@ const migrationSub = passwordStore.isLoggedIn.subscribe(async (isLoggedIn) => {
     // only do this once
     migrationSub.unsubscribe()
 
+    if (migrationRunner.status.value === "complete") cleanupLegacyKeyringOnEachUnlock()
+
     setWalletReady() // set the wallet ready state to true, so workers such as asset discovery can start
 
     // start the asset discovery scanner after migrations are complete
     assetDiscoveryScanner.startPendingScan()
     initialiseSolanaAssetDiscovery()
     initialiseSubstrateAssetDiscovery()
+  } finally {
+    isMigrating = false
   }
 })
 

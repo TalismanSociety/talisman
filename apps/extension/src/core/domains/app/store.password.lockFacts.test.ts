@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { sessionStorage } from "../../util/sessionStorageCompat"
 import { type LockFact, PasswordStore, type UnlockMethod } from "./store.password"
 
-const PASSWORD_UNLOCK: UnlockMethod = { method: "password", legacyPassword: false }
+const PASSWORD_UNLOCK: UnlockMethod = { method: "password", passwordCheck: "keyring" }
 
 describe("PasswordStore lock facts", () => {
   let store: PasswordStore

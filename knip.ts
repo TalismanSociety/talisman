@@ -16,9 +16,6 @@ const config: KnipConfig = {
     "@polkadot-api/descriptors",
   ],
 
-  // Shell utilities used in package.json scripts — not npm binaries
-  ignoreBinaries: ["wait"],
-
   ignoreExportsUsedInFile: {
     interface: true,
     type: true,
@@ -55,6 +52,8 @@ const config: KnipConfig = {
       ],
       project: ["src/**/*.{ts,tsx,css}", "entrypoints/**/*.{ts,tsx}"],
       ignore: ["**/*.spec.ts", "**/__tests__/**"],
+      // tests/vitest-env-jsdom.ts loads jsdom at runtime through vitest's builtin jsdom environment
+      ignoreDependencies: ["jsdom"],
     },
   },
 

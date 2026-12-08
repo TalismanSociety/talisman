@@ -1,4 +1,3 @@
-import { Icon, loadIcons } from "@iconify/react"
 import { CheckCircleIcon } from "@talismn/icons"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { ScrollContainer, useScrollContainer } from "@ui/components/ScrollContainer"
@@ -6,7 +5,6 @@ import { SearchInput } from "@ui/components/SearchInput"
 import { useFavoriteCurrencies } from "@ui/hooks/useFavoriteCurrencies"
 import { useOpenCloseStatus } from "@ui/hooks/useOpenCloseStatus"
 import { cn } from "@ui/util/cn"
-import { range } from "lodash-es"
 import { type FC, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { RAMPS_CURRENCIES, type RampsCurrency } from "./currencies"
@@ -53,17 +51,6 @@ export const RampsCurrencyPicker: FC<{
     )
   }, [sortedCurrencies, search])
 
-  // preload icons
-  const [isIconsReady, setIsIconsReady] = useState(false)
-  useEffect(() => {
-    loadIcons(
-      RAMPS_CURRENCIES.map((c) => c.icon),
-      () => {
-        setIsIconsReady(true)
-      }
-    )
-  }, [])
-
   // once drawer is open, focus on the search input
   const refSearchInput = useRef<HTMLInputElement>(null)
   const transitionStatus = useOpenCloseStatus()
@@ -78,15 +65,7 @@ export const RampsCurrencyPicker: FC<{
           <SearchInput ref={refSearchInput} onChange={setSearch} placeholder={t("Search")} />
         </div>
         <ScrollContainer className="scrollable h-full w-full grow overflow-x-hidden border-grey-700 border-t bg-black-secondary">
-          {!isIconsReady ? (
-            range(0, 10).map((i) => <CurrencyButtonRowSkeleton key={i} />)
-          ) : (
-            <CurrenciesList
-              currencies={filteredCurrencies}
-              onSelect={onSelect}
-              selected={selected}
-            />
-          )}
+          <CurrenciesList currencies={filteredCurrencies} onSelect={onSelect} selected={selected} />
         </ScrollContainer>
       </div>
     </RampsPickerLayout>
@@ -167,7 +146,7 @@ const CurrencyButtonRow: FC<{
     >
       <div className="flex items-center gap-8">
         <div className="size-16 shrink-0">
-          <Icon icon={currency.icon} className="size-16 shrink-0" />
+          <img src={currency.icon} alt="" className="size-16 shrink-0" />
         </div>
         <div className="min-w-0 text-[16px]">
           <div className="flex items-center">
@@ -178,25 +157,5 @@ const CurrencyButtonRow: FC<{
         </div>
       </div>
     </button>
-  )
-}
-
-const CurrencyButtonRowSkeleton: FC = () => {
-  return (
-    <div className="flex h-14.5 w-full select-none items-center gap-4 px-12 text-left">
-      <div className="flex items-center gap-8">
-        <div className="shrink-0">
-          <div className="size-16 animate-pulse rounded-full bg-grey-750"></div>
-        </div>
-        <div className="min-w-0 space-y-2 text-[16px]">
-          <div className="flex items-center">
-            <div className="animate-pulse rounded-xs bg-grey-750 text-grey-750">XXX</div>
-          </div>
-          <div className="animate-pulse rounded-xs bg-grey-750 text-grey-750 text-tiny">
-            XXXXXXXX XXXXXX
-          </div>
-        </div>
-      </div>
-    </div>
   )
 }

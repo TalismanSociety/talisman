@@ -1,20 +1,25 @@
 import BigNumber from "bignumber.js"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { BaseQuote } from "../common.swap-module"
 
-const { mockFetch } = vi.hoisted(() => ({ mockFetch: vi.fn() }))
-
-vi.mock("@core/domains/app/store.remoteConfig", () => ({
-  remoteConfigStore: {
-    get: vi.fn(async () => ({
-      simpleswapApiKey: "api-key",
-      simpleswapDiscountedCurrencies: [],
-      simpleswap: {
-        networks: { eth: "1" },
-        tokens: { eth: "1:evm-native", dot: "polkadot:substrate-native" },
-      },
-    })),
+const { mockFetch, swapsConfig } = vi.hoisted(() => ({
+  mockFetch:
+    vi.fn<(url: string, init?: RequestInit) => Promise<{ json: () => Promise<unknown> }>>(),
+  swapsConfig: {
+    simpleswapDiscountedCurrencies: [] as string[],
+    simpleswap: {
+      networks: { eth: "1" },
+      tokens: { eth: "1:evm-native", dot: "polkadot:substrate-native" },
+    },
   },
 }))
+
+vi.mock("@core/domains/app/store.remoteConfig", () => ({
+  remoteConfigStore: { get: vi.fn(async () => swapsConfig) },
+}))
+
+// the token uiSwapEnv's proxyFetch sends to the SimpleSwap proxy
+vi.mock("@ui/api", () => ({ api: { gandalfAccessToken: async () => "jwt-ui" } }))
 
 const EVM_NETWORK = { id: "1", platform: "ethereum", nativeTokenId: "1:evm-native" }
 const ETH = { id: "1:evm-native", type: "evm-native", decimals: 18, symbol: "ETH", networkId: "1" }
@@ -97,6 +102,8 @@ const respond = (url: string) => {
   switch (pathname) {
     case "/get_all_currencies":
       return [currency("eth", "eth"), currency("dot", "dot")]
+    case "/get_pairs":
+      return ["dot"]
     case "/get_ranges":
       return { min: "0.01" }
     case "/get_estimated":
@@ -108,19 +115,26 @@ const respond = (url: string) => {
   }
 }
 
+// every request of this file; quoteEthToDot clears mockFetch's calls, and the currency list is
+// fetched once per file
+const sentRequests: { url: URL; init?: RequestInit }[] = []
+
 beforeEach(() => {
   mockFetch.mockReset()
-  mockFetch.mockImplementation(async (url: string) => ({ json: async () => respond(url) }))
+  mockFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+    sentRequests.push({ url: new URL(url), init })
+    return { json: async () => respond(url) }
+  })
 })
 
-const quoteEthToDot = async (toAddress = TO_ADDRESS) => {
+const quoteEthToDot = async (toAddress = TO_ADDRESS, fromAmount = ONE_ETH) => {
   const signal = new AbortController().signal
   await simpleswapSwapModule.getFromAssets(signal)
   const quote = await simpleswapSwapModule.getQuote(
     {
       fromTokenId: ETH.id,
       toTokenId: DOT.id,
-      fromAmount: ONE_ETH,
+      fromAmount,
       fromAddress: FROM_ADDRESS,
       toAddress,
       input: "exact",
@@ -135,22 +149,21 @@ const quoteEthToDot = async (toAddress = TO_ADDRESS) => {
 const createExchangeRequests = () =>
   mockFetch.mock.calls.filter(([url]) => new URL(url).pathname === "/create_exchange")
 
+const confirmEthToDot = (quote: BaseQuote, fromAmount = ONE_ETH) =>
+  confirmSwap({
+    module: simpleswapSwapModule,
+    quote,
+    fromTokenId: ETH.id,
+    toTokenId: DOT.id,
+    fromAddress: FROM_ADDRESS,
+    toAddress: TO_ADDRESS,
+    fromAmount,
+    context: { platform: "ethereum" },
+  })
+
 describe("simpleswapSwapModule confirm screen", () => {
   it("creates one exchange and deposits its expected amount", async () => {
-    const quote = await quoteEthToDot()
-
-    expect(
-      await confirmSwap({
-        module: simpleswapSwapModule,
-        quote,
-        fromTokenId: ETH.id,
-        toTokenId: DOT.id,
-        fromAddress: FROM_ADDRESS,
-        toAddress: TO_ADDRESS,
-        fromAmount: ONE_ETH,
-        context: { platform: "ethereum" },
-      })
-    ).toEqual({
+    expect(await confirmEthToDot(await quoteEthToDot())).toEqual({
       transaction: {
         platform: "ethereum",
         transaction: {
@@ -180,18 +193,84 @@ describe("simpleswapSwapModule confirm screen", () => {
   it("creates no exchange for a quote built for another recipient", async () => {
     const quote = await quoteEthToDot("5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty")
 
-    await expect(
-      confirmSwap({
-        module: simpleswapSwapModule,
-        quote,
-        fromTokenId: ETH.id,
-        toTokenId: DOT.id,
-        fromAddress: FROM_ADDRESS,
-        toAddress: TO_ADDRESS,
-        fromAmount: ONE_ETH,
-        context: { platform: "ethereum" },
-      })
-    ).rejects.toThrow("Please select the quote again")
+    await expect(confirmEthToDot(quote)).rejects.toThrow("Please select the quote again")
     expect(createExchangeRequests()).toHaveLength(0)
+  })
+})
+
+describe("simpleswapSwapModule requests", () => {
+  it("go to Talisman's SimpleSwap proxy with the Gandalf token and no API key", async () => {
+    const signal = new AbortController().signal
+    expect(await simpleswapSwapModule.getToAssets(ETH.id, signal)).toEqual([ETH.id, DOT.id])
+    await confirmEthToDot(await quoteEthToDot())
+
+    expect(new Set(sentRequests.map(({ url }) => url.pathname))).toEqual(
+      new Set([
+        "/get_all_currencies",
+        "/get_pairs",
+        "/get_ranges",
+        "/get_estimated",
+        "/create_exchange",
+      ])
+    )
+    for (const { url, init } of sentRequests) {
+      expect(url.origin).toBe("https://simpleswap.talisman.xyz")
+      expect(url.searchParams.has("api_key")).toBe(false)
+      expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer jwt-ui")
+    }
+  })
+
+  it("posts the exchange parameters as a JSON body with no query", async () => {
+    await confirmEthToDot(await quoteEthToDot())
+
+    const [[url, init]] = createExchangeRequests()
+    expect(new URL(url).search).toBe("")
+    expect(init?.method).toBe("POST")
+    expect(new Headers(init?.headers).get("Content-Type")).toBe("application/json")
+    expect(JSON.parse(String(init?.body))).toEqual({
+      fixed: false,
+      address_to: TO_ADDRESS,
+      amount: 1,
+      currency_from: "eth",
+      currency_to: "dot",
+      extra_id_to: "",
+      user_refund_address: null,
+      user_refund_extra_id: null,
+    })
+  })
+
+  it("rounds an amount just below a round number down, never up", async () => {
+    const fromAmount = 1_189_999_999_999_999_999_999n
+    await confirmEthToDot(await quoteEthToDot(TO_ADDRESS, fromAmount), fromAmount)
+
+    const [[, init]] = createExchangeRequests()
+    expect(JSON.parse(String(init?.body)).amount).toBe(1189.99999999999)
+  })
+})
+
+describe("simpleswapSwapModule Talisman fee", () => {
+  afterEach(() => {
+    swapsConfig.simpleswapDiscountedCurrencies = []
+  })
+
+  it("is the standard fee on a route without a discounted currency", async () => {
+    const quote = await quoteEthToDot()
+    expect(quote.talismanFee).toBe(0.015)
+    expect(quote.fees).toContainEqual({
+      name: "Talisman Fee",
+      tokenId: ETH.id,
+      amount: BigNumber("0.015"),
+    })
+  })
+
+  it("is the discounted fee when either currency is discounted", async () => {
+    swapsConfig.simpleswapDiscountedCurrencies = ["dot"]
+    const quote = await quoteEthToDot()
+    expect(quote.talismanFee).toBe(0.004)
+    expect(quote.fees).toContainEqual({
+      name: "Talisman Fee",
+      tokenId: ETH.id,
+      amount: BigNumber("0.004"),
+    })
   })
 })

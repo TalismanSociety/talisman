@@ -1,3 +1,4 @@
+import { log } from "@common/log"
 import { api } from "@ui/api"
 import { useEffect } from "react"
 
@@ -8,7 +9,7 @@ export const useKeepBackgroundOpen = () => {
   useEffect(() => {
     const interval = setInterval(() => {
       // making any runtime call keeps the background page open
-      api.keepalive()
+      api.keepalive().catch((cause) => log.debug("keepalive failed", { cause }))
     }, 10_000)
 
     return () => clearInterval(interval)
