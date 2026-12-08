@@ -1,0 +1,60 @@
+{
+  "name": "@talismn/bittensor-falcon",
+  "version": "0.0.0",
+  "description": "Seeded Falcon-512 and Falcon-1024 key generation, signing and verification for Bittensor post-quantum accounts, as a synchronous WebAssembly module",
+  "keywords": [
+    "bittensor",
+    "falcon",
+    "post-quantum",
+    "wasm"
+  ],
+  "author": "Talisman",
+  "homepage": "https://talisman.xyz",
+  "license": "SEE LICENSE IN LICENSE",
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
+  "repository": {
+    "directory": "packages/bittensor-falcon",
+    "type": "git",
+    "url": "https://github.com/TalismanSociety/talisman.git"
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "clean": "rm -rf dist .turbo node_modules",
+    "build": "tsdown -l error",
+    "build:wasm": "node scripts/build-wasm.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@noble/curves": "2.4.0",
+    "@noble/hashes": "2.4.0",
+    "@scure/base": "2.4.0",
+    "@scure/bip39": "2.4.0",
+    "@talismn/tsconfig": "workspace:*",
+    "typescript": "^7.0.2"
+  },
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@talismn/source": "./src/index.ts",
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

@@ -1,0 +1,48 @@
+# @talismn/bittensor-falcon
+
+Seeded Falcon-512 and Falcon-1024 for Bittensor post-quantum accounts: public key from a 32-byte seed, signature over a 64-byte digest, and verification. It is a WebAssembly build of [fn-dsa](https://github.com/pornin/rust-fn-dsa) with the key-generation and signing streams that Bittensor defines.
+
+It does not build transactions, headers or digests. `@talismn/crypto` does that.
+
+## Protocol
+
+The module follows `subtensor_hashed::falcon` in [subtensor](https://github.com/RaoFoundation/subtensor) at commit `3efc1d78c`:
+
+| Profile | Account | Public key | Signature |
+| --- | --- | --- | --- |
+| 6 | Falcon-512, rotating | 897 bytes | 666 bytes |
+| 7 | Falcon-512, fixed | 897 bytes | 666 bytes |
+| 8 | Falcon-1024, rotating | 1793 bytes | 1280 bytes |
+| 9 | Falcon-1024, fixed | 1793 bytes | 1280 bytes |
+
+- Backend: fn-dsa `=0.3.0`, `no_avx2`. This is the original Falcon padded format, not the final FN-DSA standard.
+- Key generation: `KeyPairGeneratorStandard` fed by `SHAKE256("bittensor/falcon/v1/keygen" ‖ 2 ‖ profile ‖ seed)`.
+- Signing: `DOMAIN_NONE` and `HASH_ID_ORIGINAL_FALCON`, fed by `SHAKE256("bittensor/falcon/v1/signing" ‖ 2 ‖ profile ‖ randomness ‖ SHAKE256-512(seed ‖ digest ‖ public key))`. The module verifies each signature before it returns it.
+
+Pass 32 fresh random bytes as `randomness` for each signature.
+
+## Usage
+
+```ts
+import { getFalconPublicKey, signFalconDigest, verifyFalconDigest } from "@talismn/bittensor-falcon"
+
+const publicKey = getFalconPublicKey(7, seed)
+const signature = signFalconDigest(7, seed, digest, crypto.getRandomValues(new Uint8Array(32)))
+verifyFalconDigest(7, publicKey, digest, signature) // true
+```
+
+The calls are synchronous. The first call compiles and instantiates the module, about 190 KB, with `new WebAssembly.Module`. An environment without WebAssembly, such as Hermes, gets an error on the first call. A browser extension page needs `'wasm-unsafe-eval'` in its content security policy.
+
+## Build the module
+
+`src/wasm.gen.ts` holds the module, base64-encoded. To regenerate it from `rust/`, install Rust with rustup, then run:
+
+```sh
+pnpm --filter @talismn/bittensor-falcon build:wasm
+```
+
+`rust/rust-toolchain.toml` pins the compiler, and `rust/Cargo.lock` pins the crates, so the output is byte-identical to the committed module. The script prints its sha256, which also appears at the top of `src/wasm.gen.ts`.
+
+## Licence
+
+This package is under the Talisman Licence (see `LICENSE`). The module includes fn-dsa, which is under the Unlicense, and the RustCrypto `sha3` and `zeroize` crates, under MIT or Apache-2.0.
