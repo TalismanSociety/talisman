@@ -3,6 +3,7 @@ import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js"
 import {
   type FalconProfile,
   getFalconPublicKey,
+  isFalconAvailable,
   signFalconDigest,
   verifyFalconDigest,
 } from "@talismn/seeded-falcon"
@@ -27,6 +28,8 @@ type VerifyArgs = {
 }
 
 type BittensorPqSigner = {
+  /** False where the platform cannot run the scheme, such as Falcon on React Native until a native build plugs in. */
+  isAvailable: () => boolean
   publicKeyFromSeed: (profile: number, keySeed: Uint8Array) => Uint8Array
   /** Signs `transaction domain ‖ header ‖ payload`. */
   sign: (args: SignArgs) => Uint8Array
@@ -38,6 +41,7 @@ const ascii = (text: string) => new TextEncoder().encode(text)
 const MLDSA_TRANSACTION_CONTEXT = ascii("bittensor/ms/v2/tx")
 
 const mlDsaSigner: BittensorPqSigner = {
+  isAvailable: () => true,
   publicKeyFromSeed: (_, keySeed) => {
     const { publicKey, secretKey } = ml_dsa65.keygen(keySeed)
     secretKey.fill(0)
@@ -75,6 +79,7 @@ const falconDigest = (profile: number, publicKey: Uint8Array, transcript: Uint8A
   )
 
 const falconSigner: BittensorPqSigner = {
+  isAvailable: isFalconAvailable,
   publicKeyFromSeed: (profile, keySeed) => getFalconPublicKey(profile as FalconProfile, keySeed),
   sign: ({ profile, keySeed, publicKey, transcript, randomness }) =>
     signFalconDigest(
@@ -97,3 +102,6 @@ export const BITTENSOR_PQ_SIGNERS: Record<BittensorPqScheme, BittensorPqSigner> 
   "Falcon-512": falconSigner,
   "Falcon-1024": falconSigner,
 }
+
+export const isBittensorPqSchemeAvailable = (scheme: BittensorPqScheme) =>
+  BITTENSOR_PQ_SIGNERS[scheme].isAvailable()

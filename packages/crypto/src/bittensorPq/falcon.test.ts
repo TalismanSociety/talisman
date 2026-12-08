@@ -18,6 +18,7 @@ import {
   getFixedBittensorPqKey,
   getRotatingBittensorPqDescriptor,
   getRotatingBittensorPqKey,
+  isBittensorPqSchemeAvailable,
   signBittensorPqTransaction,
   verifyBittensorPqTransaction,
 } from "."
@@ -77,6 +78,11 @@ const signatureVerifies = (proof: Uint8Array, payload: Uint8Array, publicKey: Ui
 }
 
 describe("Falcon transaction proofs", () => {
+  it("is available where WebAssembly runs", () => {
+    expect(isBittensorPqSchemeAvailable("Falcon-512")).toBe(true)
+    expect(isBittensorPqSchemeAvailable("Falcon-1024")).toBe(true)
+  })
+
   it("covers both Falcon degrees in both modes", () => {
     expect(new Set(proofVectors.map((vector) => vector.profile))).toEqual(
       new Set(["06", "07", "08", "09"])

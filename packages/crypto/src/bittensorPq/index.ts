@@ -35,3 +35,4 @@ export {
   verifyBittensorPqTransaction,
 } from "./keys"
 export * from "./receiving"
+export { isBittensorPqSchemeAvailable } from "./signers"
