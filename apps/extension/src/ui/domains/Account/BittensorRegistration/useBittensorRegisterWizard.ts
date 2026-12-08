@@ -20,7 +20,7 @@ import { provideContext } from "@ui/util/provideContext"
 import { useCallback, useMemo, useState } from "react"
 import type { Hex } from "viem"
 
-import { getRegisterPayload, getRegistrationDeposit } from "./registerTx"
+import { getRegisterPayload, getRegistrationDeposit, isHashedAccountsEnabled } from "./registerTx"
 import { useBittensorRegisterModal } from "./useBittensorRegisterModal"
 import { useBittensorRegistration } from "./useBittensorRegistration"
 
@@ -79,6 +79,12 @@ const useBittensorRegisterWizardProvider = () => {
     queryFn: () => (sapi ? getRegistrationDeposit(sapi) : null),
     enabled: !!sapi,
   })
+  const { data: isRegistrationOpen } = useQuery({
+    queryKey: ["bittensorHashedAccountsEnabled", sapi?.id],
+    queryFn: () => (sapi ? isHashedAccountsEnabled(sapi) : null),
+    enabled: !!sapi,
+    refetchInterval: 12_000,
+  })
 
   const {
     data: payloadData,
@@ -86,9 +92,17 @@ const useBittensorRegisterWizardProvider = () => {
     isLoading: isLoadingPayload,
   } = useSignerPayloadQuery({
     sapi,
-    queryKey: ["bittensorRegisterPayload", sapi?.id, payerAddress, descriptor, String(deposit)],
+    queryKey: [
+      "bittensorRegisterPayload",
+      sapi?.id,
+      payerAddress,
+      descriptor,
+      String(deposit),
+      isRegistrationOpen,
+    ],
     queryFn: () => {
       if (!sapi || !payerAddress || !descriptor || typeof deposit !== "bigint") return null
+      if (isRegistrationOpen !== true) return null
       return getRegisterPayload({ sapi, payer: payerAddress, descriptor, deposit })
     },
     placeholderData: keepPreviousData,
@@ -150,6 +164,7 @@ const useBittensorRegisterWizardProvider = () => {
     errorFeeEstimate,
     hasEnoughFunds,
     isAlreadyRegistered,
+    isRegistrationClosed: isRegistrationOpen === false,
     changeNetwork,
     setPayer,
     onSubmitted,

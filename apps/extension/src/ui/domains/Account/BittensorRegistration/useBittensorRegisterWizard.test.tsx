@@ -2,7 +2,7 @@ import type { Account } from "@core/domains/keyring/exports"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, renderHook, waitFor } from "@testing-library/react"
 import type { PropsWithChildren } from "react"
-import { expect, it, vi } from "vitest"
+import { beforeEach, expect, it, vi } from "vitest"
 
 import {
   BittensorRegisterWizardProvider,
@@ -35,12 +35,17 @@ const ACCOUNTS: Account[] = [
 ]
 
 const bobFee = vi.hoisted(() => ({ resolve: null as null | ((fee: bigint) => void) }))
+const network = vi.hoisted(() => ({ hashedAccountsEnabled: true }))
 
 const sapi = {
   id: "bittensor",
   chainId: "bittensor",
   getConstant: (pallet: string) => (pallet === "Timestamp" ? 6_000n : DEPOSIT),
-  getStorage: async (pallet: string) => (pallet === "System" ? 100 : DEPOSIT),
+  getStorage: async (pallet: string) => {
+    if (pallet === "System") return 100
+    if (pallet === "AdminUtils") return network.hashedAccountsEnabled
+    return DEPOSIT
+  },
   getDecodedCall: (pallet: string, method: string, args: unknown) => ({ pallet, method, args }),
   getExtrinsicPayload: async (
     _pallet: string,
@@ -92,14 +97,31 @@ vi.mock("@ui/hooks/analytics/flows", () => ({
   useFlow: vi.fn(),
 }))
 
-it("withholds funds sufficiency until the new payer's fee estimate arrives", async () => {
+const renderWizard = () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const wrapper = ({ children }: PropsWithChildren) => (
     <QueryClientProvider client={client}>
       <BittensorRegisterWizardProvider>{children}</BittensorRegisterWizardProvider>
     </QueryClientProvider>
   )
-  const { result } = renderHook(() => useBittensorRegisterWizard(), { wrapper })
+  return renderHook(() => useBittensorRegisterWizard(), { wrapper })
+}
+
+beforeEach(() => {
+  network.hashedAccountsEnabled = true
+})
+
+it("offers no registration to sign while the network has hashed accounts switched off", async () => {
+  network.hashedAccountsEnabled = false
+  const { result } = renderWizard()
+
+  await waitFor(() => expect(result.current.isRegistrationClosed).toBe(true))
+  await waitFor(() => expect(result.current.isLoadingPayload).toBe(false))
+  expect(result.current.payload).toBeUndefined()
+})
+
+it("withholds funds sufficiency until the new payer's fee estimate arrives", async () => {
+  const { result } = renderWizard()
   await waitFor(() => expect(result.current.hasEnoughFunds).toBe(true))
 
   act(() => result.current.setPayer(BOB))

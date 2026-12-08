@@ -1,7 +1,10 @@
 import type { Token } from "@talismn/chaindata-provider"
 import type { ScaleApi } from "@talismn/sapi"
 import { useQuery } from "@tanstack/react-query"
-import { getRegistrationDeposit } from "@ui/domains/Account/BittensorRegistration/registerTx"
+import {
+  getRegistrationDeposit,
+  isHashedAccountsEnabled,
+} from "@ui/domains/Account/BittensorRegistration/registerTx"
 import { useTranslation } from "react-i18next"
 
 import { isSameDescriptor, type ReceivingRecipient } from "../receivingAddress"
@@ -36,12 +39,7 @@ export const useRecipientRegistration = (
       if (!sapi.hasConstant("HashedAccounts", "RegistrationDeposit"))
         throw new RecipientRefusedError(t("This network doesn't support receiving addresses"))
 
-      const enabled = await sapi.getStorage<boolean | null>(
-        "AdminUtils",
-        "HashedAccountsEnabled",
-        []
-      )
-      if (!enabled)
+      if (!(await isHashedAccountsEnabled(sapi)))
         throw new RecipientRefusedError(
           t("This network doesn't accept transfers to receiving addresses right now")
         )

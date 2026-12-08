@@ -55,6 +55,7 @@ const RegisterForm = () => {
     errorFeeEstimate,
     hasEnoughFunds,
     isAlreadyRegistered,
+    isRegistrationClosed,
     changeNetwork,
     setPayer,
     onSubmitted,
@@ -134,6 +135,14 @@ const RegisterForm = () => {
       {isAlreadyRegistered && (
         <p className="text-alert-warn">
           {t("This account is already registered on {{network}}.", {
+            network: network?.name ?? "Bittensor",
+          })}
+        </p>
+      )}
+
+      {isRegistrationClosed && (
+        <p className="text-alert-warn">
+          {t("{{network}} isn't accepting registrations right now.", {
             network: network?.name ?? "Bittensor",
           })}
         </p>

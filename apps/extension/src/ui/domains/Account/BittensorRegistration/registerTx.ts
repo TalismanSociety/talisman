@@ -8,6 +8,9 @@ export const getRegistrationDeposit = async (sapi: ScaleApi) =>
     []
   )) ?? sapi.getConstant<bigint>("HashedAccounts", "RegistrationDeposit")
 
+export const isHashedAccountsEnabled = async (sapi: ScaleApi) =>
+  !!(await sapi.getStorage<boolean | null>("AdminUtils", "HashedAccountsEnabled", []))
+
 export const getRegisterPayload = ({
   sapi,
   payer,
