@@ -42,7 +42,11 @@ it("asks for a network instead of copying a quantum-resistant account's address 
 
   expect(copyAddress).not.toHaveBeenCalled()
   expect(result.current.isOpen).toBe(true)
-  expect(result.current.inputs.networkId).toBeUndefined()
+  expect(result.current.inputs).toEqual({
+    entry: "token_details",
+    address: FALCON,
+    networkId: undefined,
+  })
 })
 
 it("still copies straight away for a network the account can use", () => {
