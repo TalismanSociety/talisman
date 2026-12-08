@@ -13,6 +13,8 @@ const authenticate = vi.mocked(api.authenticate)
 
 const MISMATCH_TITLE = "This password doesn't open your accounts"
 const REFUSED = "That password doesn't open your accounts. Try a different one."
+const UNLOCK_ERROR = "Talisman couldn't open your wallet. Try again or contact support."
+const UNLOCK_ERROR_REPORT = { method: "password", reason: "error", error_category: "unknown" }
 
 const renderLogin = () =>
   act(async () => {
@@ -72,6 +74,15 @@ describe("lock screen when the password doesn't open the accounts", () => {
     close.mockRestore()
   })
 
+  it("tells a failed unlock apart from a wrong password", async () => {
+    authenticate.mockResolvedValueOnce("error")
+    await renderLogin()
+    await submitPassword("Enter password", "password")
+
+    expect(await screen.findByText(UNLOCK_ERROR)).toBeTruthy()
+    expect(unlockFailures()).toEqual([UNLOCK_ERROR_REPORT])
+  })
+
   it("asks for another password instead of opening the wallet", async () => {
     await reachMismatchScreen()
 
@@ -108,6 +119,17 @@ describe("lock screen when the password doesn't open the accounts", () => {
     await submitPassword("Enter another password", "new password")
 
     expect(await screen.findByText("Background unavailable")).toBeDefined()
+  })
+
+  it("tells a failed unlock apart from a refused password on the mismatch screen", async () => {
+    await reachMismatchScreen()
+
+    authenticate.mockResolvedValueOnce("error")
+    await submitPassword("Enter another password", "new password")
+
+    expect(await screen.findByText(UNLOCK_ERROR)).toBeDefined()
+    expect(screen.queryByText(REFUSED)).toBeNull()
+    expect(unlockFailures().slice(1)).toEqual([UNLOCK_ERROR_REPORT])
   })
 
   it("closes the login window once the other password opens the accounts", async () => {

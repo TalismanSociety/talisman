@@ -19,4 +19,18 @@ describe("StorageProvider", () => {
 
     store.destroy()
   })
+
+  test("rejects a write whose read of the current value fails and keeps storing later writes", async () => {
+    const store = new StorageProvider<{ value: number }>("storeReadFailure")
+    vi.mocked(chrome.storage.local.get).mockImplementationOnce(async () => {
+      throw new Error("storage read failed")
+    })
+
+    await expect(store.set({ value: 1 })).rejects.toThrow("storage read failed")
+
+    await expect(store.set({ value: 2 })).resolves.toEqual({ value: 2 })
+    expect(await store.get("value")).toBe(2)
+
+    store.destroy()
+  })
 })
