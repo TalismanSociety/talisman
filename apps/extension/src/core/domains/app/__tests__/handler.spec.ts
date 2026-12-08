@@ -109,7 +109,7 @@ describe("App handler when password is not trimmed", () => {
     const loginExtraSpaces = await messageSender("pri(app.authenticate)", {
       pass: `  ${password}  `,
     })
-    expect(loginExtraSpaces).toBe(false)
+    expect(loginExtraSpaces).toBe("incorrect")
     expect(extensionStores.password.isLoggedIn.value).toBe("FALSE")
   })
 
@@ -263,7 +263,7 @@ describe("App handler when password is trimmed", () => {
     const login = await messageSender("pri(app.authenticate)", {
       pass: password,
     })
-    expect(login).toBe(true)
+    expect(login).toBe("unlocked")
     expect(extensionStores.password.isLoggedIn.value).toBe("TRUE")
   })
 
@@ -276,7 +276,7 @@ describe("App handler when password is trimmed", () => {
     const loginExtraSpaces = await messageSender("pri(app.authenticate)", {
       pass: `  ${password}  `,
     })
-    expect(loginExtraSpaces).toBe(true)
+    expect(loginExtraSpaces).toBe("unlocked")
     expect(extensionStores.password.isLoggedIn.value).toBe("TRUE")
   })
 

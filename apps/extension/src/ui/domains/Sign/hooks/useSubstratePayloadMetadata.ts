@@ -1,3 +1,4 @@
+import { attachErrorCategory } from "@common/analytics/errorCategory"
 import { log } from "@common/log"
 import { getMetadataRpcFromDef } from "@core/domains/metadata/helpers"
 import type { SignerPayloadJSON } from "@core/domains/signing/types"
@@ -6,9 +7,10 @@ import { mergeUint8 } from "@polkadot-api/utils"
 import { type DotNetwork, isNetworkDot, type Token } from "@talismn/chaindata-provider"
 import { CUSTOM_SIGNED_EXTENSIONS, getPjsTxHelper, getScaleApi } from "@talismn/sapi"
 import { decAnyMetadata, hasSignedExtension, unifyMetadata } from "@talismn/scale"
-import { assert, hexToNumber, u8aToHex } from "@talismn/util"
+import { assert, getErrorMessage, hexToNumber, u8aToHex } from "@talismn/util"
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import { api } from "@ui/api"
+import { reportError } from "@ui/api/errorReporting"
 import { useNetworkByGenesisHash, useToken } from "@ui/state/chaindata"
 
 export const useSubstratePayloadMetadata = (payload: SignerPayloadJSON | null) => {
@@ -18,6 +20,7 @@ export const useSubstratePayloadMetadata = (payload: SignerPayloadJSON | null) =
   return useQuery({
     queryKey: ["useSubstratePayloadMetadata", payload, network?.id, token?.id],
     queryFn: () => getSubstratePayloadMetadata({ payload, network, token }),
+    staleTime: Infinity,
     retry: false,
     refetchInterval: false,
     refetchOnWindowFocus: false,
@@ -32,12 +35,21 @@ export const useSubstratePayloadMetadataSuspense = (payload: SignerPayloadJSON |
   return useSuspenseQuery({
     queryKey: ["useSubstratePayloadMetadata", payload, network?.id, token?.id],
     queryFn: () => getSubstratePayloadMetadata({ payload, network, token }),
+    staleTime: Infinity,
     retry: false,
     refetchInterval: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })
 }
+
+export class PayloadMetadataUnavailableError extends Error {
+  constructor(cause: unknown) {
+    super(getErrorMessage(cause), { cause })
+  }
+}
+
+const isU32 = (value: number) => Number.isInteger(value) && value >= 0 && value <= 0xffffffff
 
 const getSubstratePayloadMetadata = async ({
   payload,
@@ -50,12 +62,19 @@ const getSubstratePayloadMetadata = async ({
 }) => {
   if (!payload || !token || !isNetworkDot(network)) return null
 
-  try {
-    const specVersion = hexToNumber(payload.specVersion)
+  const specVersion = hexToNumber(payload.specVersion)
+  if (!isU32(specVersion))
+    throw attachErrorCategory(new Error("Invalid payload spec version"), "input_invalid")
 
-    // metadata must be loaded by backend, this leverages its metadata cache
-    // metadata v15 is required by the shortener
-    const metadataDef = await api.subChainMetadata(payload.genesisHash, specVersion)
+  // metadata must be loaded by backend, this leverages its metadata cache
+  // metadata v15 is required by the shortener
+  const metadataDef = await api
+    .subChainMetadata(payload.genesisHash, specVersion)
+    .catch((cause: unknown) => {
+      throw new PayloadMetadataUnavailableError(cause)
+    })
+
+  try {
     const metadataRpc = getMetadataRpcFromDef(metadataDef)
     assert(metadataRpc, "Unable to get metadata rpc")
 
@@ -136,6 +155,7 @@ const getSubstratePayloadMetadata = async ({
     }
   } catch (error) {
     log.error("Failed to get shortened metadata", { error })
+    reportError(error, { networkId: network.id })
     throw error
   }
 }

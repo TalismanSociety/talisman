@@ -1,6 +1,9 @@
+import { classifyError } from "@common/analytics/errorCategory"
+import { NativeBalanceError } from "@ui/domains/Ethereum/getNativeBalanceError"
 import { describe, expect, it } from "vitest"
 import {
   classifyFeeEstimationError,
+  classifyNativeBalanceError,
   classifySwapError,
   getSwapErrorMessage,
   type SwapConfirmError,
@@ -78,6 +81,33 @@ describe("classifyFeeEstimationError", () => {
       type: "transaction-likely-to-fail",
       message: "Gas estimation failed",
     })
+  })
+})
+
+describe("native balance checks in swap", () => {
+  it("shows the maximum fee message without the likely-to-fail prefix", () => {
+    const message = "Not enough ETH for the max fee (0.02 ETH)"
+    const error = classifyNativeBalanceError(new NativeBalanceError(message, "insufficient_gas"))
+    expect(getSwapErrorMessage(error, mockT)).toBe(message)
+    expect(classifyError(error)).toBe("insufficient_gas")
+  })
+
+  it("shows an insufficient native balance without the likely-to-fail prefix", () => {
+    const message = "Insufficient ETH balance"
+    const error = classifyNativeBalanceError(
+      new NativeBalanceError(message, "insufficient_balance")
+    )
+    expect(getSwapErrorMessage(error, mockT)).toBe(message)
+    expect(classifyError(error)).toBe("insufficient_balance")
+  })
+
+  it("keeps the likely-to-fail prefix for insufficient funds reported by gas estimation", () => {
+    const error = classifyFeeEstimationError(
+      new Error("insufficient funds for gas * price + value")
+    )
+    expect(error && getSwapErrorMessage(error, mockT)).toBe(
+      "Transaction is likely to fail: insufficient funds for gas * price + value"
+    )
   })
 })
 

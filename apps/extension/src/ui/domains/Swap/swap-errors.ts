@@ -1,5 +1,6 @@
 import type { TokenId } from "@talismn/chaindata-provider"
 import { getErrorMessage } from "@talismn/util"
+import type { NativeBalanceError } from "@ui/domains/Ethereum/getNativeBalanceError"
 import type { TFunction } from "i18next"
 import { SwapRouteUnbuildableError } from "./swap-modules/errors"
 import { InsufficientGasBalanceError } from "./swap-modules/evm-gas-check"
@@ -28,6 +29,14 @@ export type SwapConfirmError =
   | {
       type: "transaction-craft-error"
       /** Human-readable reason the transaction could not be built. */
+      message: string
+    }
+  | {
+      type: "insufficient-native-balance"
+      message: string
+    }
+  | {
+      type: "insufficient-max-fee-balance"
       message: string
     }
   | {
@@ -97,6 +106,11 @@ export const classifyFeeEstimationError = (rawError: unknown): SwapConfirmError 
   return { type: "transaction-likely-to-fail", message }
 }
 
+export const classifyNativeBalanceError = (error: NativeBalanceError): SwapConfirmError =>
+  error.category === "insufficient_balance"
+    ? { type: "insufficient-native-balance", message: error.message }
+    : { type: "insufficient-max-fee-balance", message: error.message }
+
 // ---------------------------------------------------------------------------
 // User-facing messages
 // ---------------------------------------------------------------------------
@@ -131,6 +145,8 @@ export const getSwapErrorMessage = (
         : t("Insufficient balance to pay for transaction fees")
 
     case "transaction-craft-error":
+    case "insufficient-native-balance":
+    case "insufficient-max-fee-balance":
       return error.message
 
     case "transaction-likely-to-fail":
