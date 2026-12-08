@@ -163,3 +163,31 @@ describe("stealthexSwapModule confirm screen", () => {
     expect(mockPost.mock.calls.filter(([path]) => path === "/v4/exchanges")).toHaveLength(1)
   })
 })
+
+describe("stealthexSwapModule requests", () => {
+  it("rounds an amount just below a round number down, never up", async () => {
+    const fromAmount = 1_189_999_999_999_999_999_999n
+    const signal = new AbortController().signal
+    await stealthexSwapModule.getFromAssets(signal)
+    const swap = {
+      fromTokenId: ETH.id,
+      toTokenId: DOT.id,
+      fromAmount,
+      fromAddress: FROM_ADDRESS,
+      toAddress: TO_ADDRESS,
+    }
+    const quote = await stealthexSwapModule.getQuote({ ...swap, input: "exact" }, signal)
+    if (!quote || Array.isArray(quote)) throw new Error("expected a single quote")
+    await confirmSwap({
+      module: stealthexSwapModule,
+      quote,
+      ...swap,
+      context: { platform: "ethereum" },
+    })
+
+    const sentAmount = (path: string) =>
+      mockPost.mock.calls.find(([calledPath]) => calledPath === path)?.[1].body.amount
+    expect(sentAmount("/v4/rates/estimated-amount")).toBe(1189.99999999999)
+    expect(sentAmount("/v4/exchanges")).toBe(1189.99999999999)
+  })
+})

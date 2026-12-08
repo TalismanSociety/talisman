@@ -3,7 +3,7 @@
  * License compliance gate for GPL-3.0-or-later.
  *
  * Two-pass check:
- *   1. **Production (transitive)** — uses `pnpm licenses list --prod --json`
+ *   1. **Production (transitive)** — uses `pnpm licenses list --prod --json -r`
  *      to verify every package that ships in the built extension.
  *   2. **Dev (direct only)** — reads `devDependencies` from workspace
  *      package.json files and checks only the declared (non-transitive) deps.
@@ -91,26 +91,10 @@ const KNOWN_COMPATIBLE = new Set(
  * Key: package name, Value: verified SPDX identifier (for display only).
  */
 const MANUALLY_VERIFIED = new Map([
-  // All @metamask scoped packages below are MIT-licensed per their GitHub repos
-  // and NPM pages; pnpm just cannot resolve the field from the registry metadata.
-  ["@metamask/eth-json-rpc-provider", "MIT"],
-  ["@metamask/eth-snap-keyring", "MIT"],
-  ["@metamask/keyring-api", "MIT"],
-  ["@metamask/keyring-internal-snap-client", "MIT"],
-  ["@metamask/keyring-snap-client", "MIT"],
-  ["@metamask/keyring-snap-sdk", "MIT"],
-  ["@metamask/keyring-utils", "MIT"],
-  ["@metamask/sdk", "MIT"],
-  ["@metamask/sdk-communication-layer", "MIT"],
-  ["@metamask/sdk-install-modal-web", "MIT"],
-  ["@metamask/snaps-controllers", "MIT"],
-  ["@metamask/snaps-rpc-methods", "MIT"],
-  // Other packages with missing/incorrect metadata
   ["eyes", "MIT"],
   ["fast-shallow-equal", "MIT"],
   ["react-universal-interface", "Unlicense"],
   ["text-encoding-utf-8", "MIT"],
-  ["valid-url", "MIT"],
 ])
 
 /**
@@ -219,7 +203,7 @@ function classify(licenseExpr) {
 function checkProductionDeps() {
   let json
   try {
-    const raw = execSync("pnpm licenses list --prod --json", {
+    const raw = execSync("pnpm licenses list --prod --json -r", {
       cwd: ROOT,
       encoding: "utf8",
       maxBuffer: 50 * 1024 * 1024,
@@ -227,7 +211,7 @@ function checkProductionDeps() {
     })
     json = JSON.parse(raw)
   } catch (err) {
-    console.error("Failed to run `pnpm licenses list --prod --json`:")
+    console.error("Failed to run `pnpm licenses list --prod --json -r`:")
     console.error(err.stderr?.toString() ?? err.message)
     process.exit(1)
   }
@@ -368,7 +352,7 @@ function main() {
   console.log("── Production dependencies (transitive) ──")
   const prod = checkProductionDeps()
   const prodTotal = prod.okCount + prod.disallowed.length + prod.review.length
-  console.log(`Checked ${prodTotal} production packages (via pnpm licenses list --prod).`)
+  console.log(`Checked ${prodTotal} production packages (via pnpm licenses list --prod -r).`)
   console.log(`  ✅ ${prod.okCount} compatible`)
   if (prod.review.length) console.log(`  ⚠️  ${prod.review.length} need manual review`)
   if (prod.disallowed.length) console.log(`  ❌ ${prod.disallowed.length} disallowed`)
@@ -395,7 +379,7 @@ function main() {
   // Collect prod package names so pass 2 can skip them
   let prodJson
   try {
-    const raw = execSync("pnpm licenses list --prod --json", {
+    const raw = execSync("pnpm licenses list --prod --json -r", {
       cwd: ROOT,
       encoding: "utf8",
       maxBuffer: 50 * 1024 * 1024,

@@ -17,9 +17,9 @@ export const performanceEvents = defineEventGroup(properties, {
   },
   api_credential_registered: {
     description:
-      "The wallet registered this install for the anonymous credential that Talisman's own APIs rate limit by, once per install. Unlinked: it has an id of its own, no session and its own time shift.",
+      "The wallet registered this install for the anonymous credential that Talisman's own APIs rate limit by: once per install, and again when the server has lost the registration. Unlinked: it has an id of its own, no session and its own time shift.",
     unlinked: true,
-    props: { duration_ms: "required", difficulty: "required" },
+    props: { duration_ms: "required", difficulty: "required", replaces_lost_install: "required" },
   },
   dapp_request_rendered: {
     description: "A request window painted the request for the first time.",

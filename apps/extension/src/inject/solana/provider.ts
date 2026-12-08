@@ -111,6 +111,7 @@ export const getSolanaProvider = (send: SendRequest): TalismanSol => {
         break
       }
       case "connect": {
+        if (provider.account?.address === ev.account?.address) break
         provider.account = ev.account
         eventEmitter.emit("connect")
         break

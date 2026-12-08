@@ -107,25 +107,6 @@ class MnemonicsStore extends StorageProvider<MnemonicsStoreData> {
     return Ok(id)
   }
 
-  public async setConfirmed(id: string, confirmed = false) {
-    const existing = await this.get(id)
-    if (!existing) throw new Error("Mnemonic not found")
-    await this.set({ [id]: { ...existing, confirmed } })
-    return true
-  }
-
-  public async setName(id: string, name: string) {
-    const existing = await this.get(id)
-    if (!existing) throw new Error("Mnemonic not found")
-    await this.set({ [id]: { ...existing, name } })
-    return true
-  }
-
-  public async hasUnconfirmed() {
-    const data = await this.get()
-    return Object.values(data).some(({ confirmed }) => !confirmed)
-  }
-
   public async getExistingId(mnemonic: string): Promise<string | null> {
     const hash = md5(cleanupMnemonic(mnemonic))
     return (await this.get(hash)) ? hash : null
