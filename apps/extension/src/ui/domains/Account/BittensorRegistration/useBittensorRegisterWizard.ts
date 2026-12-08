@@ -79,7 +79,7 @@ const useBittensorRegisterWizardProvider = () => {
     queryFn: () => (sapi ? getRegistrationDeposit(sapi) : null),
     enabled: !!sapi,
   })
-  const { data: isRegistrationOpen } = useQuery({
+  const { data: isRegistrationOpen, isError: isRegistrationFlagError } = useQuery({
     queryKey: ["bittensorHashedAccountsEnabled", sapi?.id],
     queryFn: () => (sapi ? isHashedAccountsEnabled(sapi) : null),
     enabled: !!sapi,
@@ -165,6 +165,7 @@ const useBittensorRegisterWizardProvider = () => {
     hasEnoughFunds,
     isAlreadyRegistered,
     isRegistrationClosed: isRegistrationOpen === false,
+    isRegistrationStatusUnknown: isRegistrationOpen === undefined && isRegistrationFlagError,
     changeNetwork,
     setPayer,
     onSubmitted,

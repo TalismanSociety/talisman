@@ -35,7 +35,7 @@ const ACCOUNTS: Account[] = [
 ]
 
 const bobFee = vi.hoisted(() => ({ resolve: null as null | ((fee: bigint) => void) }))
-const network = vi.hoisted(() => ({ hashedAccountsEnabled: true }))
+const network = vi.hoisted(() => ({ hashedAccountsEnabled: true as boolean | Error }))
 
 const sapi = {
   id: "bittensor",
@@ -43,7 +43,10 @@ const sapi = {
   getConstant: (pallet: string) => (pallet === "Timestamp" ? 6_000n : DEPOSIT),
   getStorage: async (pallet: string) => {
     if (pallet === "System") return 100
-    if (pallet === "AdminUtils") return network.hashedAccountsEnabled
+    if (pallet === "AdminUtils") {
+      if (network.hashedAccountsEnabled instanceof Error) throw network.hashedAccountsEnabled
+      return network.hashedAccountsEnabled
+    }
     return DEPOSIT
   },
   getDecodedCall: (pallet: string, method: string, args: unknown) => ({ pallet, method, args }),
@@ -117,6 +120,15 @@ it("offers no registration to sign while the network has hashed accounts switche
 
   await waitFor(() => expect(result.current.isRegistrationClosed).toBe(true))
   await waitFor(() => expect(result.current.isLoadingPayload).toBe(false))
+  expect(result.current.payload).toBeUndefined()
+})
+
+it("says so when it cannot read whether the network accepts registrations", async () => {
+  network.hashedAccountsEnabled = new Error("rpc down")
+  const { result } = renderWizard()
+
+  await waitFor(() => expect(result.current.isRegistrationStatusUnknown).toBe(true))
+  expect(result.current.isRegistrationClosed).toBe(false)
   expect(result.current.payload).toBeUndefined()
 })
 

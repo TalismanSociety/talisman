@@ -56,6 +56,7 @@ const RegisterForm = () => {
     hasEnoughFunds,
     isAlreadyRegistered,
     isRegistrationClosed,
+    isRegistrationStatusUnknown,
     changeNetwork,
     setPayer,
     onSubmitted,
@@ -143,6 +144,14 @@ const RegisterForm = () => {
       {isRegistrationClosed && (
         <p className="text-alert-warn">
           {t("{{network}} isn't accepting registrations right now.", {
+            network: network?.name ?? "Bittensor",
+          })}
+        </p>
+      )}
+
+      {isRegistrationStatusUnknown && (
+        <p className="text-alert-warn">
+          {t("Couldn't check whether {{network}} is accepting registrations.", {
             network: network?.name ?? "Bittensor",
           })}
         </p>
