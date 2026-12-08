@@ -100,6 +100,28 @@ describe("fixed ML-DSA-65 accounts", () => {
       ).toThrow("32 bytes")
   })
 
+  it.each<[string, number | bigint]>([
+    ["2^64", 2n ** 64n],
+    ["a negative index", -1],
+    ["an unsafe integer", 2 ** 53],
+  ])("refuses a key index of %s, which would reuse another key", (_, index) => {
+    expect(() => deriveBittensorPqKeySeed(REFERENCE_MASTER, MLDSA_FIXED_PROFILE, index)).toThrow(
+      "key index"
+    )
+  })
+
+  it("signs a payload of up to 16 MiB, the most Bittensor accepts", () => {
+    const key = getFixedBittensorPqKey(MLDSA_FIXED_PROFILE, REFERENCE_MASTER, 3)
+    const largest = new Uint8Array(16 * 1024 * 1024)
+
+    expect(verifyBittensorPqTransaction(signBittensorPqTransaction(key, largest), largest)).toBe(
+      true
+    )
+    expect(() => signBittensorPqTransaction(key, new Uint8Array(largest.length + 1))).toThrow(
+      "larger than Bittensor accepts"
+    )
+  })
+
   it("accepts 24-word phrases only", async () => {
     expect(isBittensorPqMnemonic(ABANDON_ART)).toBe(true)
     expect(isBittensorPqMnemonic(ABANDON_ABOUT)).toBe(false)
@@ -173,6 +195,12 @@ describe("rotating ML-DSA-65 accounts", () => {
         getBittensorPqCommitment(MLDSA_ROTATING_PROFILE, first.publicKey)
       )
     )
+  })
+
+  it("refuses the last generation, whose successor would not fit", () => {
+    expect(() =>
+      getRotatingBittensorPqKey(MLDSA_ROTATING_PROFILE, REFERENCE_MASTER, 2n ** 64n - 1n)
+    ).toThrow("key index")
   })
 
   it("gives the same phrase a different address than its standard account", async () => {

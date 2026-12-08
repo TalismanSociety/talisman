@@ -32,6 +32,17 @@ const ROLE_TRANSACTION = 0
 const FIXED_KEY_SEARCH_LIMIT = 256
 const MASTER_LENGTH = 32
 const SIGNING_RANDOMNESS_LENGTH = 32
+const MAX_PAYLOAD_LENGTH = 16 * 1024 * 1024
+const MAX_KEY_INDEX = 2n ** 64n - 1n
+
+const toKeyIndex = (index: number | bigint) => {
+  if (typeof index === "number" && !Number.isSafeInteger(index))
+    throw new Error("A quantum-resistant key index is a safe integer")
+  const keyIndex = BigInt(index)
+  if (keyIndex < 0n || keyIndex > MAX_KEY_INDEX)
+    throw new Error("A quantum-resistant key index is an unsigned 64-bit integer")
+  return keyIndex
+}
 
 const getSigner = (profile: number) => BITTENSOR_PQ_SIGNERS[getCurveOfProfile(profile).scheme]
 
@@ -44,7 +55,7 @@ export const deriveBittensorPqKeySeed = (
     throw new Error(`A quantum-resistant master seed is ${MASTER_LENGTH} bytes`)
   const info = concat(
     Uint8Array.of(DESCRIPTOR_VERSION, profile, ROLE_TRANSACTION),
-    u64.enc(BigInt(index))
+    u64.enc(toKeyIndex(index))
   )
   return hkdf(sha512, master, getSchemeInfo(profile).domains.derive, info, 32)
 }
@@ -153,6 +164,8 @@ export const signBittensorPqTransaction = (
   payload: Uint8Array,
   randomness: Uint8Array = randomBytes(SIGNING_RANDOMNESS_LENGTH)
 ) => {
+  if (payload.length > MAX_PAYLOAD_LENGTH)
+    throw new Error("The payload is larger than Bittensor accepts")
   const header = getBittensorPqHeader(key)
   const signature = getSigner(key.profile).sign({
     profile: key.profile,
@@ -179,6 +192,7 @@ const getFixedBittensorPqHeader = (profile: BittensorPqProfile, publicKey: Uint8
 }
 
 export const verifyBittensorPqTransaction = (proof: Uint8Array, payload: Uint8Array) => {
+  if (payload.length > MAX_PAYLOAD_LENGTH) return false
   const definition = getBittensorPqCurveByProfile(proof[33] ?? 0)
   if (definition?.mode !== "fixed" || proof.length !== getProofLength(definition.profile))
     return false
