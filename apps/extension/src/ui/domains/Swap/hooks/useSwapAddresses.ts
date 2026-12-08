@@ -50,7 +50,14 @@ export function useSwapAddresses({
   const toPlatform = toToken?.platform ?? null
 
   const toNetworkIds = useMemo(() => (toNetwork ? [toNetwork.id] : []), [toNetwork])
-  const unregisteredOnToNetwork = useUnregisteredRotatingAddresses(ownedAccounts, toNetworkIds)
+  const toNetworkAccounts = useMemo(
+    () =>
+      toNetwork
+        ? ownedAccounts.filter((account) => isAccountCompatibleWithNetwork(toNetwork, account))
+        : [],
+    [ownedAccounts, toNetwork]
+  )
+  const unregisteredOnToNetwork = useUnregisteredRotatingAddresses(toNetworkAccounts, toNetworkIds)
   const isUnregisteredOnToNetwork = useCallback(
     (address: string) =>
       [...unregisteredOnToNetwork].some((unregistered) => isAddressEqual(unregistered, address)),

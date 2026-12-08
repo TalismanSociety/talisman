@@ -53,9 +53,12 @@ vi.mock("@talismn/crypto", () => ({
   isSolanaAddress: vi.fn(() => false),
 }))
 
-const mockUnregisteredRotatingAddresses = vi.fn((): Set<string> => new Set())
+const mockUnregisteredRotatingAddresses = vi.fn(
+  (_accounts: { address: string }[]): Set<string> => new Set()
+)
 vi.mock("@ui/domains/Account/BittensorRegistration/useBittensorRegistration", () => ({
-  useUnregisteredRotatingAddresses: () => mockUnregisteredRotatingAddresses(),
+  useUnregisteredRotatingAddresses: (accounts: { address: string }[]) =>
+    mockUnregisteredRotatingAddresses(accounts),
 }))
 
 // ── Import after mocks ────────────────────────────────────────────
@@ -304,6 +307,23 @@ describe("useSwapAddresses — recipients that must register first", () => {
     mockUseToken.mockImplementation(mockTokenForId)
     mockUseNetworkById.mockImplementation(mockNetworkForId)
     mockUnregisteredRotatingAddresses.mockImplementation(() => new Set([SUB_ACCOUNT_A.address]))
+  })
+
+  it("asks about registration only for accounts that can use the destination network", () => {
+    renderHook(() =>
+      useSwapAddresses(
+        defaultProps({
+          fromAddress: ETH_ACCOUNT_A.address,
+          fromTokenId: "evm-token",
+          toTokenId: "evm-token",
+        })
+      )
+    )
+    const asked = mockUnregisteredRotatingAddresses.mock.calls.flatMap(([accounts]) =>
+      accounts.map((account) => account.address)
+    )
+    expect(asked).not.toContain(SUB_ACCOUNT_A.address)
+    expect(asked).not.toContain(SUB_ACCOUNT_B.address)
   })
 
   it("does not fill in a sender that is unregistered on the destination network", () => {
