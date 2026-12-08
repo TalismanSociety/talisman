@@ -64,19 +64,14 @@ const isAccountInKeyring = async (
   return keyringOpensAccountSecret(address, password)
 }
 
-/**
- * A phrase the session password can't open is under an earlier password: a password change
- * re-encrypts the keyring and leaves the legacy copy as it was.
- */
 const isMnemonicDeletable = async ({ cipher }: LegacyEncryptedMnemonic, password: string) => {
   if (!cipher) return true
   const decrypted = await decryptMnemonic(cipher, password)
-  if (decrypted.err) return true
+  if (decrypted.err) return false
   try {
     const mnemonicId = await keyringStore.getExistingMnemonicId(decrypted.val)
     if (!mnemonicId) return false
-    await keyringStore.getMnemonicText(mnemonicId, password)
-    return true
+    return (await keyringStore.getMnemonicText(mnemonicId, password)) === decrypted.val
   } catch {
     return false
   }
@@ -121,7 +116,7 @@ const isWalletPassword = async (password: string) =>
 
 /**
  * Deletes what the keyring migration copied, wherever the keyring opens its own copy with
- * `password`, and the recovery phrases under an earlier password. Copies it can't confirm are
+ * `password`. Copies it can't confirm, such as recovery phrases under an earlier password, are
  * kept for good. Returns false when the cleanup has to run again at a later unlock: the keyring
  * doesn't match `password` yet, or storage failed.
  */

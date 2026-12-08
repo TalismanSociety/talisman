@@ -3,6 +3,7 @@ import { decrypt } from "@metamask/browser-passworder"
 
 import { checkLegacyKeystorePassword } from "../accounts/legacy"
 import { keyringStore } from "../keyring/store"
+import { checkLegacyPhrasePassword } from "../mnemonics/legacy/checkPassword"
 import { appStore } from "./store.app"
 import { type LegacyUnlockRecord, passwordStore } from "./store.password"
 
@@ -11,6 +12,7 @@ export type PasswordCheck =
   | "keyring_record_removed"
   | "record_moved"
   | "keystore_moved"
+  | "phrase_moved"
   | "nothing_to_check"
 
 export type PasswordVerdict =
@@ -48,6 +50,19 @@ const moveIntoKeyring = async (hashedPw: string) => {
   await deleteUnlockRecord()
 }
 
+const verifyWithLegacyPhrases = async (hashedPw: string): Promise<PasswordVerdict> => {
+  switch (await checkLegacyPhrasePassword(hashedPw)) {
+    case "matched":
+      await moveIntoKeyring(hashedPw)
+      return accepted("phrase_moved")
+    case "mismatched":
+      return INCORRECT
+    case "no_phrase":
+      await moveIntoKeyring(hashedPw)
+      return accepted("nothing_to_check")
+  }
+}
+
 const verifyWithoutRecord = async (hashedPw: string): Promise<PasswordVerdict> => {
   switch (await checkLegacyKeystorePassword(hashedPw)) {
     case "matched":
@@ -57,8 +72,7 @@ const verifyWithoutRecord = async (hashedPw: string): Promise<PasswordVerdict> =
       return INCORRECT
     case "no_encrypted_account":
       if (!(await appStore.getIsOnboarded())) return INCORRECT
-      await moveIntoKeyring(hashedPw)
-      return accepted("nothing_to_check")
+      return verifyWithLegacyPhrases(hashedPw)
   }
 }
 

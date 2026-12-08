@@ -7,6 +7,7 @@ import {
   type KeypairCurve,
   mnemonicToEntropy,
 } from "@talismn/crypto"
+import { Keyring } from "@talismn/keyring"
 import { u8aConcat, u8aToHex } from "@talismn/util"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -200,7 +201,13 @@ describe("cleanupLegacyKeyring", () => {
     expect(await cleanupLegacyKeyring(password)).toBe(true)
 
     expect(await getLegacyKeys()).toEqual(
-      [derived.key, imported.key, "mnemonics", "passwordPjsBackup"].sort()
+      [
+        derived.key,
+        imported.key,
+        "mnemonics",
+        "passwordPjsBackup",
+        "verifierCertificateMnemonic",
+      ].sort()
     )
     expect(Object.keys(await mnemonicsStore.get())).toEqual([unmigratedId])
   })
@@ -260,7 +267,7 @@ describe("cleanupLegacyKeyring", () => {
     )
   })
 
-  it("deletes the recovery phrases left under the password before a change", async () => {
+  it("keeps the recovery phrases left under the password before a change", async () => {
     await addMigratedLegacyData()
     await messageSender("pri(app.changePassword)", {
       currentPw: "passw0rd",
@@ -272,7 +279,28 @@ describe("cleanupLegacyKeyring", () => {
 
     expect(await cleanupLegacyKeyring(newPassword)).toBe(true)
 
-    expect(await getLegacyKeys()).toEqual([])
+    expect(await getLegacyKeys()).toEqual(["mnemonics", "nursery", "passwordPjsBackup"])
+  })
+
+  it("keeps a recovery phrase whose keyring entry holds another phrase under its id", async () => {
+    const keyring = Keyring.create()
+    const { id: legacyPhraseId } = await keyring.addMnemonic(
+      { name: "Legacy", mnemonic: MNEMONIC, confirmed: true },
+      password
+    )
+    const otherKeyring = Keyring.create()
+    await otherKeyring.addMnemonic(
+      { name: "Other", mnemonic: OTHER_MNEMONIC, confirmed: true },
+      password
+    )
+    const json = otherKeyring.toJson()
+    json.mnemonics[0].id = legacyPhraseId
+    await keyringStore.restore(json, password, password)
+    await mnemonicsStore.add("Legacy", MNEMONIC, password, undefined, true)
+
+    expect(await cleanupLegacyKeyring(password)).toBe(true)
+
+    expect(await getLegacyKeys()).toEqual(["mnemonics"])
   })
 
   it("deletes a recovery phrase store that holds no phrase", async () => {

@@ -47,6 +47,7 @@ export default class AppHandler extends ExtensionHandler {
     assert(passConfirm, "Password confirm cannot be empty")
 
     assert(pass === passConfirm, "Passwords do not match")
+    assert(!(await this.stores.app.getIsOnboarded()), "The wallet already has a password")
 
     const accounts = await keyringStore.getAccounts()
     assert(!accounts.length, "Accounts already exist")
