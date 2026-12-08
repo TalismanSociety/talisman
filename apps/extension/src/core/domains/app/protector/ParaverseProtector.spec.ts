@@ -209,3 +209,22 @@ afterAll(() => {
   dispose()
   vi.restoreAllMocks()
 })
+
+it("Keeps the current list when a refresh serves a malformed path entry", async () => {
+  const listedPath = "https://sites.google.com/view/other-phish"
+  expect(await isPhishingSite(listedPath)).toBeTruthy()
+
+  mockFetch.mockImplementation(async (input) =>
+    fetchInputToString(input).includes("metamask")
+      ? new Response(
+          JSON.stringify({
+            data: { ...mockMetamaskStalelist.data, blocklistPaths: [42] },
+          }),
+          { status: 200, headers: { etag: "mm-etag-malformed" } }
+        )
+      : new Response(null, { status: 304 })
+  )
+  await refreshPhishingLists()
+
+  expect(await isPhishingSite(listedPath)).toBeTruthy()
+})

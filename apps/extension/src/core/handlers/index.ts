@@ -6,6 +6,7 @@ import { assert } from "@talismn/util"
 import { observeExtensionMessage } from "../domains/analytics/observeMessage"
 import { cleanupEvmErrorMessage, getEvmErrorCause } from "../domains/ethereum/errors"
 import type { AnyEthRequest } from "../domains/ethereum/types"
+import { RuntimeMismatchError } from "../domains/metadata/runtimeMismatchError"
 import type { MessageTypes, TransportRequestMessage } from "../types"
 import Extension from "./Extension"
 import { extensionStores, tabStores } from "./stores"
@@ -156,6 +157,10 @@ const talismanHandler = <TMessageType extends MessageTypes>(
           id,
           error: error.message,
           ...(isExtension && { errorCategory: classifyError(error) }),
+          ...(isExtension &&
+            error instanceof RuntimeMismatchError && {
+              runtimeSpecVersion: error.runtimeSpecVersion,
+            }),
         })
       }
     })

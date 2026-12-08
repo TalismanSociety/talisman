@@ -2,7 +2,7 @@ import type { LoggedinType } from "@core/domains/app/types"
 import { bind } from "@react-rxjs/core"
 import { api } from "@ui/api"
 import { tapLoggedIn } from "@ui/hooks/analytics/performance"
-import { filter, map, Observable, shareReplay, take, tap } from "rxjs"
+import { distinctUntilChanged, filter, map, Observable, scan, shareReplay, take, tap } from "rxjs"
 
 import { debugObservable } from "./util/debugObservable"
 
@@ -12,7 +12,8 @@ const authStatus$ = new Observable<LoggedinType>((subscriber) => {
 }).pipe(shareReplay(1))
 
 export const isLoggedIn$ = authStatus$.pipe(
-  map((status) => status === "TRUE"),
+  scan((loggedIn, status) => (status === "UNKNOWN" ? loggedIn : status === "TRUE"), false),
+  distinctUntilChanged(),
   debugObservable("isLoggedIn$"),
   tap(tapLoggedIn),
   shareReplay(1)

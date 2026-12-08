@@ -96,6 +96,7 @@ ab() { .claude/skills/verify/bin/ab "$@"; }
 - **Handles**, in order of preference: `ab find testid <id>`, `ab find role button --name "<name>"`, `ab find placeholder "<text>"`, then `@eN` refs from `ab snapshot -i -c`. The `data-testid` values in `playwright/e2e-tests/fixtures.ts` are stable handles.
 - **Popups** (connect, sign, send requests from a dapp): `.claude/skills/verify/bin/popup-url.sh` prints the popup URL. Open it with `ab tab new "<url>"` and act there. Approve or reject there completes the request and closes both tabs.
 - **Background state:** `.claude/skills/verify/bin/sw-eval.mjs '<async expression>'` evaluates in the service worker and prints JSON. Use it to prove side effects, for example `chrome.storage.local.get("keyring")` for accounts, `chrome.storage.local.get("sitesAuthorized")` for dapp connections.
+- **Background restart:** `.claude/skills/verify/bin/sw-restart.mjs` stops the service worker the way Chrome does when it idles, then waits until an open extension page or dapp request starts a new one. It prints the start time of both workers. With no extension page open, nothing restarts it: open one first.
 - **Headless UI modals and anything agent-browser cannot see:** a Playwright script in `.tmp/` that imports `cdpPort` from `../.claude/skills/verify/bin/cdp-port.mjs` and calls ``chromium.connectOverCDP(`http://localhost:${cdpPort()}`)`` (example in `AGENTS.md`). `browser.close()` only disconnects.
 
 Signing: sign only with an account the developer declared as a test account (see [`features/README.md`](features/README.md#test-accounts)). Read the signer in the popup before you click Approve or Sign. Runs from several worktrees share these accounts: two sends from one account on one network at the same time take the same nonce, and one fails. The setup funds one sender (`<sub1>`), so send from one run at a time.
@@ -135,6 +136,8 @@ All in `.claude/skills/verify/bin/`, run from the repo root. Each finds the CDP 
 | --- | --- | --- |
 | `doctor.mjs` | `doctor.mjs` | `PASS`/`FAIL` per check, exit 1 on any `FAIL` |
 | `sw-eval.mjs` | `sw-eval.mjs 'chrome.storage.local.get(null).then(Object.keys)'` | JSON result of the expression in the service worker |
+| `sw-restart.mjs` | `sw-restart.mjs [seconds]` | `{"before":…,"after":…}`, the start times of the stopped and the new service worker; exit 1 when the worker does not stop or nothing restarts it within 20 s by default |
+| `page-eval.mjs` | `page-eval.mjs "popup.html?embedded" 'document.body.innerText'` | JSON result of the expression in the first page whose URL contains the text, including the toolbar popup that agent-browser and Playwright do not list |
 | `popup-url.sh` | `popup-url.sh [seconds]` | the URL of each open `popup.html#/…` target, waits up to 20 s by default |
 | `tabs.sh` | `tabs.sh baseline "$RUN"` / `tabs.sh cleanup "$RUN"` | records, then closes, page targets |
 | `ab` | `ab <agent-browser command>` | agent-browser on this checkout's browser |
@@ -149,5 +152,7 @@ All in `.claude/skills/verify/bin/`, run from the repo root. Each finds the CDP 
 - **A route change renders async**: after a click that navigates, `ab wait --text` for the new heading before `find`.
 - **`agent-browser console` is not tab-scoped**: its buffer holds messages from earlier pages. To attribute a console message, listen with Playwright on the page you opened.
 - **Service worker console**: in a Playwright script, find the worker as `sw-eval.mjs` does, then `worker.on("console", (m) => console.log(m.type(), m.text()))` for as long as you need. `context.newCDPSession(worker)` throws "page: expected Page or Frame".
-- **Doctor says "wallet is unlocked: FAIL" right after a fresh `pnpm dev` start, with `PASSWORD` set**: the autologin in the login popup is still running. Run the doctor again before you act on the hint.
+- **Doctor says "wallet is unlocked: FAIL" right after the wallet locked (a fresh `pnpm dev` start, a rebuild, `Lock Wallet`), with `PASSWORD` set**: the autologin in the login popup is still running. Run the doctor again before you act on the hint. A runner container always has `PASSWORD` set.
+- **A dev build reloads every web page tab when the service worker starts**: the WXT dev server answers the new worker by reloading the content scripts, and with them each `http(s)` tab. After `sw-restart.mjs`, a dapp tab has lost its `window` state and its pending requests. What a dapp sees across a background restart can only be verified in a production build. Extension pages do not reload.
+- **The unlock screen was not seen with `PASSWORD` set**: the autologin fills and submits the password as soon as the login page mounts. On 2026-12-04 in a runner container, which always has `PASSWORD` set, a 50 ms poll saw neither the password field nor its animated background. Verify that screen in a dev build without `PASSWORD`.
 - **Unlock**: use the password field only. Quick Unlock opens a native Touch ID prompt on the user's machine.

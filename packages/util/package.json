@@ -1,6 +1,6 @@
 {
   "name": "@talismn/util",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "Non-UI helpers shared by the Talisman packages and apps",
   "author": "Talisman",
   "homepage": "https://talisman.xyz",
@@ -35,7 +35,7 @@
   "devDependencies": {
     "@talismn/tsconfig": "workspace:*",
     "@types/lodash-es": "4.17.12",
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.4",
     "typescript": "^7.0.2"
   },
   "types": "./dist/index.d.ts",

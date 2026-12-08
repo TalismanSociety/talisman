@@ -1,5 +1,12 @@
 # @talismn/chaindata-provider
 
+## 2.5.1
+
+### Patch Changes
+
+- Updated dependencies [fc8773d]
+  - @talismn/util@2.3.1
+
 ## 2.5.0
 
 ### Minor Changes

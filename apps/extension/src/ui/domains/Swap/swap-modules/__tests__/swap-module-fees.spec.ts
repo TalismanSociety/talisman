@@ -19,7 +19,6 @@ const {
   SIMPLESWAP_TALISMAN_FEE_DISCOUNTED,
   isSimpleSwapDiscountedRoute,
   getSimpleSwapTalismanFee,
-  getSimpleSwapApiKey,
   LIFI_TALISMAN_FEE,
   LIFI_PROTOCOL_FEE,
   getLifiCustomFeeForRoute,
@@ -239,30 +238,6 @@ describe("SimpleSwap fee logic", () => {
       expect(
         await getSimpleSwapTalismanFee({ currencyFrom: "dot", currencyTo: "eth" }, getSwapsConfig)
       ).toBe(SIMPLESWAP_TALISMAN_FEE)
-    })
-  })
-
-  describe("getSimpleSwapApiKey", () => {
-    it("returns discounted API key for discounted routes", async () => {
-      mockRemoteConfigGet.mockResolvedValue({
-        simpleswapDiscountedCurrencies: ["dot"],
-        simpleswapApiKeyDiscounted: "discounted-key-123",
-        simpleswapApiKey: "standard-key-456",
-      })
-      expect(
-        await getSimpleSwapApiKey({ currencyFrom: "dot", currencyTo: "btc" }, getSwapsConfig)
-      ).toBe("discounted-key-123")
-    })
-
-    it("returns standard API key for non-discounted routes", async () => {
-      mockRemoteConfigGet.mockResolvedValue({
-        simpleswapDiscountedCurrencies: ["dot"],
-        simpleswapApiKeyDiscounted: "discounted-key-123",
-        simpleswapApiKey: "standard-key-456",
-      })
-      expect(
-        await getSimpleSwapApiKey({ currencyFrom: "btc", currencyTo: "sol" }, getSwapsConfig)
-      ).toBe("standard-key-456")
     })
   })
 })

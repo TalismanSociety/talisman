@@ -16,12 +16,14 @@ export const ERROR_CATEGORIES = [
   "ledger",
   "wrong_password",
   "unsupported",
+  "runtime_mismatch",
   "rpc",
   "timeout",
   "input_invalid",
   "below_minimum",
   "storage",
   "clipboard",
+  "background_disconnected",
   "unknown",
 ] as const
 
@@ -65,6 +67,8 @@ const LEDGER_CATEGORIES: Readonly<Record<string, ErrorCategory | null>> = {
 const SWAP_CATEGORIES: Readonly<Record<string, ErrorCategory>> = {
   "insufficient-swap-balance": "insufficient_balance",
   "insufficient-fee-balance": "insufficient_gas",
+  "insufficient-native-balance": "insufficient_balance",
+  "insufficient-max-fee-balance": "insufficient_gas",
   "quote-stale": "quote_stale",
   "route-unbuildable": "simulation",
   "transaction-likely-to-fail": "simulation",
@@ -113,6 +117,7 @@ export const CATEGORY_RULES: readonly CategoryRule[] = [
     category: "rpc",
   },
   { match: "name", names: ["TimeoutError"], category: "timeout" },
+  { match: "name", names: ["RuntimeMismatchError"], category: "runtime_mismatch" },
   {
     match: "name",
     names: ["SecurityError", "NotSupportedError", "ConstraintError"],

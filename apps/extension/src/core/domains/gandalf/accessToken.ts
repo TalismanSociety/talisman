@@ -7,8 +7,8 @@ import {
 import { log } from "@common/log"
 import { getErrorMessage } from "@talismn/util"
 
-import { GandalfRequestError, requestAccessToken } from "./client"
-import { ensureRegistered } from "./registration"
+import { GandalfRequestError, requestAccessToken, type TokenRejection } from "./client"
+import { ensureRegistered, type GandalfCredentials, replaceLostRegistration } from "./registration"
 
 const MIN_BACKOFF_MS = 30_000
 const MAX_BACKOFF_MS = 10 * 60_000
@@ -21,6 +21,7 @@ type TokenState =
   | { kind: "backoff"; failedAt: ClockAnchor; waitMs: number; error: Error }
 
 let state: TokenState = { kind: "none" }
+let serverClockOffsetMs = 0
 
 const isFresh = (requestedAt: ClockAnchor, ttlMs: number) =>
   elapsedSince(requestedAt) < ttlMs - GANDALF_TOKEN_EXPIRY_BUFFER_MS - EXP_ROUNDED_DOWN_TO_SECOND_MS
@@ -46,13 +47,7 @@ export const getAccessToken = (): Promise<string> => {
 
 const acquire = async (): Promise<string> => {
   try {
-    const { installId, privateKeyHex } = await ensureRegistered()
-    const requestedAt = anchorClocks()
-    const { accessToken, expiresIn } = await requestAccessToken(installId, privateKeyHex)
-    const ttlMs = expiresIn * 1000
-    if (!isFresh(requestedAt, ttlMs)) throw new Error("Gandalf access token was stale on arrival")
-    state = { kind: "token", accessToken, requestedAt, ttlMs }
-    return accessToken
+    return await mintRecovering(await ensureRegistered())
   } catch (cause) {
     const error =
       cause instanceof Error
@@ -61,6 +56,48 @@ const acquire = async (): Promise<string> => {
     log.error("Gandalf: failed to obtain access token", error)
     state = { kind: "backoff", failedAt: anchorClocks(), waitMs: backoffMs(error), error }
     throw error
+  }
+}
+
+const mintRecovering = async (initialCredentials: GandalfCredentials): Promise<string> => {
+  let credentials = initialCredentials
+  const recovered = new Set<TokenRejection["code"]>()
+  for (;;) {
+    try {
+      return await mint(credentials)
+    } catch (error) {
+      const rejection = error instanceof GandalfRequestError ? error.rejection : undefined
+      if (!rejection || recovered.has(rejection.code)) throw error
+      recovered.add(rejection.code)
+      credentials = await recover(rejection, credentials)
+    }
+  }
+}
+
+const mint = async ({ installId, privateKeyHex }: GandalfCredentials): Promise<string> => {
+  const requestedAt = anchorClocks()
+  const { accessToken, expiresIn } = await requestAccessToken(
+    installId,
+    privateKeyHex,
+    requestedAt.wall + serverClockOffsetMs
+  )
+  const ttlMs = expiresIn * 1000
+  if (!isFresh(requestedAt, ttlMs)) throw new Error("Gandalf access token was stale on arrival")
+  state = { kind: "token", accessToken, requestedAt, ttlMs }
+  return accessToken
+}
+
+const recover = async (
+  rejection: TokenRejection,
+  credentials: GandalfCredentials
+): Promise<GandalfCredentials> => {
+  switch (rejection.code) {
+    case "install_not_found":
+      return replaceLostRegistration(credentials.installId)
+    case "timestamp_out_of_range":
+      serverClockOffsetMs = rejection.serverTimeMs - Date.now()
+      log.warn("Gandalf: signing with the server's clock, offset (ms)", serverClockOffsetMs)
+      return credentials
   }
 }
 

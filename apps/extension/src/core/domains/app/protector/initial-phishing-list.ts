@@ -9,7 +9,7 @@
  *
  * Source / license
  * Data sampled from `https://phishing-detection.api.cx.metamask.io/v1/stalelist`,
- * served by `@metamask/phishing-controller` (MIT). Domain blocklists are factual
+ * MetaMask's phishing detection API. Domain blocklists are factual
  * data and not subject to copyright.
  *
  * Sampling strategy
@@ -19,7 +19,7 @@
  * cluster. The full ~240k-entry blocklist arrives via the periodic refresh.
  */
 
-import type { MetaMaskPhishingList } from "./ParaverseProtector"
+import type { MetaMaskPhishingList } from "./phishingDetector"
 
 export const initialPhishingList: MetaMaskPhishingList = {
   allowlist: [
