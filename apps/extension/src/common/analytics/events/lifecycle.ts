@@ -18,7 +18,7 @@ export const lifecycleEvents = defineEventGroup(properties, {
     props: {
       method: { narrow: z.enum(UNLOCK_METHODS) },
       lock_reason: "required",
-      legacy_password: "required",
+      password_check: "required",
     },
   },
   app_unlock_failed: {

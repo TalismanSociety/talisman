@@ -47,6 +47,7 @@ const ROWS: [string, unknown, ErrorCategory][] = [
   ],
   ["transport", named("HttpRequestError"), "rpc"],
   ["timeout name", named("TimeoutError"), "timeout"],
+  ["payload for another runtime", named("RuntimeMismatchError"), "runtime_mismatch"],
   ["webauthn unsupported", named("NotSupportedError"), "unsupported"],
   ["database", named("QuotaExceededError"), "storage"],
   ["eip-1193 rejection", coded(4001), "user_rejected"],

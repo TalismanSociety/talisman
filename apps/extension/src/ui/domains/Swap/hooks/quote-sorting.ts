@@ -54,6 +54,11 @@ const sumUsd = (fees: QuoteFee[], tokenRates: TokenRatesList) =>
 export const calculateQuoteFees = (quote: BaseQuote, tokenRates: TokenRatesList): number =>
   sumUsd(quote.fees, tokenRates).toNumber()
 
+const isPaidOnTop = (fee: QuoteFee) => !!(fee.additional || fee.gas)
+
+/** The network fees and the provider fees charged on top of the swap: what the ranking weighs against the output */
+export const getFeesPaidOnTop = (quote: BaseQuote) => quote.fees.filter(isPaidOnTop)
+
 /**
  * What the quote delivers in USD, less every fee the user pays on top of the swap.
  */
@@ -63,7 +68,7 @@ const calculateNetUsd = (
   toToken: { id: string; decimals: number } | null
 ): number | null => {
   const rate = toToken ? tokenRates[toToken.id]?.usd?.price : undefined
-  const paidOnTop = quote.fees.filter((fee) => fee.additional || fee.gas)
+  const paidOnTop = getFeesPaidOnTop(quote)
   if (!toToken || !rate || paidOnTop.some((fee) => !tokenRates[fee.tokenId]?.usd?.price))
     return null
   const output = BigNumber(quote.outputAmountBN.toString()).shiftedBy(-toToken.decimals).times(rate)
@@ -101,8 +106,6 @@ export const getAdditionalFeePlanck = (fees: QuoteFee[], tokenId: TokenId, decim
     decimals
   )
 
-const isPaidOnTop = (fee: QuoteFee) => fee.additional || fee.gas
-
 export type HoldingKey = { address: string; tokenId: TokenId }
 export type Holding = HoldingKey & { decimals: number; transferable: bigint }
 
@@ -138,7 +141,11 @@ const getLegSpend = (
       getAdditionalFeePlanck(leg.fees, holding.tokenId, holding.decimals)
     )
   if (leg.fromTokenId === holding.tokenId) return 0n
-  return sumPlanck(leg.fees.filter(isPaidOnTop), holding.tokenId, holding.decimals)
+  return sumPlanck(
+    leg.fees.filter(isPaidOnTop).map((fee) => ({ ...fee, amount: fee.reserve ?? fee.amount })),
+    holding.tokenId,
+    holding.decimals
+  )
 }
 
 /** The first holding, in the given order, that cannot pay what the route spends from it */

@@ -1,4 +1,3 @@
-import { decrypt, encrypt } from "@metamask/browser-passworder"
 import { assert } from "@talismn/util"
 import { compare, genSalt, hash } from "bcryptjs"
 import { BehaviorSubject, Subject } from "rxjs"
@@ -8,6 +7,7 @@ import { StorageProvider } from "../../libs/Store"
 import { createNotification } from "../../notifications"
 import { sessionStorage } from "../../util/sessionStorageCompat"
 import { DEFAULT_AUTO_LOCK_MINUTES, isUsableAutoLockDuration } from "./autoLock"
+import type { PasswordCheck } from "./walletPassword"
 
 /* ----------------------------------------------------------------
 Contains sensitive data.
@@ -23,13 +23,20 @@ const UNKNOWN: LOGGEDIN_UNKNOWN = "UNKNOWN"
 
 export type LoggedInType = LOGGEDIN_TRUE | LOGGEDIN_FALSE | LOGGEDIN_UNKNOWN
 
-export type PasswordStoreData = {
+export type LegacyUnlockRecord = { secret?: string; check?: string }
+
+export type PasswordStoreData = LegacyUnlockRecord & {
   salt?: string
   isTrimmed: boolean
   isHashed: boolean
-  secret?: string
-  check?: string
 }
+
+export type PasswordSettings = Pick<PasswordStoreData, "isTrimmed" | "isHashed" | "salt">
+
+const withSettings = (
+  { secret: _secret, check: _check, ...data }: PasswordStoreData,
+  settings: PasswordSettings
+): PasswordStoreData => ({ ...data, ...settings })
 
 const initialData = {
   // passwords from early versions of Talisman were 'trimmed'.
@@ -41,7 +48,7 @@ const initialData = {
 const ALARM_NAME = "talisman-autolock-alarm"
 
 export type LockReason = "manual" | "auto_lock" | "error"
-export type UnlockMethod = { method: "password" | "quick_unlock"; legacyPassword: boolean }
+export type UnlockMethod = { method: "password" | "quick_unlock"; passwordCheck: PasswordCheck }
 export type SessionStart = UnlockMethod | "onboarding" | "password_change"
 
 export type LockFact =
@@ -106,70 +113,20 @@ export class PasswordStore extends StorageProvider<PasswordStoreData> {
     await chrome.alarms.create(ALARM_NAME, { delayInMinutes })
   }
 
-  async createAuthSecret(password: string) {
-    const secret = crypto.randomUUID()
-    const check = await encrypt(password, { secret })
-    const result = (await decrypt(password, check)) as { secret: string }
-    assert(result.secret && result.secret === secret, "Unable to set password")
-
-    return { secret, check }
-  }
-
-  async setupAuthSecret(password: string) {
-    const result = await this.createAuthSecret(password)
-    return await this.set(result)
-  }
-
-  /**
-   * Creates a hashed version of the password, which is used to create an authentication secret, and used to encrypt all secret info
-   *
-   * This is used in cases where we may need to rollback, so it should never produce any side effects (like saving data to localstorage)
-   * @param plaintextPw The plain text user password to be used to create a hashed password and an authentication secret
-   * @returns
-   */
-  async createPassword(plaintextPw: string) {
+  async hashNewPassword(plaintextPw: string) {
     const salt = await generateSalt()
     const pwResult = await getHashedPassword(plaintextPw, salt)
     if (!pwResult.ok) pwResult.unwrap()
 
-    // create stored secret and check value
-    const { secret, check } = await this.createAuthSecret(pwResult.val)
-
-    return { password: pwResult.val, salt, secret, check }
+    return { password: pwResult.val, salt }
   }
 
-  async authenticate(password: string) {
-    if (this.isLoggedIn.value === TRUE) return
-
-    const pw = await this.transformPassword(password)
-    await this.authenticateHashed(pw, { method: "password", legacyPassword: false })
+  saveSettings(settings: PasswordSettings) {
+    return this.mutate((data) => withSettings(data, settings))
   }
 
-  /**
-   * Checks an already transformed (hashed) password against the stored auth secret, without
-   * starting a session. Throws if it doesn't match.
-   *
-   * Split out of `authenticateHashed` so callers can tell a password that will never match from a
-   * session that merely failed to start.
-   */
-  async checkHashedPassword(hashedPw: string) {
-    const { secret, check } = await this.get()
-    assert(secret && check, "Unable to authenticate")
-
-    const result = (await decrypt(hashedPw, check)) as { secret: string }
-    assert(result.secret && result.secret === secret, "Incorrect Password")
-  }
-
-  /**
-   * Authenticates using an already transformed (hashed) password, as recovered by quick unlock.
-   * Throws if it doesn't match the stored auth secret.
-   */
-  async authenticateHashed(hashedPw: string, how: UnlockMethod) {
-    if (this.isLoggedIn.value === TRUE) return
-
-    await this.checkHashedPassword(hashedPw)
-
-    await this.setPassword(hashedPw, how)
+  async storageItemWithSettings(settings: PasswordSettings) {
+    return { [PASSWORD_STORAGE_KEY]: withSettings(await this.get(), settings) }
   }
 
   async setPassword(password: string, start: SessionStart) {
@@ -197,11 +154,6 @@ export class PasswordStore extends StorageProvider<PasswordStoreData> {
     if (err) throw new Error(val)
 
     return val
-  }
-
-  public async setPlaintextPassword(plaintextPw: string) {
-    const pw = await this.transformPassword(plaintextPw)
-    await this.setPassword(pw, "password_change")
   }
 
   public async clearPassword(reason: LockReason) {
@@ -266,4 +218,6 @@ export const getHashedPassword = async (
   }
 }
 
-export const passwordStore = new PasswordStore("password", initialData)
+const PASSWORD_STORAGE_KEY = "password"
+
+export const passwordStore = new PasswordStore(PASSWORD_STORAGE_KEY, initialData)

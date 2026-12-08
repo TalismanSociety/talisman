@@ -9,7 +9,6 @@ import { CUSTOM_SIGNED_EXTENSIONS, getPjsTxHelper } from "@talismn/sapi"
 import { sr25519VerifyVrf } from "@talismn/substrate-vrf"
 import { hexToU8a, u8aToHex } from "@talismn/util"
 import { waitFor } from "@testing-library/dom"
-import { v4 } from "uuid"
 import { beforeAll, beforeEach, describe, expect, vi } from "vitest"
 import { getMessageSenderFn } from "../../../tests/core/util"
 import { db } from "../db"
@@ -299,7 +298,13 @@ describe("Extension", () => {
         )
 
       const createTransaction = (payload: TxPayloadV1) =>
-        tabs.handle(v4(), "pub(extrinsic.create)", payload, {} as chrome.runtime.Port, DAPP_URL)
+        tabs.handle(
+          crypto.randomUUID(),
+          "pub(extrinsic.create)",
+          payload,
+          {} as chrome.runtime.Port,
+          DAPP_URL
+        )
 
       const queuedRequest = async () => {
         await waitFor(() => expect(requestStore.getCounts().get("substrate-sign")).toBe(1))
@@ -445,7 +450,7 @@ describe("Extension", () => {
     })
 
     const sendVrfSign = (payload: VrfSignPayload, url = DAPP_URL) =>
-      tabs.handle(v4(), "pub(vrf.sign)", payload, {} as chrome.runtime.Port, url)
+      tabs.handle(crypto.randomUUID(), "pub(vrf.sign)", payload, {} as chrome.runtime.Port, url)
 
     const signVrfOnce = async (account: Account, data: `0x${string}`, url = DAPP_URL) => {
       const requestPromise = sendVrfSign({ address: account.address, data }, url)
@@ -645,7 +650,7 @@ describe("Extension", () => {
       await db.metadata.put(trusted)
 
       const result = await tabs.handle(
-        v4(),
+        crypto.randomUUID(),
         "pub(metadata.provide)",
         // a dapp can put anything on the wire, including the `metadataRpc` field we no longer declare
         { ...trusted, chain: "Poisoned Chain", metadataRpc: "poisoned-metadata" } as never,

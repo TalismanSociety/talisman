@@ -5,8 +5,10 @@ import { base64, decryptPjsKeystore } from "@talismn/crypto"
 import { hexToU8a, isHexString, u8aEq } from "@talismn/util"
 
 // values picked from polkadot keyring
-const PKCS8_DIVIDER = new Uint8Array([161, 35, 3, 33, 0])
-const PKCS8_HEADER = new Uint8Array([48, 83, 2, 1, 1, 48, 5, 6, 3, 43, 101, 112, 4, 34, 4, 32])
+export const PKCS8_DIVIDER = new Uint8Array([161, 35, 3, 33, 0])
+export const PKCS8_HEADER = new Uint8Array([
+  48, 83, 2, 1, 1, 48, 5, 6, 3, 43, 101, 112, 4, 34, 4, 32,
+])
 const SEC_LENGTH = 64
 const SEED_LENGTH = 32
 const SEED_OFFSET = PKCS8_HEADER.length

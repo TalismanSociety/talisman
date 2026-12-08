@@ -34,6 +34,13 @@ export interface Handler {
 
 export type Handlers = Record<string, Handler>
 
+type LiveSubscription = {
+  message: MessageTypesWithSubscriptions
+  request: unknown
+  handler: Handler
+  id: string | undefined
+}
+
 async function wakeupBackground(): Promise<Error | null> {
   try {
     await chrome.runtime.sendMessage({ type: "wakeup" })
@@ -43,46 +50,86 @@ async function wakeupBackground(): Promise<Error | null> {
   }
 }
 
+const backgroundDisconnected = (message: string, cause?: unknown) =>
+  attachErrorCategory(new Error(message, { cause }), "background_disconnected")
+
 export default class PortMessageService {
   handlers: Handlers = {}
   idCounter = 0
   origin = "talisman-extension"
   port: Port | undefined = undefined
+  private connecting: Promise<Port> | undefined = undefined
+  private liveSubscriptions = new Set<LiveSubscription>()
 
   constructor() {
     this.handleResponse = this.handleResponse.bind(this)
     this.sendMessage = this.sendMessage.bind(this)
-    this.createPort = this.createPort.bind(this)
   }
 
-  createPort = async (maxAttempts = 5, delayMs = 1000): Promise<Port> => {
-    let lastError: Error | null = null
+  private async createPort(maxAttempts = 5, delayMs = 1000): Promise<Port> {
+    let lastError: unknown = null
 
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      const error = await wakeupBackground()
-      if (error) {
-        lastError = error
+      try {
+        const wakeupError = await wakeupBackground()
+        if (wakeupError) throw wakeupError
+        return this.openPort()
+      } catch (cause) {
+        lastError = cause
         await new Promise((resolve) => setTimeout(resolve, delayMs))
-        continue
       }
-
-      this.port = chrome.runtime.connect({ name: PORT_EXTENSION })
-      this.port.onMessage.addListener(this.handleResponse)
-      this.port.onDisconnect.addListener(() => {
-        this.port = undefined
-
-        // a disconnected port will never deliver a response, settle the pending requests instead of
-        // leaving their callers (and any secret in their scope) hanging forever
-        for (const [id, handler] of Object.entries(this.handlers)) {
-          if (handler.subscriber) continue
-          this.rejectHandler(id, new Error("Port disconnected"))
-        }
-      })
-
-      return this.port
     }
 
-    throw new Error("Failed to create port after multiple attempts", { cause: lastError })
+    throw backgroundDisconnected("Failed to create port after multiple attempts", lastError)
+  }
+
+  private openPort(): Port {
+    const port = chrome.runtime.connect({ name: PORT_EXTENSION })
+    port.onMessage.addListener(this.handleResponse)
+    port.onDisconnect.addListener(() => {
+      this.port = undefined
+
+      // a disconnected port will never deliver a response, settle the pending requests instead of
+      // leaving their callers (and any secret in their scope) hanging forever
+      for (const [id, handler] of Object.entries(this.handlers)) {
+        if (!handler.subscriber) this.rejectHandler(id, backgroundDisconnected("Port disconnected"))
+      }
+
+      if (this.liveSubscriptions.size)
+        this.connect().catch((cause) => log.debug("failed to resume subscriptions", { cause }))
+    })
+    this.port = port
+    return port
+  }
+
+  private connect(): Promise<Port> {
+    this.connecting ??= this.createPort()
+      .then((port) => {
+        for (const subscription of this.liveSubscriptions) this.postSubscription(port, subscription)
+        return port
+      })
+      .finally(() => {
+        this.connecting = undefined
+      })
+    return this.connecting
+  }
+
+  private postSubscription(port: Port, subscription: LiveSubscription) {
+    if (subscription.id) delete this.handlers[subscription.id]
+    subscription.id = crypto.randomUUID()
+    this.handlers[subscription.id] = subscription.handler
+
+    try {
+      port.postMessage(
+        this.transportMessage(
+          subscription.id,
+          subscription.message,
+          subscription.request as RequestTypes[MessageTypesWithSubscriptions]
+        )
+      )
+    } catch (cause) {
+      log.debug("failed to post subscription", { message: subscription.message, cause })
+    }
   }
 
   private rejectHandler(id: string, error: Error) {
@@ -93,16 +140,14 @@ export default class PortMessageService {
     handler.reject(error)
   }
 
-  private async ensurePortAndSendMessage<TMessageType extends MessageTypes>(
+  private send<TMessageType extends MessageTypes>(
+    id: string,
     message: TransportRequestMessage<TMessageType>
-  ): Promise<void> {
-    if (!this.port) await this.createPort()
-
-    if (this.port) {
-      this.port.postMessage(message)
-    } else {
-      throw new Error("Failed to create port")
-    }
+  ) {
+    const post = async () => (this.port ?? (await this.connect())).postMessage(message)
+    post().catch((cause) =>
+      this.rejectHandler(id, cause instanceof Error ? cause : new Error(String(cause)))
+    )
   }
 
   // a generic message sender that creates an event, returning a promise that will
@@ -114,37 +159,30 @@ export default class PortMessageService {
     message: TMessageType,
     request: RequestTypes[TMessageType]
   ): Promise<ResponseTypes[TMessageType]>
-  sendMessage<TMessageType extends MessageTypesWithSubscriptions>(
-    message: TMessageType,
-    request: RequestTypes[TMessageType],
-    subscriber: (data: SubscriptionMessageTypes[TMessageType]) => void
-  ): Promise<ResponseTypes[TMessageType]>
 
   sendMessage<TMessageType extends MessageTypes>(
     message: TMessageType,
-    request?: RequestTypes[TMessageType],
-    subscriber?: (data: unknown) => void
+    request?: RequestTypes[TMessageType]
   ): Promise<ResponseTypes[TMessageType]> {
     return new Promise((resolve, reject) => {
       const id = crypto.randomUUID()
 
-      this.handlers[id] = {
-        message,
-        reject,
-        resolve,
-        subscriber,
-      }
-      const transportRequestMessage: TransportRequestMessage<TMessageType> = {
-        id,
-        message,
-        origin: this.origin as OriginTypes,
-        request: request || (null as RequestTypes[TMessageType]),
-      }
-
-      this.ensurePortAndSendMessage(transportRequestMessage).catch((cause) =>
-        this.rejectHandler(id, cause instanceof Error ? cause : new Error(String(cause)))
-      )
+      this.handlers[id] = { message, reject, resolve }
+      this.send(id, this.transportMessage(id, message, request))
     })
+  }
+
+  private transportMessage<TMessageType extends MessageTypes>(
+    id: string,
+    message: TMessageType,
+    request?: RequestTypes[TMessageType]
+  ): TransportRequestMessage<TMessageType> {
+    return {
+      id,
+      message,
+      origin: this.origin as OriginTypes,
+      request: request || (null as RequestTypes[TMessageType]),
+    }
   }
 
   /**
@@ -153,12 +191,11 @@ export default class PortMessageService {
   subscribe<TMessageType extends MessageTypesWithSubscriptions>(
     message: TMessageType,
     request: RequestTypes[TMessageType],
-    subscriber: (data: SubscriptionMessageTypes[TMessageType]) => void
+    subscriber: (data: SubscriptionMessageTypes[TMessageType]) => void,
+    { resume = true }: { resume?: boolean } = {}
   ): UnsubscribeFn {
-    const id = crypto.randomUUID()
-
     // mock the promise resolve/reject methods
-    this.handlers[id] = {
+    const handler: Handler = {
       message,
       reject: (error) => {
         log.error("subscription failed", { message, error })
@@ -166,26 +203,33 @@ export default class PortMessageService {
       resolve: () => {},
       subscriber,
     }
-    const transportRequestMessage: TransportRequestMessage<TMessageType> = {
-      id,
-      message,
-      origin: this.origin as OriginTypes,
-      request: request || (null as RequestTypes[TMessageType]),
+
+    if (!resume) {
+      const id = crypto.randomUUID()
+      this.handlers[id] = handler
+      this.send(id, this.transportMessage(id, message, request))
+      return () => this.unsubscribe(id, message)
     }
 
-    this.ensurePortAndSendMessage(transportRequestMessage).catch((cause) =>
-      this.rejectHandler(id, cause instanceof Error ? cause : new Error(String(cause)))
-    )
+    const subscription: LiveSubscription = { message, request, handler, id: undefined }
+    this.liveSubscriptions.add(subscription)
+    if (this.port) this.postSubscription(this.port, subscription)
+    else this.connect().catch((cause) => log.debug("failed to subscribe", { message, cause }))
 
     return () => {
-      // the subscription is dead either way, and a dead port must not turn an unmount into an
-      // unhandled rejection
-      this.sendMessage("pri(unsubscribe)", { id })
-        .catch((cause) => log.debug("failed to unsubscribe", { message, cause }))
-        .finally(() => {
-          delete this.handlers[id]
-        })
+      this.liveSubscriptions.delete(subscription)
+      if (subscription.id) this.unsubscribe(subscription.id, message)
     }
+  }
+
+  private unsubscribe(id: string, message: MessageTypes) {
+    // the subscription is dead either way, and a dead port must not turn an unmount into an
+    // unhandled rejection
+    this.sendMessage("pri(unsubscribe)", { id })
+      .catch((cause) => log.debug("failed to unsubscribe", { message, cause }))
+      .finally(() => {
+        delete this.handlers[id]
+      })
   }
 
   handleResponse<TMessageType extends MessageTypes>(
@@ -195,6 +239,7 @@ export default class PortMessageService {
       rpcData?: unknown
       isEthProviderRpcError?: boolean
       errorCategory?: unknown
+      runtimeSpecVersion?: unknown
     }
   ): void {
     const handler = this.handlers[data.id]
@@ -239,6 +284,8 @@ export default class PortMessageService {
           )
         : new Error(data.error)
       if (isErrorCategory(data.errorCategory)) attachErrorCategory(error, data.errorCategory)
+      if (typeof data.runtimeSpecVersion === "number")
+        Object.assign(error, { runtimeSpecVersion: data.runtimeSpecVersion })
       handler.reject(error)
     } else handler.resolve(data.response)
   }

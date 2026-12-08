@@ -6,7 +6,7 @@
   "engines": {
     "node": ">=22"
   },
-  "packageManager": "pnpm@12.16.1+sha512.091d1dee7927575661b25dab3c2ae31cafc1c54d6b71ed6a6600cf0c1cb10434a447eae14015f1b23e2e6bedeed79df94a932e2164d2832280dce3fb32f656d1",
+  "packageManager": "pnpm@12.24.0+sha512.5f90f50a48aa40f01dc43bd3acb528922fd899d3b909015fdb23af73bb31c578f29ceb29be9a4d6f0146adb34206aac332796043cc5024b815ef76288cbac767",
   "scripts": {
     "postinstall": "pnpm papi:once",
     "prepare": "[ \"$(git config core.hooksPath)\" != .husky/_ ] || git config --unset core.hooksPath; simple-git-hooks",
@@ -69,21 +69,20 @@
   },
   "devDependencies": {
     "@biomejs/biome": "~2.5.15",
-    "@changesets/cli": "^3.0.3",
+    "@changesets/cli": "^3.1.0",
     "@noble/curves": "2.4.0",
-    "@playwright/test": "^1.64.1",
+    "@playwright/test": "^1.65.1",
     "@polkadot-api/merkleize-metadata": "1.3.2",
     "@solana/kit": "8.6.0",
     "@svgr/rollup": "8.1.0",
-    "@types/node": "^24.19.2",
-    "@vitest/coverage-v8": "^5.0.5",
-    "@vitest/ui": "5.0.5",
-    "dotenv": "18.0.9",
-    "knip": "6.44.1",
+    "@types/node": "^24.19.4",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@vitest/ui": "5.1.2",
+    "knip": "6.48.0",
     "simple-git-hooks": "2.14.0",
-    "tsdown": "0.23.4",
+    "tsdown": "0.23.7",
     "typescript": "^7.0.2",
-    "viem": "2.57.14",
-    "vitest": "^5.0.5"
+    "viem": "2.58.8",
+    "vitest": "^5.1.2"
   }
 }
