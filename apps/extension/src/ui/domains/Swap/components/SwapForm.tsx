@@ -158,6 +158,7 @@ export const SwapForm = () => {
                 subtitle={t("To")}
                 allowInput
                 allowZeroBalance
+                isRecipient
                 tokenId={toTokenId}
                 value={toAddress}
                 onAccountChange={setToAddress}

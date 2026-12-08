@@ -28,6 +28,7 @@ type Props = {
   subtitle: string
   allowInput?: boolean
   allowZeroBalance?: boolean
+  isRecipient?: boolean
   tokenId: string | null
   onAccountChange?: (address: string | null) => void
   value?: string | null
@@ -40,6 +41,7 @@ export const SwapAccountPicker = memo(
     tokenId,
     allowInput = false,
     allowZeroBalance = false,
+    isRecipient = false,
     onAccountChange,
     value,
   }: Props) => {
@@ -107,6 +109,7 @@ export const SwapAccountPicker = memo(
             subtitle={subtitle}
             allowInput={allowInput}
             allowZeroBalance={allowZeroBalance}
+            isRecipient={isRecipient}
             tokenId={tokenId}
             network={network}
             compatibleAccounts={compatibleAccounts}
@@ -126,6 +129,7 @@ const SwapAccountPickerModalContent = memo(
     subtitle,
     allowInput,
     allowZeroBalance,
+    isRecipient,
     tokenId,
     network,
     compatibleAccounts,
@@ -137,6 +141,7 @@ const SwapAccountPickerModalContent = memo(
     subtitle: string
     allowInput: boolean
     allowZeroBalance: boolean
+    isRecipient: boolean
     tokenId: string | null
     network: Network | null
     compatibleAccounts: Account[]
@@ -181,7 +186,10 @@ const SwapAccountPickerModalContent = memo(
     }, [allowInput, deferredQuery, isNsLookup, nsLookup])
 
     const networkIds = useMemo(() => (network ? [network.id] : []), [network])
-    const unregisteredAddresses = useUnregisteredRotatingAddresses(compatibleAccounts, networkIds)
+    const unregisteredAddresses = useUnregisteredRotatingAddresses(
+      isRecipient ? compatibleAccounts : [],
+      networkIds
+    )
     const { t } = useTranslation()
 
     const filteredAccounts = useMemo(() => {

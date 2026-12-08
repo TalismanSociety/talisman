@@ -28,7 +28,8 @@ vi.mock("@ui/state/chaindata", () => ({
 }))
 vi.mock("@core/domains/accounts/helpers", () => ({ isAccountCompatibleWithNetwork: () => true }))
 vi.mock("@ui/domains/Account/BittensorRegistration/useBittensorRegistration", () => ({
-  useUnregisteredRotatingAddresses: () => new Set([ROTATING]),
+  useUnregisteredRotatingAddresses: (accounts: Account[]) =>
+    new Set(accounts.filter((account) => account.address === ROTATING).map((a) => a.address)),
 }))
 vi.mock("@ui/hooks/useResolveNsName", () => ({
   useResolveNsName: () => [null, { isNsLookup: false, isNsFetching: false }],
@@ -68,13 +69,14 @@ vi.mock("@ui/domains/SendFunds/SendFundsAccountsList", () => ({
 
 afterEach(cleanup)
 
-const openPicker = () => {
+const openPicker = (isRecipient = true) => {
   render(
     <SwapAccountPicker
       title="To"
       subtitle="Account"
       tokenId="bittensor:substrate-native"
       allowInput
+      isRecipient={isRecipient}
     />
   )
   fireEvent.click(screen.getByRole("button"))
@@ -97,4 +99,10 @@ it("disables the same account when its address is pasted in another format", asy
   const rows = screen.getAllByRole("listitem").map((row) => row.textContent)
   expect(rows).not.toContainEqual(expect.stringContaining("selectable"))
   expect(rows).toContainEqual(expect.stringContaining("Register on Bittensor first"))
+})
+
+it("leaves rotating accounts selectable as the sender, which signs only once registered", () => {
+  openPicker(false)
+
+  expect(screen.getByText("Rotating: selectable")).toBeTruthy()
 })
