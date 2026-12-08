@@ -26,7 +26,7 @@ import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { usePortfolioNavigation } from "../usePortfolioNavigation"
-import { splitAvailableLocked, useTokenBalancesSummary } from "../useTokenBalancesSummary"
+import { useTokenBalancesSummary } from "../useTokenBalancesSummary"
 import type { GammaLoan } from "./GammaLoanTitle"
 
 export type BalanceDetailRow = {
@@ -120,18 +120,15 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
             balance: tokenBalances.get(getBalanceId({ address: account.address, tokenId })),
           },
         ]
-      : tokenBalances.each.map((b) => {
-          const { available } = splitAvailableLocked(b)
-          return {
-            key: `${b.id}-available`,
-            title: t("Available"),
-            tokens: BigNumber(available.tokens),
-            fiat: available.fiat(currency),
-            locked: false,
-            address: b.address,
-            balance: b,
-          }
-        })
+      : tokenBalances.each.map((b) => ({
+          key: `${b.id}-available`,
+          title: t("Available"),
+          tokens: BigNumber(b.transferable.tokens),
+          fiat: b.transferable.fiat(currency),
+          locked: false,
+          address: b.address,
+          balance: b,
+        }))
 
     // LOCKED
     const locked = tokenBalances.each.flatMap((b) =>

@@ -41,7 +41,7 @@ const gamma = {
 describe("gamma credits in fiat totals", () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it("count at the fetched rates in the total and the unavailable sums, not the transferable one", async () => {
+  it("count a lent deposit at the fetched rates in the total and the unavailable sums, not the transferable one", async () => {
     // coingecko rows per requested id and currency: [price, market cap, 24h change]
     vi.stubGlobal(
       "fetch",
@@ -62,7 +62,7 @@ describe("gamma credits in fiat totals", () => {
           dailySpendCap: 0n,
         },
       ],
-      owners: null,
+      owners: new Map(),
       borrowed: null,
     })
     if (!gammaJson) throw new Error("expected a balance")
@@ -88,7 +88,7 @@ describe("gamma credits in fiat totals", () => {
     })
   })
 
-  it("count a lender's own and lent deposits and never a borrower's borrowed gamma", async () => {
+  it("count a lender's own deposit as transferable, its lent ones as unavailable, and never a borrower's borrowed gamma", async () => {
     const LENDER = "5CcU6DRpocLUWYJHuNLjB4gGyHJrkWuruQD5XFbRYffCfSAP"
     const BORROWER_A = "5G24oH9LoJkBDuR4Hm7EUWiy2rPrsUSCTzY7fRcmxQNu6R1C"
     const BORROWER_B = "5Cou1EAFXrBYm74AQwE5N6zYWK1ZHrkPdDVYdeKWfKJrrNyD"
@@ -132,14 +132,14 @@ describe("gamma credits in fiat totals", () => {
 
     expect(sumOf(lender)).toEqual({
       total: 0.600964133,
-      unavailable: 0.600964133,
-      transferable: 0,
+      unavailable: 0.396433534,
+      transferable: 0.204530599,
     })
     expect(sumOf(borrower)).toEqual({ total: 0, unavailable: 0, transferable: 0 })
     expect(borrower.values.map(({ type }) => type)).toEqual(["extra"])
   })
 
-  it("count held gamma in the total and the available sum, beside a deposit", () => {
+  it("count held gamma and an own deposit in the total and the available sum", () => {
     const json = toGammaBalance({
       address: COLDKEY,
       tokenId: gamma.id,
@@ -166,8 +166,8 @@ describe("gamma credits in fiat totals", () => {
 
     expect({ total, unavailable, transferable }).toEqual({
       total: 5,
-      unavailable: 4,
-      transferable: 1,
+      unavailable: 0,
+      transferable: 5,
     })
   })
 })

@@ -66,11 +66,12 @@ const gammaBalance = (address: string, values: BalanceJson["values"]) =>
     values,
   }) as BalanceJson
 
-const deposit = (hotkey: string, amount: string, hotkeyOwner: string | null) => ({
-  type: "reserved" as const,
+/** "free": on the account's own key; "reserved": lent */
+const deposit = (hotkey: string, amount: string, type: "free" | "reserved") => ({
+  type,
   label: `gamma-deposit:${hotkey}`,
   amount,
-  meta: { type: "gamma-deposit", hotkey, spendable: amount, dailySpendCap: null, hotkeyOwner },
+  meta: { type: "gamma-deposit", hotkey, spendable: amount, dailySpendCap: null },
 })
 
 describe("gatherTvlInputs", () => {
@@ -80,9 +81,9 @@ describe("gatherTvlInputs", () => {
       failedBalanceIds: [],
       balances: [
         gammaBalance(LENDER, [
-          deposit(LENDER, "204530599", null),
-          deposit(BORROWER, "198130878", null),
-          deposit("5Cou1EAFXrBYm74AQwE5N6zYWK1ZHrkPdDVYdeKWfKJrrNyD", "198302656", null),
+          deposit(LENDER, "204530599", "free"),
+          deposit(BORROWER, "198130878", "reserved"),
+          deposit("5Cou1EAFXrBYm74AQwE5N6zYWK1ZHrkPdDVYdeKWfKJrrNyD", "198302656", "reserved"),
         ]),
         gammaBalance(BORROWER, [
           {

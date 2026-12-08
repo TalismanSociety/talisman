@@ -34,15 +34,15 @@ const token: SubGammaToken = {
   isTransferable: false,
 }
 
-/** `hotkeyOwner` undefined: the owner read did not happen; null: the key is linked to none */
+/** "free": on a key the account owns; "reserved": lent */
 const deposit = (
   hotkey: string,
   balance: string,
   spendable: string,
   dailySpendCap: string | null,
-  hotkeyOwner?: string | null
+  type: "free" | "reserved" = "free"
 ) => ({
-  type: "reserved",
+  type,
   label: `gamma-deposit:${hotkey}`,
   amount: balance,
   meta: {
@@ -50,7 +50,6 @@ const deposit = (
     hotkey,
     spendable,
     dailySpendCap,
-    ...(hotkeyOwner !== undefined ? { hotkeyOwner } : {}),
   },
 })
 
@@ -218,9 +217,9 @@ describe.each([
       <View
         tokenId={token.id}
         balances={toBalances([
-          deposit(OPEN_HOTKEY, "154770370", "154770370", null, ADDRESS),
-          deposit(PAUSED_HOTKEY, "2000000000", "0", "0", SECOND_ACCOUNT),
-          deposit(LENT_HOTKEY, "3504019047047", "3504019047047", null, null),
+          deposit(OPEN_HOTKEY, "154770370", "154770370", null),
+          deposit(PAUSED_HOTKEY, "2000000000", "0", "0", "reserved"),
+          deposit(LENT_HOTKEY, "3504019047047", "3504019047047", null, "reserved"),
         ])}
       />
     )
@@ -300,7 +299,9 @@ describe.each([
     render(
       <View
         tokenId={token.id}
-        balances={toBalances([deposit(LENT_HOTKEY, "3504019047047", "3504019047047", null, null)])}
+        balances={toBalances([
+          deposit(LENT_HOTKEY, "3504019047047", "3504019047047", null, "reserved"),
+        ])}
       />
     )
 
@@ -312,7 +313,9 @@ describe.each([
     render(
       <View
         tokenId={token.id}
-        balances={toBalances([deposit(LENT_HOTKEY, "3504019047047", "3504019047047", null, null)])}
+        balances={toBalances([
+          deposit(LENT_HOTKEY, "3504019047047", "3504019047047", null, "reserved"),
+        ])}
       />
     )
     const { container: keyOrb } = render(<TalismanOrb seed={LENT_HOTKEY} />)
@@ -338,7 +341,7 @@ describe.each([
         balances={
           new Balances([
             gammaBalance(ADDRESS, [
-              deposit(SECOND_ACCOUNT, "198130878", "198130878", null, SECOND_ACCOUNT),
+              deposit(SECOND_ACCOUNT, "198130878", "198130878", null, "reserved"),
             ]),
             gammaBalance(SECOND_ACCOUNT, [borrowed(ADDRESS, "198130878")]),
           ])
@@ -455,7 +458,7 @@ describe("dashboard TokenBalancesList header for gamma credits", () => {
   })
 
   const OWN_DEPOSIT = deposit(OPEN_HOTKEY, "154770370", "154770370", null)
-  const LENT_DEPOSIT = deposit(LENT_HOTKEY, "200000000", "200000000", null, null)
+  const LENT_DEPOSIT = deposit(LENT_HOTKEY, "200000000", "200000000", null, "reserved")
 
   it.each([
     ["held gamma alone as available", [held("300000000")], ["", "0.3 بSN53A$0.45"]],

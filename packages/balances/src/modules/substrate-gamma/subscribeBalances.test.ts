@@ -312,7 +312,7 @@ describe("substrate-gamma subscribeBalances", () => {
 
     const heldOf = ({ success }: FetchBalanceResults) =>
       success.flatMap(({ address, values }) =>
-        (values ?? []).flatMap(({ type, amount }) => (type === "free" ? [[address, amount]] : []))
+        (values ?? []).flatMap(({ label, amount }) => (label === "free" ? [[address, amount]] : []))
       )
     expect(emits.map(heldOf)).toEqual([
       [],

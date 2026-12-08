@@ -79,14 +79,14 @@ const errorMessages = (result: Awaited<ReturnType<typeof run>>) =>
 const errorsForSingle = (networkId: string, message: string) =>
   requestedTokenIds(networkId).map((tokenId) => [tokenId, SINGLE, message])
 
-/** `hotkeyOwner` undefined: the owner read did not happen */
+/** "free": on a key the account owns, or whose owner was not read; "reserved": lent */
 const deposit = (
   hotkey: string,
   amount: string,
-  hotkeyOwner?: string | null,
+  type: "free" | "reserved",
   { spendable = amount, dailySpendCap = null as string | null } = {}
 ) => ({
-  type: "reserved",
+  type,
   label: `gamma-deposit:${hotkey}`,
   amount,
   meta: {
@@ -94,7 +94,6 @@ const deposit = (
     hotkey,
     spendable,
     dailySpendCap,
-    ...(hotkeyOwner !== undefined ? { hotkeyOwner } : {}),
   },
 })
 
@@ -110,7 +109,7 @@ const SINGLE_READ = [
   ["state_queryStorageAt", `deposit 25 ${SINGLE_HOTKEY}`, `owner ${SINGLE_HOTKEY}`],
 ]
 const SINGLE_BALANCE = (networkId: string) => [
-  [`${networkId}:substrate-gamma:25`, [deposit(SINGLE_HOTKEY, "154770370", SINGLE)]],
+  [`${networkId}:substrate-gamma:25`, [deposit(SINGLE_HOTKEY, "154770370", "free")]],
 ]
 const tokenValues = ({ success }: Awaited<ReturnType<typeof run>>) =>
   success.map(({ tokenId, values }) => [tokenId, values])
@@ -129,7 +128,7 @@ describe("substrate-gamma fetchBalances", () => {
           address: SINGLE,
           tokenId: "bittensor:substrate-gamma:25",
           networkId: "bittensor",
-          values: [deposit(SINGLE_HOTKEY, "154770370", SINGLE)],
+          values: [deposit(SINGLE_HOTKEY, "154770370", "free")],
         },
         {
           source: "substrate-gamma",
@@ -138,8 +137,8 @@ describe("substrate-gamma fetchBalances", () => {
           tokenId: "bittensor:substrate-gamma:28",
           networkId: "bittensor",
           values: [
-            deposit(PAUSED_OWN_KEY, "250035491412", PAUSED),
-            deposit(PAUSED_UNLINKED_KEY, "9966901290", null),
+            deposit(PAUSED_OWN_KEY, "250035491412", "free"),
+            deposit(PAUSED_UNLINKED_KEY, "9966901290", "reserved"),
           ],
         },
       ],
@@ -208,7 +207,7 @@ describe("substrate-gamma fetchBalances", () => {
     })
 
     expect(tokenValues(result)).toEqual([
-      ["u64-owners:substrate-gamma:25", [deposit(SINGLE_HOTKEY, "154770370")]],
+      ["u64-owners:substrate-gamma:25", [deposit(SINGLE_HOTKEY, "154770370", "free")]],
     ])
     expect(result.errors).toEqual([])
     expect(vi.mocked(log.warn).mock.calls).toEqual([
@@ -450,9 +449,9 @@ describe("substrate-gamma fetchBalances borrowed gamma", () => {
         tokenId: "bittensor:substrate-gamma:51",
         networkId: "bittensor",
         values: [
-          deposit(SN51_LENDER, "204530599", null),
-          deposit(SN51_BORROWER, "198130878", null),
-          deposit(SN51_BORROWER_B, "198302656", null),
+          deposit(SN51_LENDER, "204530599", "free"),
+          deposit(SN51_BORROWER, "198130878", "reserved"),
+          deposit(SN51_BORROWER_B, "198302656", "reserved"),
         ],
       },
       {
@@ -501,9 +500,9 @@ describe("substrate-gamma fetchBalances borrowed gamma", () => {
       [
         SN51_LENDER,
         [
-          deposit(SN51_LENDER, "204530599", null),
-          deposit(SN51_BORROWER, "198130878", null),
-          deposit(SN51_BORROWER_B, "198302656", null),
+          deposit(SN51_LENDER, "204530599", "free"),
+          deposit(SN51_BORROWER, "198130878", "reserved"),
+          deposit(SN51_BORROWER_B, "198302656", "reserved"),
           { type: "free", label: "free", amount: "300000000" },
         ],
       ],

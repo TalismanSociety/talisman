@@ -24,8 +24,9 @@ const token: SubGammaToken = {
   isTransferable: false,
 }
 
+/** a deposit on a key the account owns */
 const DEPOSIT = {
-  type: "reserved",
+  type: "free",
   label: `gamma-deposit:${HOTKEY}`,
   amount: "154770370",
   meta: { type: "gamma-deposit", hotkey: HOTKEY, spendable: "154770370", dailySpendCap: null },
@@ -40,7 +41,6 @@ const LENT = {
     hotkey: "5CPkt5tjuFfQDENcm2PCWz9vc5KesW9b4oRfg8zVNX9vC51F",
     spendable: "200000000",
     dailySpendCap: null,
-    hotkeyOwner: null,
   },
 }
 /** gamma the account holds at no key */

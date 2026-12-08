@@ -1,4 +1,4 @@
-import { type Balance, BalanceFormatter, type Balances, getGammaDeposits } from "@talismn/balances"
+import type { Balances } from "@talismn/balances"
 import { isNetworkDot, type Network, type Token } from "@talismn/chaindata-provider"
 import type { TokenRatesList } from "@talismn/token-rates"
 import { isNotNil } from "@talismn/util"
@@ -15,29 +15,6 @@ export type BalanceSummary = {
   lockedFiat: number | null
   availableTokens: BigNumber
   availableFiat: number | null
-}
-
-/**
- * What a balance can spend and what is locked. Gamma credits on the account's own keys are its to
- * spend, so they count as available; credits it lent to another key stay locked.
- */
-export const splitAvailableLocked = (b: Balance) => {
-  const ownGamma =
-    b.token?.type === "substrate-gamma"
-      ? getGammaDeposits(b.toJSON())
-          .filter(({ ownership }) => ownership === "balance")
-          .reduce((sum, { balance }) => sum + balance, 0n)
-      : 0n
-  if (!ownGamma) return { available: b.transferable, locked: b.unavailable }
-
-  return {
-    available: new BalanceFormatter(
-      b.transferable.planck + ownGamma,
-      b.decimals ?? undefined,
-      b.rates
-    ),
-    locked: new BalanceFormatter(b.unavailable.planck - ownGamma, b.decimals ?? undefined, b.rates),
-  }
 }
 
 const DEFAULT_SUMMARY: BalanceSummary = {
@@ -127,26 +104,26 @@ export const useTokenBalancesSummary = (balances: Balances) => {
 
     // sum is only available for fiat, so we sum ourselves both tokens & fiat
     const summary = tokenBalances.each.reduce<BalanceSummary>(
-      ({ totalTokens, totalFiat, lockedTokens, lockedFiat, availableTokens, availableFiat }, b) => {
-        const { available, locked } = splitAvailableLocked(b)
-        return {
-          totalTokens: totalTokens.plus(b.total.tokens),
-          totalFiat:
-            b.token && tokenBalanceRates[b.token.id]
-              ? (totalFiat ?? 0) + (b.total.fiat(currency) ?? 0)
-              : totalFiat,
-          lockedTokens: lockedTokens.plus(locked.tokens),
-          lockedFiat:
-            b.token && tokenBalanceRates[b.token.id]
-              ? (lockedFiat ?? 0) + (locked.fiat(currency) ?? 0)
-              : lockedFiat,
-          availableTokens: availableTokens.plus(available.tokens),
-          availableFiat:
-            b.token && tokenBalanceRates[b.token.id]
-              ? (availableFiat ?? 0) + (available.fiat(currency) ?? 0)
-              : availableFiat,
-        }
-      },
+      (
+        { totalTokens, totalFiat, lockedTokens, lockedFiat, availableTokens, availableFiat },
+        b
+      ) => ({
+        totalTokens: totalTokens.plus(b.total.tokens),
+        totalFiat:
+          b.token && tokenBalanceRates[b.token.id]
+            ? (totalFiat ?? 0) + (b.total.fiat(currency) ?? 0)
+            : totalFiat,
+        lockedTokens: lockedTokens.plus(b.unavailable.tokens),
+        lockedFiat:
+          b.token && tokenBalanceRates[b.token.id]
+            ? (lockedFiat ?? 0) + (b.unavailable.fiat(currency) ?? 0)
+            : lockedFiat,
+        availableTokens: availableTokens.plus(b.transferable.tokens),
+        availableFiat:
+          b.token && tokenBalanceRates[b.token.id]
+            ? (availableFiat ?? 0) + (b.transferable.fiat(currency) ?? 0)
+            : availableFiat,
+      }),
       {
         totalTokens: BigNumber(0),
         totalFiat: fiatDefaultValue,

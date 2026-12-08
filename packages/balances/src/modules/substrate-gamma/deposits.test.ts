@@ -73,8 +73,8 @@ describe("gamma deposits", () => {
       networkId: "bittensor",
       source: "substrate-gamma",
       total: 600n,
-      free: 0n,
-      transferable: 0n,
+      free: 600n,
+      transferable: 600n,
     })
   })
 
@@ -110,8 +110,8 @@ describe("gamma deposits", () => {
     })
 
     expect(json?.values.map(getValueId)).toEqual([
-      "gamma-deposit:5ExmGpDd1cziNENNaogDUA6RCNUvtp3aGjag53KRGEUokHns::reserved::::",
-      "gamma-deposit:5CiVZ2VFrM7N6dmkCbnhrq6jaCp75jxMADAqPo1hv5oizGnt::reserved::::",
+      "gamma-deposit:5ExmGpDd1cziNENNaogDUA6RCNUvtp3aGjag53KRGEUokHns::free::::",
+      "gamma-deposit:5CiVZ2VFrM7N6dmkCbnhrq6jaCp75jxMADAqPo1hv5oizGnt::free::::",
     ])
   })
 })
@@ -139,7 +139,7 @@ const COLDKEY_PREFIX_0 = "14jL4Lti34TTbuPmKvi9zMNp8Eg63GgXft2xqMvJPHPY8NNY"
 const HOTKEY_A_PREFIX_0 = "13u4R9UgsQGBomNtYSjDcJva3zUab7biMEKAELJmpKWKvsMz"
 
 describe("gamma deposit ownership", () => {
-  it("shows the lender's own key as balance and its unlinked borrowers' keys as lent", () => {
+  it("makes the lender's own key a free value and its unlinked borrowers' keys reserved ones", () => {
     const json = toGammaBalance({
       address: LENDER,
       tokenId: SN51,
@@ -149,6 +149,11 @@ describe("gamma deposit ownership", () => {
     })
     if (!json) throw new Error("expected a balance")
 
+    expect(json.values.map(({ type, amount }) => [type, amount])).toEqual([
+      ["free", "204530599"],
+      ["reserved", "198130878"],
+      ["reserved", "198302656"],
+    ])
     expect(
       getGammaDeposits(json).map(({ hotkey, balance, ownership }) => [hotkey, balance, ownership])
     ).toEqual([
@@ -156,19 +161,44 @@ describe("gamma deposit ownership", () => {
       [BORROWER_A, 198130878n, "lent"],
       [BORROWER_B, 198302656n, "lent"],
     ])
-    expect(new Balance(json).total.planck).toBe(204530599n + 198130878n + 198302656n)
+    const balance = new Balance(json)
+    expect({
+      total: balance.total.planck,
+      rawTotal: getRawTotalPlanck(json),
+      transferable: balance.transferable.planck,
+      unavailable: balance.unavailable.planck,
+    }).toEqual({
+      total: 600964133n,
+      rawTotal: 600964133n,
+      transferable: 204530599n,
+      unavailable: 396433534n,
+    })
   })
 
   it.each([
-    ["the account itself", HOTKEY_A, HOTKEY_A, OTHER_COLDKEY, "balance"],
-    ["the account in another encoding", HOTKEY_A, HOTKEY_A_PREFIX_0, OTHER_COLDKEY, "balance"],
-    ["linked to the account", HOTKEY_A, COLDKEY, COLDKEY, "balance"],
-    ["linked to the account in another encoding", HOTKEY_A, COLDKEY, COLDKEY_PREFIX_0, "balance"],
-    ["linked to another coldkey", HOTKEY_A, COLDKEY, OTHER_COLDKEY, "lent"],
-    ["linked to no coldkey", HOTKEY_A, COLDKEY, null, "lent"],
+    ["the account itself", HOTKEY_A, HOTKEY_A, OTHER_COLDKEY, "free", "balance"],
+    [
+      "the account in another encoding",
+      HOTKEY_A,
+      HOTKEY_A_PREFIX_0,
+      OTHER_COLDKEY,
+      "free",
+      "balance",
+    ],
+    ["linked to the account", HOTKEY_A, COLDKEY, COLDKEY, "free", "balance"],
+    [
+      "linked to the account in another encoding",
+      HOTKEY_A,
+      COLDKEY,
+      COLDKEY_PREFIX_0,
+      "free",
+      "balance",
+    ],
+    ["linked to another coldkey", HOTKEY_A, COLDKEY, OTHER_COLDKEY, "reserved", "lent"],
+    ["linked to no coldkey", HOTKEY_A, COLDKEY, null, "reserved", "lent"],
   ] as const)(
     "classifies a deposit whose key is %s",
-    (_, hotkey, account, hotkeyOwner, ownership) => {
+    (_, hotkey, account, hotkeyOwner, type, ownership) => {
       const json = toGammaBalance({
         address: account,
         tokenId: subGammaTokenId("bittensor", 117),
@@ -178,11 +208,12 @@ describe("gamma deposit ownership", () => {
       })
       if (!json) throw new Error("expected a balance")
 
+      expect(json.values.map((value) => value.type)).toEqual([type])
       expect(getGammaDeposits(json).map((deposit) => deposit.ownership)).toEqual([ownership])
     }
   )
 
-  it("classifies every deposit as balance when the owner read did not happen", () => {
+  it("makes every deposit a free value when the owner read did not happen", () => {
     const json = toGammaBalance({
       address: LENDER,
       tokenId: SN51,
@@ -192,30 +223,11 @@ describe("gamma deposit ownership", () => {
     })
     if (!json) throw new Error("expected a balance")
 
-    expect(json.values.map(({ meta }) => meta)).toEqual([
-      { type: "gamma-deposit", hotkey: LENDER, spendable: "204530599", dailySpendCap: null },
-      { type: "gamma-deposit", hotkey: BORROWER_A, spendable: "198130878", dailySpendCap: null },
-      { type: "gamma-deposit", hotkey: BORROWER_B, spendable: "198302656", dailySpendCap: null },
-    ])
+    expect(json.values.map(({ type }) => type)).toEqual(["free", "free", "free"])
     expect(getGammaDeposits(json).map((deposit) => deposit.ownership)).toEqual([
       "balance",
       "balance",
       "balance",
-    ])
-  })
-
-  it("records a key linked to no coldkey as null and a linked key as its owner", () => {
-    const json = toGammaBalance({
-      address: COLDKEY,
-      tokenId: subGammaTokenId("bittensor", 117),
-      funded: [funded(HOTKEY_A, 10n), funded(HOTKEY_B, 20n)],
-      owners: new Map([[HOTKEY_B, OTHER_COLDKEY]]),
-      borrowed: null,
-    })
-
-    expect(json?.values.map(({ meta }) => (meta as { hotkeyOwner: unknown }).hotkeyOwner)).toEqual([
-      null,
-      OTHER_COLDKEY,
     ])
   })
 })
