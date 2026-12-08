@@ -1,4 +1,5 @@
 import { addressFormatOf, copiedNetworkId, type ReceiveEntry } from "@common/analytics/funds"
+import { isAccountCompatibleWithNetwork } from "@core/domains/accounts/helpers"
 import { isAccountBittensorPqRotating } from "@core/domains/keyring/exports"
 import type { Network } from "@talismn/chaindata-provider"
 import { detectAddressEncoding, encodeAnyAddress, normalizeAddress } from "@talismn/crypto"
@@ -34,9 +35,14 @@ export const useCopyAddressModal = () => {
   const inputs = args ?? {}
 
   const open = useCallback(
-    (opts: CopyAddressOpenInputs) => {
-      const mustCheckRegistration =
-        !!opts.address && isAccountBittensorPqRotating(accountsMap[normalizeAddress(opts.address)])
+    (requested: CopyAddressOpenInputs) => {
+      const account = requested.address ? accountsMap[normalizeAddress(requested.address)] : null
+      const network = requested.networkId ? chainsMap[requested.networkId] : null
+      const opts =
+        account && network && !isAccountCompatibleWithNetwork(network, account)
+          ? { ...requested, networkId: undefined }
+          : requested
+      const mustCheckRegistration = isAccountBittensorPqRotating(account)
 
       // skip wizard if we have all information we need, unless qr is explicitely requested
       if (opts.address && !opts.qr && !mustCheckRegistration) {
