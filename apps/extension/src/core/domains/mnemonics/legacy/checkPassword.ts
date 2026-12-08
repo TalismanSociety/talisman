@@ -1,7 +1,8 @@
 import { decrypt } from "@metamask/browser-passworder"
 
-import { createLegacySeedPhraseStore, createLegacyVerifierCertificateMnemonicStore } from "./store"
 import { mnemonicsStore } from "./store.mnemonics"
+
+type LegacyPhrase = { cipher?: string } | undefined
 
 const opensCipher = async (cipher: string, password: string) => {
   try {
@@ -12,8 +13,8 @@ const opensCipher = async (cipher: string, password: string) => {
   }
 }
 
-const ciphersOf = (phrases: { cipher?: string }[]) =>
-  phrases.flatMap(({ cipher }) => (cipher ? [cipher] : []))
+const ciphersOf = (phrases: LegacyPhrase[]) =>
+  phrases.flatMap((phrase) => (phrase?.cipher ? [phrase.cipher] : []))
 
 /**
  * Version 1.19 copied the single phrase stores into `mnemonics` and left them behind, and a later
@@ -23,10 +24,11 @@ const getLegacyPhraseCiphers = async () => {
   const ciphers = ciphersOf(Object.values(await mnemonicsStore.get()))
   if (ciphers.length) return ciphers
 
-  return ciphersOf([
-    await createLegacySeedPhraseStore().get(),
-    await createLegacyVerifierCertificateMnemonicStore().get(),
+  const { nursery, verifierCertificateMnemonic } = await chrome.storage.local.get([
+    "nursery",
+    "verifierCertificateMnemonic",
   ])
+  return ciphersOf([nursery, verifierCertificateMnemonic] as LegacyPhrase[])
 }
 
 export const checkLegacyPhrasePassword = async (

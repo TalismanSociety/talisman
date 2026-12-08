@@ -3,7 +3,7 @@ import { encryptPjsKeystore } from "@talismn/crypto"
 import { Keyring, type KeyringStorage } from "@talismn/keyring"
 import { assert } from "@talismn/util"
 import { genSalt } from "bcryptjs"
-import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest"
 
 import { getMessageSenderFn } from "../../../../../tests/core/util"
 import Extension from "../../../handlers/Extension"
@@ -569,10 +569,11 @@ describe("first unlock of a wallet whose only secrets are recovery phrases", () 
   const passwordCheckOfLastUnlock = () => vi.mocked(passwordStore.setPassword).mock.lastCall?.[1]
 
   beforeEach(async () => {
-    vi.restoreAllMocks()
     vi.spyOn(passwordStore, "setPassword")
     await seedWallet({})
   })
+
+  afterEach(() => vi.restoreAllMocks())
 
   test("refuses a password that opens none of its recovery phrases", async () => {
     await addPhrases([[mnemonic, "password A"]])
@@ -582,6 +583,29 @@ describe("first unlock of a wallet whose only secrets are recovery phrases", () 
     expect((await storedKeyring()).hasPassword()).toBe(false)
     expect(await unlock("password A")).toBe("unlocked")
     expect(passwordCheckOfLastUnlock()).toMatchObject({ passwordCheck: "phrase_moved" })
+    expect(
+      await (await storedKeyring()).verifyPassword(
+        await passwordStore.transformPassword("password A")
+      )
+    ).toBe(true)
+  })
+
+  test("accepts a password that opens a phrase it can't read", async () => {
+    await chrome.storage.local.set({
+      mnemonics: {
+        unreadable: {
+          id: "unreadable",
+          name: "Unreadable",
+          cipher: await encrypt(await passwordStore.transformPassword("password A"), {
+            seed: "no prefix",
+          }),
+          confirmed: true,
+        },
+      },
+    })
+
+    expect(await unlock("password B")).toBe("incorrect")
+    expect(await unlock("password A")).toBe("unlocked")
   })
 
   test("accepts the password of any one of its recovery phrases", async () => {
