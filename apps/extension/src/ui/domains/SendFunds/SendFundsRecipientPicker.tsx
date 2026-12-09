@@ -190,12 +190,17 @@ export const SendFundsRecipientPicker = () => {
     for (const account of matchingAccounts) {
       groups[RECIPIENT_GROUP_BY_ACCOUNT_TYPE[account.type]].push(
         unregisteredAddresses.has(account.address)
-          ? { ...account, disabledReason: t("Register on Bittensor first") }
+          ? {
+              ...account,
+              disabledReason: t("Registration required on {{network}}", {
+                network: network?.name ?? "Bittensor",
+              }),
+            }
           : account
       )
     }
     return groups
-  }, [matchingAccounts, unregisteredAddresses, t])
+  }, [matchingAccounts, unregisteredAddresses, network, t])
 
   const [nsLookup, { isNsLookup, isNsFetching }] = useResolveNsName(search, {
     ens: isNetworkEth(network),

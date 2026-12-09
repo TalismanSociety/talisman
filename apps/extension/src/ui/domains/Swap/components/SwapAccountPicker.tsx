@@ -221,10 +221,15 @@ const SwapAccountPickerModalContent = memo(
 
       return results.map((account) =>
         [...unregisteredAddresses].some((address) => isAddressEqual(address, account.address))
-          ? { ...account, disabledReason: t("Register on Bittensor first") }
+          ? {
+              ...account,
+              disabledReason: t("Registration required on {{network}}", {
+                network: network?.name ?? "Bittensor",
+              }),
+            }
           : account
       )
-    }, [compatibleAccounts, deferredQuery, accountFromInput, unregisteredAddresses, t])
+    }, [compatibleAccounts, deferredQuery, accountFromInput, unregisteredAddresses, network, t])
 
     return (
       <AccountPickerDialog

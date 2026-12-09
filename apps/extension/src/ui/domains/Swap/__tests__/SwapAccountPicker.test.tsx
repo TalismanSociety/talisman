@@ -25,7 +25,12 @@ vi.mock("@ui/state/accounts", () => ({ useAccounts: () => ACCOUNTS }))
 const network = vi.hoisted(() => ({ id: "bittensor" }))
 vi.mock("@ui/state/chaindata", () => ({
   useToken: () => ({ id: `${network.id}:substrate-native`, networkId: network.id }),
-  useNetworkById: () => ({ id: network.id, platform: "polkadot", account: "*25519" }),
+  useNetworkById: () => ({
+    id: network.id,
+    name: "Bittensor Testnet",
+    platform: "polkadot",
+    account: "*25519",
+  }),
 }))
 vi.mock("@ui/domains/Account/BittensorRegistration/useBittensorRegistration", () => ({
   useUnregisteredRotatingAddresses: (accounts: Account[]) =>
@@ -88,7 +93,7 @@ const openPicker = (isRecipient = true) => {
 it("disables a rotating account that is not registered on the network", () => {
   openPicker()
 
-  expect(screen.getByText("Rotating: Register on Bittensor first")).toBeTruthy()
+  expect(screen.getByText("Rotating: Registration required on Bittensor Testnet")).toBeTruthy()
   expect(screen.getByText("Alice: selectable")).toBeTruthy()
 })
 
@@ -101,7 +106,7 @@ it("disables the same account when its address is pasted in another format", asy
 
   const rows = screen.getAllByRole("listitem").map((row) => row.textContent)
   expect(rows).not.toContainEqual(expect.stringContaining("selectable"))
-  expect(rows).toContainEqual(expect.stringContaining("Register on Bittensor first"))
+  expect(rows).toContainEqual(expect.stringContaining("Registration required on Bittensor Testnet"))
 })
 
 it("leaves rotating accounts selectable as the sender, which signs only once registered", () => {

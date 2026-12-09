@@ -6,6 +6,7 @@ import {
 } from "@core/domains/keyring/exports"
 import { encodeAnyAddress, isEthereumAddress, normalizeAddress } from "@talismn/crypto"
 import { CopyIcon, QrIcon } from "@talismn/icons"
+import { Button } from "@ui/components/Button"
 import { IconButton } from "@ui/components/IconButton"
 import { ScrollContainer } from "@ui/components/ScrollContainer"
 import { SearchInput } from "@ui/components/SearchInput"
@@ -39,7 +40,8 @@ const ChainFormatButton = ({ format }: { format: ChainFormat }) => {
   const { t } = useTranslation()
   const { address, setChainId, copySpecific } = useCopyAddressWizard()
   const registration = useBittensorRegistration(useAccountByAddress(address), format.chainId)
-  const isRegistrationPending = registration === "unregistered" || registration === "unknown"
+  const isUnregistered = registration === "unregistered"
+  const isCheckingRegistration = registration === "unknown"
   const { open: openWarning, isOpen: isWarningOpen, close: closeWarning } = useOpenClose()
 
   const [migratedFormatPicker, setMigratedFormatPicker] = useState<{
@@ -52,16 +54,19 @@ const ChainFormatButton = ({ format }: { format: ChainFormat }) => {
     else setChainId(format.chainId)
   }, [format, setChainId])
 
+  const handleRegisterClick = useCallback(() => {
+    setChainId(format.chainId)
+  }, [format.chainId, setChainId])
+
   const handleCopyClick = useCallback(() => {
-    if (isRegistrationPending) setChainId(format.chainId)
-    else if (format.chainId === null && !isEthereumAddress(format.address)) {
+    if (format.chainId === null && !isEthereumAddress(format.address)) {
       openWarning()
     } else if (isMigratedFormat(format)) {
       setMigratedFormatPicker({ format, mode: "copy" })
     } else {
       copySpecific(format.address, format.chainId)
     }
-  }, [copySpecific, format, openWarning, isRegistrationPending, setChainId])
+  }, [copySpecific, format, openWarning])
 
   const handleWarningContinueClick = useCallback(() => {
     copySpecific(format.address, format.chainId)
@@ -105,33 +110,43 @@ const ChainFormatButton = ({ format }: { format: ChainFormat }) => {
           <Tooltip>
             <TooltipTrigger asChild>
               <div>
-                {isRegistrationPending
-                  ? t("Register this account first")
-                  : shortenAddress(format.address, 10, 10)}
+                {isUnregistered
+                  ? t("Not registered")
+                  : isCheckingRegistration
+                    ? t("Checking registration…")
+                    : shortenAddress(format.address, 10, 10)}
               </div>
             </TooltipTrigger>
-            {!isRegistrationPending && <TooltipContent>{format.address}</TooltipContent>}
+            {!isUnregistered && !isCheckingRegistration && (
+              <TooltipContent>{format.address}</TooltipContent>
+            )}
           </Tooltip>
         </div>
       </div>
-      <div className="flex gap-6">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <IconButton className="text-md" onClick={handleQrClick}>
-              <QrIcon />
-            </IconButton>
-          </TooltipTrigger>
-          <TooltipContent>{t("Show QR code")}</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <IconButton className="text-md" onClick={handleCopyClick}>
-              <CopyIcon />
-            </IconButton>
-          </TooltipTrigger>
-          <TooltipContent>{t("Copy to clipboard")}</TooltipContent>
-        </Tooltip>
-      </div>
+      {isUnregistered ? (
+        <Button small primary className="shrink-0" onClick={handleRegisterClick}>
+          {t("Register")}
+        </Button>
+      ) : isCheckingRegistration ? null : (
+        <div className="flex gap-6">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <IconButton className="text-md" onClick={handleQrClick}>
+                <QrIcon />
+              </IconButton>
+            </TooltipTrigger>
+            <TooltipContent>{t("Show QR code")}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <IconButton className="text-md" onClick={handleCopyClick}>
+                <CopyIcon />
+              </IconButton>
+            </TooltipTrigger>
+            <TooltipContent>{t("Copy to clipboard")}</TooltipContent>
+          </Tooltip>
+        </div>
+      )}
       <CopyAddressExchangeWarning
         isOpen={isWarningOpen}
         onDismiss={closeWarning}

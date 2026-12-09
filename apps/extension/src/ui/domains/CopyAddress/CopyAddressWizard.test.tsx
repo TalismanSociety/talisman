@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import type { BittensorRegistration } from "../Account/BittensorRegistration/useBittensorRegistration"
 import { CopyAddressWizard } from "./CopyAddressWizard"
 import type { CopyAddressWizardInputs } from "./types"
 
@@ -45,8 +46,19 @@ const copyAddress = vi.hoisted(() => vi.fn(async (_address: string) => true))
 
 vi.mock("@ui/util/copyAddress", () => ({ copyAddress }))
 
+const rotatingRegistration = vi.hoisted(() => ({ value: "unknown" as BittensorRegistration }))
+
+vi.mock("../Account/BittensorRegistration/useBittensorRegistration", () => ({
+  useBittensorRegistration: (account?: Account | null): BittensorRegistration =>
+    account?.address === ROTATING ? rotatingRegistration.value : "not-needed",
+}))
+
 vi.mock("./useCopyAddressModal", () => ({
   useCopyAddressModal: () => ({ open: vi.fn(), close: vi.fn(), isOpen: true, inputs: {} }),
+}))
+
+vi.mock("../Account/BittensorRegistration/useBittensorRegisterModal", () => ({
+  useBittensorRegisterModal: () => ({ open: vi.fn() }),
 }))
 
 vi.mock("@ui/hooks/analytics/flows", () => ({
@@ -119,7 +131,10 @@ const clickRowCopyIcon = (rowName: string) => click(getRowIcons(rowName).copyIco
 const clickRowQrIcon = (rowName: string) => click(getRowIcons(rowName).qrIcon)
 
 describe("CopyAddressWizard", () => {
-  beforeEach(() => copyAddress.mockClear())
+  beforeEach(() => {
+    copyAddress.mockClear()
+    rotatingRegistration.value = "unknown"
+  })
   afterEach(cleanup)
 
   it("does not offer back on the first page of the wizard", async () => {
@@ -171,5 +186,23 @@ describe("CopyAddressWizard", () => {
     expect(screen.queryByText("Substrate (Generic)")).toBeNull()
     expect(screen.queryByTestId("qr")).toBeNull()
     expect(screen.queryByRole("button", { name: "Copy Address" })).toBeNull()
+  })
+
+  it("offers to register a rotating account on a network where it isn't registered", async () => {
+    rotatingRegistration.value = "unregistered"
+    await renderWizard({ address: ROTATING })
+
+    screen.getByText("Not registered")
+    await click(screen.getByRole("button", { name: "Register" }))
+
+    screen.getByText("Register this account on Bittensor before it can receive funds.")
+  })
+
+  it("offers no action on the network row while registration is being checked", async () => {
+    await renderWizard({ address: ROTATING })
+
+    const row = screen.getByText("Checking registration…").parentElement?.parentElement
+      ?.parentElement as HTMLElement
+    expect(within(row).queryAllByRole("button")).toEqual([])
   })
 })
