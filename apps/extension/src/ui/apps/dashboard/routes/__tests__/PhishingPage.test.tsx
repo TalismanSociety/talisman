@@ -115,6 +115,30 @@ describe("PhishingPage", () => {
     expect(allowPhishingSite).not.toHaveBeenCalled()
   })
 
+  test("keeps the scope the dialog shows when the opener is pressed again", async () => {
+    getPhishingException
+      .mockResolvedValueOnce({ url: page })
+      .mockResolvedValue({ host: "sites.google.com" })
+    const client = new QueryClient()
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/?source=lists"]}>
+          <PhishingPage url={page} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+
+    await waitFor(() => expect(trustButton()).toHaveProperty("disabled", false))
+    fireEvent.click(trustButton())
+    await screen.findByText("Trust this page?")
+    await act(() => client.refetchQueries({ queryKey: ["phishingException", page] }))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    fireEvent.click(trustButton())
+
+    expect(screen.getByText("Trust this page?")).toBeTruthy()
+    expect(screen.queryByText("Trust this site?")).toBeNull()
+  })
+
   test("asks about the page only, when only the page is listed", async () => {
     getPhishingException.mockResolvedValue({ url: page })
     renderWarning(`${page}?ref=link`)

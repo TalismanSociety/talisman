@@ -80,10 +80,10 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const openTrust = useCallback(() => {
-    if (!exception) return
+    if (!exception || isTrustOpen) return
     setShownScope(exception)
     openTrustModal()
-  }, [exception, openTrustModal])
+  }, [exception, isTrustOpen, openTrustModal])
 
   const dismissTrust = useCallback(() => {
     if (!isSubmitting) closeTrust()
