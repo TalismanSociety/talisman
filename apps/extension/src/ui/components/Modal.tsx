@@ -16,6 +16,7 @@ import {
   use,
   useCallback,
   useId,
+  useMemo,
   useRef,
   useState,
 } from "react"
@@ -26,16 +27,36 @@ const ModalTitleIdContext = createContext<string | undefined>(undefined)
 
 export const useModalTitleId = () => use(ModalTitleIdContext)
 
+const recentlyFocused: WeakRef<HTMLElement>[] = []
+
+document.addEventListener(
+  "focusin",
+  (event) => {
+    if (!(event.target instanceof HTMLElement)) return
+    recentlyFocused.unshift(new WeakRef(event.target))
+    recentlyFocused.length = Math.min(recentlyFocused.length, 10)
+  },
+  true
+)
+
 const useFocusReturnTarget = (isOpen: boolean) => {
   const wasOpen = useRef(false)
-  const opener = useRef<HTMLElement | null>(null)
-  if (isOpen && !wasOpen.current) {
-    const focused = document.activeElement
-    opener.current = focused instanceof HTMLElement && focused !== document.body ? focused : null
-  }
+  const openers = useRef<HTMLElement[]>([])
+  if (isOpen && !wasOpen.current)
+    openers.current =
+      document.activeElement === document.body
+        ? []
+        : recentlyFocused.flatMap((ref) => ref.deref() ?? [])
   wasOpen.current = isOpen
-  if (!opener.current) return false
-  return opener.current.isConnected ? opener : true
+
+  return useMemo(
+    () => ({
+      get current() {
+        return openers.current.find((opener) => opener.isConnected) ?? null
+      },
+    }),
+    []
+  )
 }
 
 type ModalProps = {
@@ -118,6 +139,7 @@ export const Modal: FC<ModalProps> = ({
             ref={refs.setFloating}
             role="dialog"
             aria-modal
+            inert={!isOpen}
             aria-labelledby={titleId}
             className={cn(
               "pointer-events-auto overflow-hidden outline-none",
