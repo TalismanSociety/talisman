@@ -106,15 +106,15 @@ describe("flushPendingProbeResults (batched activations)", () => {
     pendingProbeResults.set("batch-alive-2", { alive: true, enqueueGen: 0 })
     pendingProbeResults.set("batch-dead-1", { alive: false, enqueueGen: 0 })
 
-    const setActiveNetworks = vi.spyOn(activeNetworksStore, "set")
+    const writeActiveNetworks = vi.spyOn(activeNetworksStore, "mutate")
 
     await flushPendingProbeResults()
 
-    expect(setActiveNetworks).toHaveBeenCalledTimes(1)
-    expect(setActiveNetworks).toHaveBeenCalledWith({
-      "batch-alive-1": true,
-      "batch-alive-2": true,
-    })
+    expect(writeActiveNetworks).toHaveBeenCalledTimes(1)
+    const activeNetworks = await activeNetworksStore.get()
+    expect(activeNetworks["batch-alive-1"]).toBe(true)
+    expect(activeNetworks["batch-alive-2"]).toBe(true)
+    expect(activeNetworks["batch-dead-1"]).toBeUndefined()
 
     // all three probed networks are stamped, dead one included
     const timestamps = await substrateAssetDiscoveryStore.get()
@@ -129,11 +129,11 @@ describe("flushPendingProbeResults (batched activations)", () => {
   it("drops buffered results whose generation was bumped (new accounts arrived)", async () => {
     pendingProbeResults.set("batch-stale-gen", { alive: true, enqueueGen: 5 }) // current gen is 0
 
-    const setActiveNetworks = vi.spyOn(activeNetworksStore, "set")
+    const writeActiveNetworks = vi.spyOn(activeNetworksStore, "mutate")
 
     await flushPendingProbeResults()
 
-    expect(setActiveNetworks).not.toHaveBeenCalled()
+    expect(writeActiveNetworks).not.toHaveBeenCalled()
     // no timestamp either: the network must be re-probed by the newer job
     const timestamps = await substrateAssetDiscoveryStore.get()
     expect(timestamps["batch-stale-gen"]).toBeUndefined()
@@ -143,19 +143,29 @@ describe("flushPendingProbeResults (batched activations)", () => {
     await activeNetworksStore.set({ "batch-user-off": false })
     pendingProbeResults.set("batch-user-off", { alive: true, enqueueGen: 0 })
 
-    const setActiveNetworks = vi.spyOn(activeNetworksStore, "set")
+    const writeActiveNetworks = vi.spyOn(activeNetworksStore, "mutate")
 
     await flushPendingProbeResults()
 
-    expect(setActiveNetworks).not.toHaveBeenCalled()
+    expect(writeActiveNetworks).not.toHaveBeenCalled()
     const timestamps = await substrateAssetDiscoveryStore.get()
     expect(timestamps["batch-user-off"]).toBeUndefined()
     expect((await activeNetworksStore.get())["batch-user-off"]).toBe(false)
   })
 
-  it("is a no-op when the buffer is empty", async () => {
-    const setActiveNetworks = vi.spyOn(activeNetworksStore, "set")
+  it("respects a user override written between the eligibility check and the write", async () => {
+    await activeNetworksStore.set({ "batch-user-off-late": false })
+    pendingProbeResults.set("batch-user-off-late", { alive: true, enqueueGen: 0 })
+    vi.spyOn(activeNetworksStore, "get").mockResolvedValueOnce({})
+
     await flushPendingProbeResults()
-    expect(setActiveNetworks).not.toHaveBeenCalled()
+
+    expect((await activeNetworksStore.get())["batch-user-off-late"]).toBe(false)
+  })
+
+  it("is a no-op when the buffer is empty", async () => {
+    const writeActiveNetworks = vi.spyOn(activeNetworksStore, "mutate")
+    await flushPendingProbeResults()
+    expect(writeActiveNetworks).not.toHaveBeenCalled()
   })
 })
