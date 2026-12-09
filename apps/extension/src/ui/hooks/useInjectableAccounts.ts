@@ -20,7 +20,7 @@ export const useInjectableAccounts = (siteUrl: string, provider: ProviderType) =
   const providerCompatibleAccounts = useMemo<Account[]>(() => {
     switch (provider) {
       case "polkadot":
-        return accounts.filter((account) => isAccountPlatformPolkadot(account))
+        return accounts.filter(isAccountPlatformPolkadot)
       case "ethereum":
         return accounts.filter(isAccountPlatformEthereum)
       case "solana":

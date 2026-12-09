@@ -77,7 +77,7 @@ describe("signPjsPayload (polkadot-js parity fixtures)", () => {
   }
 })
 
-describe("signPjsPayload (Bittensor ML-DSA-65)", () => {
+describe("signPjsPayload (Bittensor quantum-resistant accounts)", () => {
   const otherAccountTransfer = JSON.parse(
     readFileSync(path.join(fixturesDir, "bittensor-mldsa-transaction.json"), "utf8")
   ) as { payload: SignerPayloadJSON; signedTransaction: `0x${string}` }

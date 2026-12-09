@@ -29,7 +29,7 @@ const DERIVATION_PATH_SUBSTRATE = "//Alice"
 const DERIVATION_PATH_ETHEREUM = "m/44'/60'/0'/0/0"
 const DERIVATION_PATH_SOLANA = "m/44'/501'/0'/0'"
 
-const MLDSA_MNEMONIC =
+const QUANTUM_RESISTANT_MNEMONIC =
   "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art"
 const VALID_PASSWORD = " VALID_PASSWORD 😎 "
 const WRONG_PASSWORD = " WRONG_PASSWORD 😡 "
@@ -156,7 +156,7 @@ describe("keyring", () => {
         type: "new-mnemonic",
         name: "rotating",
         mnemonicName: "quantum",
-        mnemonic: MLDSA_MNEMONIC,
+        mnemonic: QUANTUM_RESISTANT_MNEMONIC,
         confirmed: true,
         curve: "bittensor-mldsa65-rotating",
         derivationPath: "",
@@ -190,7 +190,7 @@ describe("keyring", () => {
         type: "new-mnemonic",
         name: "rotating",
         mnemonicName: "quantum",
-        mnemonic: MLDSA_MNEMONIC,
+        mnemonic: QUANTUM_RESISTANT_MNEMONIC,
         confirmed: true,
         curve: "bittensor-falcon1024-rotating",
         derivationPath: "",
