@@ -62,14 +62,57 @@ describe("PhishingPage", () => {
     })
   })
 
-  test("trusts the site until the browser restarts when the user chooses this session", async () => {
+  test("trusts the site until the browser restarts when the user chooses to", async () => {
     getPhishingException.mockResolvedValue({ host: "my-preview.pages.dev" })
     renderWarning(site)
 
-    await trust("Only this session")
+    await trust("Until I restart my browser")
 
     await waitFor(() => expect(leaveTo).toHaveBeenCalledWith(site))
     expect(allowPhishingSite).toHaveBeenCalledWith(site, false, { host: "my-preview.pages.dev" })
+  })
+
+  test("sends one choice even when the user clicks twice", async () => {
+    getPhishingException.mockResolvedValue({ host: "my-preview.pages.dev" })
+    allowPhishingSite.mockReturnValue(new Promise(() => {}))
+    renderWarning(site)
+
+    await trust("Add to trusted sites")
+    fireEvent.click(screen.getByRole("button", { name: "Until I restart my browser" }))
+    fireEvent.click(screen.getByRole("button", { name: "Add to trusted sites" }))
+
+    expect(allowPhishingSite).toHaveBeenCalledTimes(1)
+  })
+
+  test("keeps the dialog open while the choice is being saved", async () => {
+    getPhishingException.mockResolvedValue({ host: "my-preview.pages.dev" })
+    allowPhishingSite.mockReturnValue(new Promise(() => {}))
+    renderWarning(site)
+
+    await trust("Add to trusted sites")
+    fireEvent.keyDown(document, { key: "Escape" })
+
+    await expect(
+      waitFor(
+        () => expect(screen.queryByRole("button", { name: "Add to trusted sites" })).toBeNull(),
+        { timeout: 500 }
+      )
+    ).rejects.toThrow()
+  })
+
+  test("saves nothing when the user closes the dialog", async () => {
+    getPhishingException.mockResolvedValue({ host: "my-preview.pages.dev" })
+    renderWarning(site)
+
+    await waitFor(() => expect(trustButton()).toHaveProperty("disabled", false))
+    fireEvent.click(trustButton())
+    await screen.findByText("Trust this site?")
+    fireEvent.keyDown(document, { key: "Escape" })
+
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Add to trusted sites" })).toBeNull()
+    )
+    expect(allowPhishingSite).not.toHaveBeenCalled()
   })
 
   test("asks about the page only, when only the page is listed", async () => {

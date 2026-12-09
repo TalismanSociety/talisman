@@ -11,7 +11,7 @@ import { notify } from "@ui/components/Notifications"
 import { useVirtualScreen } from "@ui/hooks/analytics/screens"
 import { useOpenClose } from "@ui/hooks/useOpenClose"
 import { TalismanWhiteLogo } from "@ui/theme/logos"
-import { type FC, useCallback, useMemo } from "react"
+import { type FC, useCallback, useMemo, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { useSearchParams } from "react-router-dom"
 
@@ -22,11 +22,12 @@ type PhishingPageProps = {
 type TrustModalProps = {
   exception: PhishingException
   isOpen: boolean
+  isSubmitting: boolean
   onClose: () => void
   onTrust: (remember: boolean) => void
 }
 
-const TrustModal: FC<TrustModalProps> = ({ exception, isOpen, onClose, onTrust }) => {
+const TrustModal: FC<TrustModalProps> = ({ exception, isOpen, isSubmitting, onClose, onTrust }) => {
   const { t } = useTranslation()
   const isPage = "url" in exception
   const target = isPage ? exception.url : exception.host
@@ -48,12 +49,16 @@ const TrustModal: FC<TrustModalProps> = ({ exception, isOpen, onClose, onTrust }
         </p>
         <p className="mt-4 text-body-secondary">
           {t(
-            "Add it to your trusted sites to keep trusting it after you restart your browser. You can remove it at any time in Settings."
+            "If you add it to your trusted sites, the warning stays off until you remove it in Settings."
           )}
         </p>
         <div className="mt-12 flex flex-col gap-4">
-          <Button onClick={() => onTrust(false)}>{t("Only this session")}</Button>
-          <Button onClick={() => onTrust(true)}>{t("Add to trusted sites")}</Button>
+          <Button disabled={isSubmitting} onClick={() => onTrust(false)}>
+            {t("Until I restart my browser")}
+          </Button>
+          <Button disabled={isSubmitting} onClick={() => onTrust(true)}>
+            {t("Add to trusted sites")}
+          </Button>
         </div>
       </ModalDialog>
     </Modal>
@@ -70,14 +75,33 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
     queryFn: () => api.getPhishingException(url),
     staleTime: Number.POSITIVE_INFINITY,
   })
-  const { isOpen: isTrustOpen, open: openTrust, close: closeTrust } = useOpenClose()
+  const { isOpen: isTrustOpen, open: openTrustModal, close: closeTrust } = useOpenClose()
+  const [shownScope, setShownScope] = useState<PhishingException | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const openTrust = useCallback(() => {
+    if (!exception) return
+    setShownScope(exception)
+    openTrustModal()
+  }, [exception, openTrustModal])
+
+  const dismissTrust = useCallback(() => {
+    if (!isSubmitting) closeTrust()
+  }, [isSubmitting, closeTrust])
 
   const allowSite = useCallback(
     async (remember: boolean) => {
-      if (!exception) return
+      if (!shownScope || !isTrustOpen || isSubmitting) return
+      setIsSubmitting(true)
       try {
-        if (!(await api.allowPhishingSite(url, remember, exception))) {
+        if (!(await api.allowPhishingSite(url, remember, shownScope))) {
           closeTrust()
+          setIsSubmitting(false)
+          notify({
+            type: "warn",
+            title: t("The warning changed"),
+            subtitle: t("Review it before trusting again."),
+          })
           await refetch()
           return
         }
@@ -87,10 +111,11 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
         })
         window.location.replace(url)
       } catch (err) {
+        setIsSubmitting(false)
         notify({ type: "error", title: t("Failed to trust this site"), cause: err })
       }
     },
-    [url, isBlockaid, exception, refetch, closeTrust, t]
+    [url, isBlockaid, shownScope, isTrustOpen, isSubmitting, refetch, closeTrust, t]
   )
 
   const displayUrl = useMemo(() => {
@@ -127,30 +152,26 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
                   </Trans>
                 )}
               </div>
-              <div className="w-full">
+              <div className="flex w-full flex-col gap-4">
                 <a href={TALISMAN_WEB_APP_URL}>
-                  <Button className="mb-6 w-full" primary>
+                  <Button className="w-full" primary>
                     {t("Get me out of here")}
                   </Button>
                 </a>
-                <button
-                  type="button"
-                  className="cursor-pointer text-grey-600 text-sm leading-8 hover:text-body-secondary disabled:cursor-default"
-                  onClick={openTrust}
-                  disabled={!exception}
-                >
+                <Button className="w-full" onClick={openTrust} disabled={!exception}>
                   {t("I trust this site")}
-                </button>
+                </Button>
               </div>
             </div>
           </div>
         </div>
       </div>
-      {exception && (
+      {shownScope && (
         <TrustModal
-          exception={exception}
+          exception={shownScope}
           isOpen={isTrustOpen}
-          onClose={closeTrust}
+          isSubmitting={isSubmitting}
+          onClose={dismissTrust}
           onTrust={allowSite}
         />
       )}
