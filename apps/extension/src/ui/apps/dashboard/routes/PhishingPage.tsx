@@ -1,5 +1,6 @@
 import { TALISMAN_WEB_APP_URL } from "@common/constants"
 import { AlertTriangleIcon } from "@talismn/icons"
+import { useQuery } from "@tanstack/react-query"
 import { api } from "@ui/api"
 import { track } from "@ui/api/track"
 import { Button } from "@ui/components/Button"
@@ -29,13 +30,20 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
     window.location.replace(url)
   }, [url, isBlockaid, remember])
 
+  const { data: exception } = useQuery({
+    queryKey: ["phishingException", url],
+    queryFn: () => api.getPhishingException(url),
+  })
+  const isPageException = !!exception && "url" in exception
+
   const displayUrl = useMemo(() => {
+    if (exception && "url" in exception) return exception.url
     try {
       return new URL(url).origin
     } catch {
       return url
     }
-  }, [url])
+  }, [url, exception])
 
   return (
     <div className="max-h-screen bg-black-tertiary">
@@ -74,7 +82,9 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
                     checked={remember}
                     onChange={(e) => setRemember(e.target.checked)}
                   >
-                    {t("Don't warn me again for this site")}
+                    {isPageException
+                      ? t("Don't warn me again for this page")
+                      : t("Don't warn me again for this site")}
                   </Checkbox>
                 </div>
                 <button

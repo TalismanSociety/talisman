@@ -117,6 +117,7 @@ export default interface MessageTypes {
   popupOpen: (argument?: string) => Promise<boolean>
   promptLogin: () => Promise<boolean>
   allowPhishingSite: (url: string, remember: boolean) => Promise<boolean>
+  getPhishingException: (url: string) => Promise<PhishingException | null>
   removePhishingException: (exception: PhishingException) => Promise<boolean>
 
   // quick unlock messages -------------------------------------------------------

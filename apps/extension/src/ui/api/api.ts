@@ -44,6 +44,8 @@ export const api: MessageTypes = {
   promptLogin: () => messageService.sendMessage("pri(app.promptLogin)"),
   allowPhishingSite: (url, remember) =>
     messageService.sendMessage("pri(app.phishing.addException)", { url, remember }),
+  getPhishingException: (url) =>
+    messageService.sendMessage("pri(app.phishing.getException)", { url }),
   removePhishingException: (exception) =>
     messageService.sendMessage("pri(app.phishing.removeException)", exception),
 

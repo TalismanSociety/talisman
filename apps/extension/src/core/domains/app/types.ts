@@ -84,6 +84,10 @@ export interface RequestAllowPhishingSite {
   remember: boolean
 }
 
+export interface RequestPhishingException {
+  url: string
+}
+
 export interface QuickUnlockEnrollRequest {
   credentialId: string
   prfSalt: string
@@ -125,6 +129,7 @@ export interface AppMessages {
   "pri(app.sendFunds.open)": [SendFundsOpenRequest, boolean]
   "pri(app.promptLogin)": [null, boolean]
   "pri(app.phishing.addException)": [RequestAllowPhishingSite, boolean]
+  "pri(app.phishing.getException)": [RequestPhishingException, PhishingException | null]
   "pri(app.phishing.removeException)": [PhishingException, boolean]
   "pri(app.requests)": [null, boolean, ValidRequests[]]
 

@@ -323,6 +323,12 @@ function setSessionExceptions(exceptions: PhishingExceptions) {
   return sessionStorage.set({ phishingExceptions: exceptions })
 }
 
+/** The exception that "I trust this site" would add for this URL. */
+export async function getException(url: string): Promise<PhishingException | null> {
+  await ensureInitialised()
+  return toException(url)
+}
+
 /** Allow a URL until the browser restarts, or until the user removes it when `remember` is set. */
 export async function addException(url: string, remember: boolean): Promise<boolean> {
   await ensureInitialised()

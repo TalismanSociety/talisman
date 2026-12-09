@@ -73,6 +73,7 @@ import { EMPTY_PHISHING_EXCEPTIONS, phishingExceptionsStore } from "../store.phi
 import {
   addException,
   dispose,
+  getException,
   isPhishingSite,
   refreshPhishingLists,
   removeException,
@@ -291,6 +292,11 @@ describe("remembered exceptions", () => {
 
     expect(await isPhishingSite(blockedPath)).toBe(true)
     expect(await phishingExceptionsStore.get()).toEqual(EMPTY_PHISHING_EXCEPTIONS)
+  })
+
+  it("are described before they are added, as the page URL or the host", async () => {
+    expect(await getException(`${blockedPath}?ref=link#section`)).toEqual({ url: blockedPath })
+    expect(await getException("https://badsite.com/some/page")).toEqual({ host: "badsite.com" })
   })
 
   it("follow a removal saved while the protector runs", async () => {
