@@ -10,7 +10,7 @@ import type { MessageTypes, RequestTypes, ResponseType } from "../../types"
 import type { Port } from "../../types/base"
 import { reportError } from "../analytics/errorReporting"
 import { keyringStore } from "../keyring/store"
-import { addException } from "./protector"
+import { addException, removeException } from "./protector"
 import { decryptPassword, encryptPassword, isUsablePrfOutput } from "./quickUnlockCrypto"
 import { isCompleteEnrollment } from "./store.quickUnlock"
 import type {
@@ -378,6 +378,11 @@ export default class AppHandler extends ExtensionHandler {
       case "pri(app.phishing.addException)": {
         const { url, remember } = request as RequestTypes["pri(app.phishing.addException)"]
         return addException(url, remember)
+      }
+
+      case "pri(app.phishing.removeException)": {
+        await removeException(request as RequestTypes["pri(app.phishing.removeException)"])
+        return true
       }
 
       case "pri(app.requests)":

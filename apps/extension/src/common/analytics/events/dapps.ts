@@ -47,6 +47,11 @@ export const dappEvents = defineEventGroup(properties, {
       "The user chose to continue to a site the wallet had blocked as malicious, which allows it until the browser restarts, or until the user removes it when remembered.",
     props: { protection_source: "required", remembered: "required" },
   },
+  phishing_site_untrusted: {
+    description:
+      "The user removed a site from the trusted sites in settings, so the wallet warns about it again. No URL or domain is sent.",
+    props: {},
+  },
   risk_warning_bypassed: {
     description:
       "The user chose Proceed anyway on the critical risk screen of a request the risk scan flagged as malicious, to review it.",

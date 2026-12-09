@@ -41,6 +41,7 @@ import { MnemonicsPage } from "./routes/Settings/Mnemonics/MnemonicsPage"
 import { NetworksTokensPage } from "./routes/Settings/NetworksTokensPage"
 import { QrMetadataPage } from "./routes/Settings/QrMetadataPage"
 import { SecurityPrivacyPage } from "./routes/Settings/SecurityPrivacyPage"
+import { TrustedSitesPage } from "./routes/Settings/TrustedSitesPage"
 import { TaoDashboardRoutes } from "./routes/TaoDashboard"
 import { TestPage } from "./routes/TestPage"
 import { AddTokenPage } from "./routes/Tokens/AddTokenPage"
@@ -96,6 +97,7 @@ const DashboardInner = () => {
             <Route path="" element={<SecurityPrivacyPage />} />
             <Route path="change-password" element={<ChangePasswordPage />} />
             <Route path="autolock" element={<AutoLockTimerPage />} />
+            <Route path="trusted-sites" element={<TrustedSitesPage />} />
             <Route path="*" element={<Navigate to="" replace />} />
           </Route>
           <Route path="networks-tokens">

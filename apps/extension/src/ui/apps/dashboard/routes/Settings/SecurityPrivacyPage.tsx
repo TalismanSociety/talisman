@@ -8,6 +8,7 @@ import {
   GlobeIcon,
   InfoIcon,
   LockIcon,
+  ShieldOkIcon,
   ShieldZapIcon,
 } from "@talismn/icons"
 import { DashboardLayout } from "@ui/apps/dashboard/layout"
@@ -67,6 +68,13 @@ const Content = () => {
           title={t("Auto-lock timer")}
           subtitle={t("Set a timer to automatically lock your Talisman wallet")}
           to={`/settings/security-privacy-settings/autolock`}
+        />
+        <CtaButton
+          iconLeft={ShieldOkIcon}
+          iconRight={ChevronRightIcon}
+          title={t("Trusted sites")}
+          subtitle={t("Sites you chose to open despite a malicious site warning")}
+          to={`/settings/security-privacy-settings/trusted-sites`}
         />
         <QuickUnlockSetting />
         {withRiskAnalysis && (

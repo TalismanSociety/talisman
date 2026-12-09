@@ -4,6 +4,7 @@ import type { TokenId } from "@talismn/chaindata-provider"
 import type { ValidRequests } from "../../libs/requests/types"
 import type { Address } from "../../types/base"
 import type { RemoteConfigData } from "./remote-config/fetchRemoteConfig"
+import type { PhishingException } from "./store.phishingExceptions"
 
 export type RemoteConfigStoreData = Omit<RemoteConfigData, "postHogUrl">
 
@@ -124,6 +125,7 @@ export interface AppMessages {
   "pri(app.sendFunds.open)": [SendFundsOpenRequest, boolean]
   "pri(app.promptLogin)": [null, boolean]
   "pri(app.phishing.addException)": [RequestAllowPhishingSite, boolean]
+  "pri(app.phishing.removeException)": [PhishingException, boolean]
   "pri(app.requests)": [null, boolean, ValidRequests[]]
 
   // quick unlock

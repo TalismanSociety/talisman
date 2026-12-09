@@ -19,6 +19,7 @@ import type {
   FlowAttributesReport,
   RequestRiskReport,
 } from "@core/domains/analytics/exports"
+import type { PhishingException } from "@core/domains/app/store.phishingExceptions"
 import type {
   AuthenticateResult,
   ChangePasswordStatusUpdate,
@@ -116,6 +117,7 @@ export default interface MessageTypes {
   popupOpen: (argument?: string) => Promise<boolean>
   promptLogin: () => Promise<boolean>
   allowPhishingSite: (url: string, remember: boolean) => Promise<boolean>
+  removePhishingException: (exception: PhishingException) => Promise<boolean>
 
   // quick unlock messages -------------------------------------------------------
   quickUnlockEnroll: (data: QuickUnlockEnrollRequest) => Promise<boolean>
