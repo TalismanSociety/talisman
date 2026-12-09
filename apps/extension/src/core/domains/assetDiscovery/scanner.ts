@@ -557,16 +557,18 @@ class AssetDiscoveryScanner {
         (id): id is string => !!id
       )
       // mark before writing so watchEnabledNetworks can't race us into a redundant scan.
-      // only mark ids that aren't already active: those are the only ones that will show
-      // up as new in watchEnabledNetworks and consume their entry — marking an already
-      // active network would leave a stale entry that would swallow a later manual
-      // re-activation
-      const activeNetworks = await activeNetworksStore.get()
-      const networkIdsToActivate = evmNetworkIds.filter((id) => !activeNetworks[id])
-      for (const networkId of networkIdsToActivate) this.#selfActivatedNetworkIds.add(networkId)
-      await activeNetworksStore.set(
-        Object.fromEntries(networkIdsToActivate.map((networkId) => [networkId, true]))
-      )
+      // only activate networks the user never toggled: an explicit `false` is their opt-out,
+      // and an explicit `true` would never show up as new in watchEnabledNetworks, leaving a
+      // stale entry that would swallow a later manual re-activation
+      await activeNetworksStore.mutate((activeNetworks) => {
+        const networkIdsToActivate = evmNetworkIds.filter((id) => activeNetworks[id] === undefined)
+        if (!networkIdsToActivate.length) return activeNetworks
+        for (const networkId of networkIdsToActivate) this.#selfActivatedNetworkIds.add(networkId)
+        return {
+          ...activeNetworks,
+          ...Object.fromEntries(networkIdsToActivate.map((networkId) => [networkId, true])),
+        }
+      })
       await db.assetDiscovery.bulkDelete(discoveredBalances.map(({ id }) => id))
     } catch (err) {
       log.error("[AssetDiscovery] Failed to automatically enable discovered assets", {
@@ -586,7 +588,11 @@ const getActiveNetworkIdsToScan = async () => {
   const activeEvmNetworks = await activeNetworksStore.get()
 
   return evmNetworks
-    .filter((n) => n.forceScan || (!n.isTestnet && isNetworkActive(n, activeEvmNetworks))) // note: forceScan must also work on testnets
+    .filter(
+      (n) =>
+        (n.forceScan && activeEvmNetworks[n.id] !== false) ||
+        (!n.isTestnet && isNetworkActive(n, activeEvmNetworks))
+    ) // note: forceScan must also work on testnets
     .map((n) => n.id)
 }
 

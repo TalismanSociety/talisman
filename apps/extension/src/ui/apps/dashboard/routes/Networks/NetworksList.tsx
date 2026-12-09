@@ -254,7 +254,9 @@ const ResetAllNetworksModalContent: FC<{
       return newState
     })
     track("networks_reset", {
-      count: networks.filter((network) => network.id in activeNetworksState).length,
+      count: networks.filter(
+        (network) => isNetworkActive(network, activeNetworksState) !== isNetworkActive(network, {})
+      ).length,
     })
     onClose()
   }, [networks, onClose, activeNetworksState])
@@ -298,6 +300,7 @@ const DeactivateNetworksModalContent: FC<{
   const isBalancesInitializing = useIsBalanceInitializing()
   const balances = useBalances("all")
   const networks = useNetworks({ activeOnly: true, includeTestnets: true, platform })
+  const networksInScope = useNetworks({ activeOnly: false, includeTestnets: true, platform })
 
   const [activeNetworkIds, unusedNetworkIds] = useMemo(() => {
     const networkIds = networks.map((network) => network.id)
@@ -311,16 +314,21 @@ const DeactivateNetworksModalContent: FC<{
   const [mode, setMode] = useState<DeactivateMode>("all")
 
   const handleClick = useCallback(async () => {
-    const networkIds = mode === "all" ? activeNetworkIds : unusedNetworkIds
+    const networkIdsTurnedOff = mode === "all" ? activeNetworkIds : unusedNetworkIds
+    const networkIdsToKeepOff =
+      mode === "all" ? networksInScope.map((network) => network.id) : unusedNetworkIds
 
     activeNetworksStore.mutate((prev) => ({
       ...prev,
-      ...Object.fromEntries(networkIds.map((networkId) => [networkId, false])),
+      ...Object.fromEntries(networkIdsToKeepOff.map((networkId) => [networkId, false])),
     }))
-    track("networks_deactivated", { count: networkIds.length, unused_only: mode === "unused" })
+    track("networks_deactivated", {
+      count: networkIdsTurnedOff.length,
+      unused_only: mode === "unused",
+    })
 
     onClose()
-  }, [activeNetworkIds, mode, onClose, unusedNetworkIds])
+  }, [activeNetworkIds, mode, networksInScope, onClose, unusedNetworkIds])
 
   const disableSubmit = useMemo(() => {
     if (mode === "unused" && (isBalancesInitializing || !unusedNetworkIds.length)) return true

@@ -220,6 +220,38 @@ describe("EVM asset discovery", () => {
     expect(await activeNetworks.get(BITTENSOR.id)).toBe(false)
   })
 
+  it("keeps a network off when the user turns it off while its scan is running", async () => {
+    loadNetworks([BITTENSOR, BASE])
+    const baseBalance = Promise.withResolvers<bigint>()
+    mocks.getClient.mockImplementation(async (id: string) => ({
+      getBalance: async () => (id === BASE.id ? baseBalance.promise : 0n),
+    }))
+    mocks.accounts$.next([ACCOUNT])
+    mocks.ready$.next(true)
+    await settle()
+    await scanner.startScan({ networkIds: [BASE.id], addresses: [ACCOUNT.address], withApi: false })
+    await settle()
+
+    await activeNetworks.setActive(BASE.id, false)
+    baseBalance.resolve(1n)
+    await until(async () => expect(await scanStore.get("currentScanScope")).toBeNull())
+    await settle()
+    expect(await activeNetworks.get(BASE.id)).toBe(false)
+  })
+
+  it("does not force scan an explicitly disabled network when an account is added", async () => {
+    loadNetworks([BITTENSOR])
+    mocks.ready$.next(true)
+    await settle()
+    await activeNetworks.setActive(BITTENSOR.id, false)
+
+    mocks.accounts$.next([ACCOUNT])
+    await vi.advanceTimersByTimeAsync(11_000)
+    await settle()
+    expect(mocks.getClient).not.toHaveBeenCalled()
+    expect(await activeNetworks.get(BITTENSOR.id)).toBe(false)
+  })
+
   it("leaves a network disabled when its balance is zero", async () => {
     loadNetworks([BITTENSOR])
     mocks.getClient.mockResolvedValue({ getBalance: async () => 0n })

@@ -360,7 +360,12 @@ const flushPendingProbeResults = async (): Promise<void> => {
       `[substrateDiscovery] found live account(s) on ${aliveNetworkIds.length} network(s) — auto-activating`,
       aliveNetworkIds
     )
-    await activeNetworksStore.set(Object.fromEntries(aliveNetworkIds.map((id) => [id, true])))
+    await activeNetworksStore.mutate((current) => ({
+      ...current,
+      ...Object.fromEntries(
+        aliveNetworkIds.filter((id) => current[id] === undefined).map((id) => [id, true])
+      ),
+    }))
   }
 
   const now = Date.now()
