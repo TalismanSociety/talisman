@@ -11,6 +11,8 @@ type Pending = {
   reject: (err: unknown) => void
 }
 
+const isWorkerServedByDevServer = process.env.BUILD === "dev"
+
 let worker: Worker | null = null
 // once the worker itself fails (not a bad password - a load/crash failure), stop trying:
 // decrypt in-thread instead. Blocking beats broken.
@@ -69,7 +71,8 @@ const getWorker = (): Worker | null => {
  * derivation (up to N=2^17, seconds of CPU) runs in a dedicated worker.
  *
  * Decrypts in-thread (blocking) where workers are unavailable or broken
- * (unit tests, worker bootstrap failure).
+ * (unit tests, worker bootstrap failure), and in dev builds: there the worker script comes from the
+ * dev server, and Chrome kills an extension page that starts a worker from another origin.
  */
 export const decryptPjsKeystoreOffThread = (
   keystore: PjsKeystore,
@@ -78,7 +81,8 @@ export const decryptPjsKeystoreOffThread = (
   return new Promise<Uint8Array>((resolve, reject) => {
     const request: Pending = { keystore, password, resolve, reject }
 
-    if (typeof Worker === "undefined" || isWorkerBroken) return decryptInThread(request)
+    if (typeof Worker === "undefined" || isWorkerBroken || isWorkerServedByDevServer)
+      return decryptInThread(request)
 
     const readyWorker = getWorker()
     if (!readyWorker) return decryptInThread(request)
