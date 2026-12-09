@@ -34,8 +34,8 @@ overrides:
   # types. The Transport API is stable across 6.x. devices follows transport.
   "@ledgerhq/devices": "8.19.1"
   "@ledgerhq/hw-transport": "6.37.1"
-  # @ledgerhq/devices and hw-app-eth pin semver 7.8.5, which otherwise ships next to the
-  # extension's own copy. Keep in sync with the semver version in apps/extension/package.json.
+  # @ledgerhq/hw-app-eth pins semver 7.8.5, which otherwise ships next to the extension's
+  # own copy. Keep in sync with the semver version in apps/extension/package.json.
   "semver@>=7.0.0 <8.0.0": "7.8.6"
   # @metamask/utils 11 (under browser-passworder and eth-sig-util) asks for uuid 9.x (GHSA-w5hq-g745-h8pq). <12 cap: uuid 11.x is
   # the last line with a CJS entrypoint, some consumers still require()
