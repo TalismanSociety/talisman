@@ -55,9 +55,9 @@ A `biome-ignore` comment must give the reason for this case. "legacy" is not a r
 
 A stack is a chain of PRs where each one targets the branch of the one below it.
 
-- When a layer undoes or narrows what an earlier layer added, restore `dev`'s text (`git show origin/dev:<file>`). Don't edit the earlier layer's version forward: that leaves edits that change nothing, such as a callback wrapped in an arrow function or a deleted blank line.
-- Before you call a layer ready, and when you fold a stack into one PR, read `git diff origin/dev...HEAD` file by file. Revert every hunk that changes nothing against `dev`.
-- Review a stack as one change. Give reviewers the top branch's diff against `dev`, not one layer at a time, and ask them to report edits that change nothing.
+- When a layer undoes or narrows what an earlier layer added, put the affected lines back as they are at the stack's base (`git show "$(git merge-base origin/dev HEAD)":<file>`), and keep the earlier changes the stack still needs. Editing the earlier version forward leaves edits that change nothing, such as a callback wrapped in an arrow function or a deleted blank line.
+- Before you call a layer ready, and when you fold a stack into one PR, read `git diff origin/dev...HEAD` file by file. Remove accidental edits, and keep the changes that this layer or a higher one needs.
+- Review a stack as one change: give reviewers the top branch's diff against `dev` and ask them to report accidental edits. A layer that merges on its own also gets a review against its target branch.
 
 ## Analytics
 
