@@ -75,7 +75,7 @@ export const BittensorUnregisteredReceive: FC<{
         {t("Register")}
       </Button>
       {receivingAddress.isOpen ? (
-        <ReceivingAddress descriptor={account.bittensorPqDescriptor} />
+        <ReceivingAddress descriptor={account.pqDescriptor} />
       ) : (
         <button
           type="button"

@@ -176,11 +176,11 @@ describe("keyring", () => {
 
     if (account.type !== "keypair" || standard.type !== "keypair")
       throw new Error("keypair expected")
-    expect(account.bittensorPqDescriptor).toMatch(/^0x0204[0-9a-f]{128}$/)
+    expect(account.pqDescriptor).toMatch(/^0x0204[0-9a-f]{128}$/)
     expect(() =>
-      encodeBittensorPqReceivingAddress(hex.decode(account.bittensorPqDescriptor!.slice(2)))
+      encodeBittensorPqReceivingAddress(hex.decode(account.pqDescriptor!.slice(2)))
     ).not.toThrow()
-    expect(standard.bittensorPqDescriptor).toBeUndefined()
+    expect(standard.pqDescriptor).toBeUndefined()
   })
 
   it("rotating Falcon accounts keep their descriptor, fixed ones have none", async () => {
@@ -209,8 +209,8 @@ describe("keyring", () => {
     )
 
     if (rotating.type !== "keypair" || fixed.type !== "keypair") throw new Error("keypair expected")
-    expect(rotating.bittensorPqDescriptor).toMatch(/^0x0208[0-9a-f]{128}$/)
-    expect(fixed.bittensorPqDescriptor).toBeUndefined()
+    expect(rotating.pqDescriptor).toMatch(/^0x0208[0-9a-f]{128}$/)
+    expect(fixed.pqDescriptor).toBeUndefined()
     expect(fixed.address).not.toBe(rotating.address)
   })
 

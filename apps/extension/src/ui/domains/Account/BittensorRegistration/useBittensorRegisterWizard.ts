@@ -26,7 +26,7 @@ type Step = "form" | "follow-up"
 const useBittensorRegisterWizardProvider = () => {
   const { args, isOpen } = useBittensorRegisterModal()
   const account = useAccountByAddress(args?.address)
-  const descriptor = isAccountBittensorPqRotating(account) ? account.bittensorPqDescriptor : null
+  const descriptor = isAccountBittensorPqRotating(account) ? account.pqDescriptor : null
 
   const bittensorNetworkIds = useBittensorNetworkIds()
   const networkIds = useMemo(

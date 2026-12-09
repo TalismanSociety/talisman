@@ -18,7 +18,7 @@ const rotating = (address: string, name: string, createdAt: number): Account => 
   address,
   name,
   createdAt,
-  bittensorPqDescriptor: `0x0204${"11".repeat(64)}`,
+  pqDescriptor: `0x0204${"11".repeat(64)}`,
 })
 
 const ACCOUNTS: Account[] = [

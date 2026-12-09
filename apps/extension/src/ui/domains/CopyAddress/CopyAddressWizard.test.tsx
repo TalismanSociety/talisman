@@ -21,7 +21,7 @@ const ACCOUNTS: Account[] = [
     address: ROTATING,
     name: "Rotating",
     createdAt: 2,
-    bittensorPqDescriptor: `0x0204${"11".repeat(64)}`,
+    pqDescriptor: `0x0204${"11".repeat(64)}`,
   },
 ]
 

@@ -189,11 +189,11 @@ export const isAccountBittensorPqRotating = (
   account: Account | null | undefined
 ): account is AccountKeypair & {
   curve: BittensorPqCurve
-  bittensorPqDescriptor: `0x${string}`
+  pqDescriptor: `0x${string}`
 } =>
   isAccountOfType(account, "keypair") &&
   getBittensorPqCurve(account.curve)?.mode === "rotating" &&
-  !!account.bittensorPqDescriptor
+  !!account.pqDescriptor
 
 export const getAccountBittensorPqProfile = (account: Account | null | undefined) =>
   isAccountOfType(account, "keypair") ? (getBittensorPqCurve(account.curve)?.profile ?? null) : null
