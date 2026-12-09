@@ -103,7 +103,7 @@ class StorageProvider<T extends { [index: string]: any }> implements Store<T> {
 
       // get the current value from the store
       // concatMap ensures that we only call this.get() once at a time by waiting for it to return
-      concatMap(async () => await this.get()),
+      concatMap(this.#readCurrentValue),
 
       // set hasPendingMutations to false
       // any mutations we've received thus far have been collected inside the newMutationBuffer
@@ -117,12 +117,17 @@ class StorageProvider<T extends { [index: string]: any }> implements Store<T> {
     zip([currentValueReady, newMutationBuffer])
       .pipe(
         // run each mutation against the output of the previous mutation
-        map(([currentValue, mutations]) => {
+        map(([current, mutations]) => {
+          if ("readError" in current) {
+            for (const { onError } of mutations) onError(current.readError)
+            return undefined
+          }
+
           const appliedMutations: Array<{
             onStored: () => void
             onError: (error: unknown) => void
           }> = []
-          let newValue = currentValue
+          let newValue = current.value
 
           for (const { mutation, callback, onError } of mutations) {
             try {
@@ -140,7 +145,9 @@ class StorageProvider<T extends { [index: string]: any }> implements Store<T> {
 
         // store the result in browser storage, then notify the callbacks once stored
         // concatMap ensures that we wait before proceeding
-        concatMap(async ({ newValue, appliedMutations }) => {
+        concatMap(async (batch) => {
+          if (!batch) return
+          const { newValue, appliedMutations } = batch
           try {
             await chrome.storage.local.set({ [this.#prefix]: newValue })
           } catch (error) {
@@ -155,6 +162,14 @@ class StorageProvider<T extends { [index: string]: any }> implements Store<T> {
         tap(() => isMutating.next(false))
       )
       .subscribe()
+  }
+
+  #readCurrentValue = async (): Promise<{ value: T } | { readError: unknown }> => {
+    try {
+      return { value: await this.get() }
+    } catch (readError) {
+      return { readError }
+    }
   }
 
   /**

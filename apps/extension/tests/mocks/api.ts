@@ -47,6 +47,13 @@ const sitesStore = new SitesAuthorizedStore(authorisedSites)
 const mockedApiMethods = {
   analyticsTrack: vi.fn().mockResolvedValue("queued"),
   analyticsRequestRisk: vi.fn().mockResolvedValue(true),
+  authenticate: vi.fn().mockResolvedValue("incorrect"),
+  quickUnlockIsEnrolledSubscribe: vi
+    .fn()
+    .mockImplementation((cb: (status: { enrolled: boolean }) => void) => {
+      cb({ enrolled: false })
+      return () => {}
+    }),
   accountsSubscribe: vi.fn().mockImplementation((cb: (accounts: Account[]) => void) => {
     cb([
       {

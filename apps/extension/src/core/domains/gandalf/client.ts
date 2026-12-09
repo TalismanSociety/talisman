@@ -19,12 +19,34 @@ const accessTokenResponseSchema = z.object({
   expiresIn: z.number().positive(),
 })
 
+export type TokenRejection =
+  | { code: "install_not_found" }
+  | { code: "timestamp_out_of_range"; serverTimeMs: number }
+
+const unauthorisedBodySchema = z.object({
+  code: z.string().optional().catch(undefined),
+  message: z.string().optional().catch(undefined),
+  serverTime: z.number().finite().optional().catch(undefined),
+})
+
+const parseTokenRejection = (body: unknown): TokenRejection | undefined => {
+  const parsed = unauthorisedBodySchema.safeParse(body)
+  if (!parsed.success) return undefined
+  const { code, message, serverTime } = parsed.data
+  if (code === "install_not_found" || (code === undefined && message === "Install not found"))
+    return { code: "install_not_found" }
+  if (code === "timestamp_out_of_range" && serverTime !== undefined)
+    return { code, serverTimeMs: serverTime * 1000 }
+  return undefined
+}
+
 export class GandalfRequestError extends Error {
   constructor(
     message: string,
     readonly status: number,
     /** Seconds the server asks us to wait before trying again, when it says. */
-    readonly retryAfter?: number
+    readonly retryAfter?: number,
+    readonly rejection?: TokenRejection
   ) {
     super(message)
     this.name = "GandalfRequestError"
@@ -45,7 +67,8 @@ const toRequestError = async (res: Response, request: string): Promise<GandalfRe
   return new GandalfRequestError(
     `Gandalf ${request} failed (${res.status}): ${body?.message ?? "unknown"}`,
     res.status,
-    parseRetryAfterSeconds(res.headers.get("Retry-After"), body?.retryAfter)
+    parseRetryAfterSeconds(res.headers.get("Retry-After"), body?.retryAfter),
+    res.status === 401 ? parseTokenRejection(body) : undefined
   )
 }
 
@@ -159,9 +182,10 @@ export async function registerInstall(): Promise<{
  */
 export async function requestAccessToken(
   installId: string,
-  privateKeyHex: string
+  privateKeyHex: string,
+  signedAtMs: number
 ): Promise<{ accessToken: string; expiresIn: number }> {
-  const timestamp = Math.floor(Date.now() / 1000).toString()
+  const timestamp = Math.floor(signedAtMs / 1000).toString()
   const nonce = crypto.randomUUID()
   const canonical = `token_request:${installId}:${timestamp}:${nonce}`
 

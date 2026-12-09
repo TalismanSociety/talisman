@@ -3,13 +3,11 @@ import {
   classifyError,
   type ErrorCategory,
 } from "@common/analytics/errorCategory"
-import type { UNLOCK_METHODS } from "@common/analytics/properties"
 import { log } from "@common/log"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { EyeIcon, EyeOffIcon, HeadsetIcon } from "@talismn/icons"
 import { getErrorMessage } from "@talismn/util"
 import { api } from "@ui/api"
-import { track } from "@ui/api/track"
 import { HelpAndSupport } from "@ui/apps/popup/components/HelpAndSupport"
 import { LoginBackground } from "@ui/apps/popup/components/LoginBackground"
 import { Button } from "@ui/components/Button"
@@ -42,13 +40,13 @@ import { useTranslation } from "react-i18next"
 import * as yup from "yup"
 
 import { PopupContent, PopupFooter, PopupLayout } from "../Layout/PopupLayout"
-
-const reportUnlockFailed = (method: (typeof UNLOCK_METHODS)[number], category: ErrorCategory) =>
-  track("app_unlock_failed", {
-    method,
-    reason: category === "wrong_password" || category === "user_rejected" ? "rejected" : "error",
-    error_category: category,
-  })
+import {
+  closeIfOpenedToLogin,
+  PasswordMismatchScreen,
+  reportKeyringMismatch,
+  reportUnlockFailed,
+  unlockError,
+} from "./LoginPasswordMismatch"
 
 const HideBalancesToggle = () => {
   const { t } = useTranslation()
@@ -196,8 +194,7 @@ const QuickUnlockButton = ({
             "unknown"
           )
 
-        const qs = new URLSearchParams(window.location.search)
-        if (qs.get("closeAfterLogin") === "true") window.close()
+        closeIfOpenedToLogin()
       } catch (err) {
         const name = (err as DOMException)?.name
 
@@ -268,9 +265,11 @@ const QuickUnlockButton = ({
 
 const Login = ({
   showHelpAndSupport,
+  onKeyringMismatch,
   autoTriggerQuickUnlock,
 }: {
   showHelpAndSupport: () => void
+  onKeyringMismatch: () => void
   autoTriggerQuickUnlock: boolean
 }) => {
   const { t } = useTranslation()
@@ -304,10 +303,13 @@ const Login = ({
       setQuickUnlockError(undefined)
       try {
         const result = await api.authenticate(password)
-        if (result) {
-          const qs = new URLSearchParams(window.location.search)
-          if (qs.get("closeAfterLogin") === "true") window.close()
-        } else throw attachErrorCategory(new Error(t("Talisman access denied")), "wrong_password")
+        if (result === "unlocked") return closeIfOpenedToLogin()
+        if (result === "keyring_mismatch") {
+          reportKeyringMismatch()
+          return onKeyringMismatch()
+        }
+        if (result === "error") throw unlockError(t)
+        throw attachErrorCategory(new Error(t("Talisman access denied")), "wrong_password")
       } catch (err) {
         const category = classifyError(err)
         reportUnlockFailed("password", category)
@@ -315,7 +317,7 @@ const Login = ({
         setFocus("password", { shouldSelect: true })
       }
     },
-    [setError, setFocus, t]
+    [onKeyringMismatch, setError, setFocus, t]
   )
 
   useEffect(() => {
@@ -405,22 +407,38 @@ const Login = ({
   )
 }
 
+type LoginView =
+  | { name: "password" }
+  | { name: "help_and_support"; back: LoginView }
+  | { name: "keyring_mismatch" }
+
 export const LoginViewManager = ({
   autoTriggerQuickUnlock,
 }: {
   /** false when the login screen replaced an unlocked session, ie the user didn't come here to unlock */
   autoTriggerQuickUnlock: boolean
 }) => {
-  const [showHelpAndSupport, setShowHelpAndSupport] = useState(false)
+  const [view, setView] = useState<LoginView>({ name: "password" })
   useVirtualScreen("/login")
 
-  if (showHelpAndSupport) return <LoginHelpAndSupport onBack={() => setShowHelpAndSupport(false)} />
-  return (
-    <Login
-      showHelpAndSupport={() => setShowHelpAndSupport(true)}
-      autoTriggerQuickUnlock={autoTriggerQuickUnlock}
-    />
-  )
+  switch (view.name) {
+    case "help_and_support":
+      return <LoginHelpAndSupport onBack={() => setView(view.back)} />
+    case "keyring_mismatch":
+      return (
+        <PasswordMismatchScreen
+          onShowHelpAndSupport={() => setView({ name: "help_and_support", back: view })}
+        />
+      )
+    case "password":
+      return (
+        <Login
+          showHelpAndSupport={() => setView({ name: "help_and_support", back: view })}
+          onKeyringMismatch={() => setView({ name: "keyring_mismatch" })}
+          autoTriggerQuickUnlock={autoTriggerQuickUnlock}
+        />
+      )
+  }
 }
 
 const LoginHelpAndSupport = ({ onBack }: { onBack: () => void }) => {

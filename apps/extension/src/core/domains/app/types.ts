@@ -27,6 +27,8 @@ export interface RequestLogin {
   pass: string
 }
 
+export type AuthenticateResult = "unlocked" | "incorrect" | "keyring_mismatch" | "error"
+
 export interface RequestRoute {
   route: string
 }
@@ -109,7 +111,7 @@ export interface QuickUnlockCredentialInfo {
 
 export interface AppMessages {
   "pri(app.onboardCreatePassword)": [RequestOnboardCreatePassword, boolean]
-  "pri(app.authenticate)": [RequestLogin, boolean]
+  "pri(app.authenticate)": [RequestLogin, AuthenticateResult]
   "pri(app.authStatus.subscribe)": [null, boolean, LoggedinType]
   "pri(app.lock)": [null, boolean]
   "pri(app.changePassword)": [ChangePasswordRequest, boolean]

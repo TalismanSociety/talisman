@@ -1,12 +1,7 @@
 import { log } from "@common/log"
-import {
-  addressEncodingFromCurve,
-  addressFromPublicKey,
-  isAddressEqual,
-  type KeypairCurve,
-} from "@talismn/crypto"
+import { isAddressEqual, type KeypairCurve } from "@talismn/crypto"
 import type { AddAccountExternalOptions } from "@talismn/keyring"
-import { type HexString, hexToU8a, isHexString } from "@talismn/util"
+import type { HexString } from "@talismn/util"
 import { capitalize } from "lodash-es"
 
 import { type Migration, MigrationFunction } from "../../../libs/migrations/types"
@@ -16,9 +11,9 @@ import { appStore } from "../../app/store.app"
 import { mnemonicsStore } from "../../mnemonics/legacy/store.mnemonics"
 import { getSecretKeyFromPjsJson } from "../getSecretKeyFromPjsJson"
 import {
+  getLegacyPjsAccountAddress,
   getLegacyPjsAccounts,
   getLegacyPjsAccountType,
-  type LegacyPjsAccountJson,
 } from "../legacyPjsAccounts"
 import { pjsKeypairTypeToCurve } from "../migration-utils"
 import { keyringStore } from "../store"
@@ -28,23 +23,6 @@ const MIGRATION_LABEL = "Updating keyring"
 export const migrateFromPjsKeyring: Migration = {
   forward: new MigrationFunction(({ password }) => executeMigrationFromPjsKeyring(password)),
   // no way back
-}
-
-const COMPRESSED_PUBLIC_KEY_LENGTH = 33
-
-/**
- * polkadot-js stores the compressed public key, not the address, as the `address` of an ethereum
- * or ecdsa keystore.
- */
-const getLegacyPjsAccountAddress = (oldPair: LegacyPjsAccountJson) => {
-  const type = getLegacyPjsAccountType(oldPair)
-  if (type !== "ethereum" && type !== "ecdsa") return oldPair.address
-  if (!isHexString(oldPair.address)) return oldPair.address
-
-  const publicKey = hexToU8a(oldPair.address)
-  if (publicKey.length !== COMPRESSED_PUBLIC_KEY_LENGTH) return oldPair.address
-
-  return addressFromPublicKey(publicKey, addressEncodingFromCurve(type))
 }
 
 /**
@@ -73,17 +51,11 @@ const derivesAddress = async (
   }
 }
 
-/**
- * @param password
- * @param replay use only for debugging, it will clear the keyring before running the migration
- */
-const executeMigrationFromPjsKeyring = async (password: string, reset = false) => {
+const executeMigrationFromPjsKeyring = async (password: string) => {
   const errors = [] as string[]
   const stopMainTimer = log.timer("executeMigrationFromPjsKeyring")
   try {
     await appStore.set({ currentMigration: { name: MIGRATION_LABEL, progress: 0 } })
-
-    if (reset) await keyringStore.reset()
 
     // fetch legacy data to migrate
     const oldMnemonics = Object.values(await mnemonicsStore.get())
@@ -320,43 +292,8 @@ const executeMigrationFromPjsKeyring = async (password: string, reset = false) =
       throw new Error("Migration failed")
     }
 
-    // copy the password store's data, so we have a snapshot of it that matches the old keyring
-    // this entry is to be deleted in a future version
-    const { password: passwordPjsBackup } = await chrome.storage.local.get("password")
-    await chrome.storage.local.set({ passwordPjsBackup })
-
-    /**
-     * Delete old data
-     * @dev: we will do this step in a future version, allowing us to rollback if necessary
-     */
-    // try {
-    //   // cleanup
-    //   const keys = Object.keys(await chrome.storage.local.get(null)).filter((key) =>
-    //     key.startsWith("account:0x"),
-    //   )
-    //   await Promise.all(keys.map(async (key) => await chrome.storage.local.remove(key)))
-
-    //   await mnemonicsStore.clear()
-    //   await addressBookStore.clear()
-    // } catch (err) {
-    //   log.error("Migration cleanup failed", { err })
-    //   // ignore
-    // }
-
     await appStore.delete("currentMigration")
   } finally {
     stopMainTimer()
   }
 }
-
-// if (DEBUG) {
-//   // biome-ignore lint/suspicious/noExplicitAny: legacy
-//   const hostObj = globalThis as any
-
-//   // utility to run the migration manually fron dev console
-//   hostObj.executeMigrationFromPjsKeyring = async () => {
-//     const password = await passwordStore.getPassword()
-//     if (!password) throw new Error("Password not found")
-//     await executeMigrationFromPjsKeyring(password, true)
-//   }
-// }
