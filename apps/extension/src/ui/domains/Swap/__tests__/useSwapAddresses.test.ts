@@ -32,6 +32,16 @@ vi.mock("@core/domains/accounts/helpers", () => ({
   isAccountCompatibleWithNetwork: (network: { platform: string }, account: { address: string }) =>
     mockIsAccountCompatibleWithNetwork(network, account),
   isAddressCompatibleWithNetwork: vi.fn(() => true),
+  isKnownAddressCompatibleWithNetwork: (
+    network: { platform: string },
+    address: string,
+    accounts: { address: string }[]
+  ) => {
+    const account = accounts.find(
+      (candidate) => candidate.address.toLowerCase() === address.toLowerCase()
+    )
+    return account ? mockIsAccountCompatibleWithNetwork(network, account) : true
+  },
 }))
 
 vi.mock("@core/domains/keyring/exports", () => ({
@@ -355,5 +365,62 @@ describe("useSwapAddresses — recipients that must register first", () => {
       )
     )
     expect(setToAddress).toHaveBeenLastCalledWith(SUB_ACCOUNT_B.address)
+  })
+})
+
+describe("useSwapAddresses — wallet accounts the network can't use", () => {
+  const BITTENSOR_ONLY_ACCOUNT = {
+    type: "keypair" as const,
+    address: "5FNcHeq5GzzTVq8Ht2Q7wBXqxoXQ6DHSgLR5BPURGEmttHps",
+    name: "Bittensor only",
+    createdAt: 0,
+    isPortfolio: false,
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUseAccounts.mockImplementation(() => [...ALL_ACCOUNTS, BITTENSOR_ONLY_ACCOUNT])
+    mockUseBalances.mockReturnValue(createMockBalances({}))
+    mockUseToken.mockImplementation(mockTokenForId)
+    mockUseNetworkById.mockImplementation(mockNetworkForId)
+    mockUnregisteredRotatingAddresses.mockImplementation(() => new Set())
+    mockIsAccountCompatibleWithNetwork.mockImplementation(
+      (network: { platform: string }, account: { address: string }) => {
+        if (account.address === BITTENSOR_ONLY_ACCOUNT.address) return false
+        if (network.platform === "ethereum") return account.address.startsWith("0x")
+        if (network.platform === "polkadot") return !account.address.startsWith("0x")
+        return false
+      }
+    )
+  })
+
+  it("replaces a recipient the destination network can't use", () => {
+    const setToAddress = vi.fn()
+    renderHook(() =>
+      useSwapAddresses(
+        defaultProps({
+          fromAddress: SUB_ACCOUNT_B.address,
+          toAddress: BITTENSOR_ONLY_ACCOUNT.address,
+          fromTokenId: "sub-token",
+          toTokenId: "sub-token",
+          setToAddress,
+        })
+      )
+    )
+    expect(setToAddress).toHaveBeenLastCalledWith(SUB_ACCOUNT_B.address)
+  })
+
+  it("clears a sender the source network can't use", () => {
+    const setFromAddress = vi.fn()
+    renderHook(() =>
+      useSwapAddresses(
+        defaultProps({
+          fromAddress: BITTENSOR_ONLY_ACCOUNT.address,
+          fromTokenId: "sub-token",
+          setFromAddress,
+        })
+      )
+    )
+    expect(setFromAddress).toHaveBeenCalledWith(null)
   })
 })

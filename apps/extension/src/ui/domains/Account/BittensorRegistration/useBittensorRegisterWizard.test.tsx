@@ -12,6 +12,8 @@ import {
 const ROTATING = "5FNcHeq5GzzTVq8Ht2Q7wBXqxoXQ6DHSgLR5BPURGEmttHps"
 const ALICE = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY"
 const BOB = "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty"
+const ETHEREUM = "0x0000000000000000000000000000000000000001"
+const POLKADOT_VAULT = "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y"
 
 const DEPOSIT = 1_000n
 const ALICE_FEE = 100n
@@ -19,6 +21,8 @@ const BOB_FEE = 5_000n
 const BALANCES: Record<string, bigint> = {
   [ALICE]: 100_000n,
   [BOB]: DEPOSIT + ALICE_FEE + 50n,
+  [ETHEREUM]: 1_000_000n,
+  [POLKADOT_VAULT]: 1_000_000n,
 }
 
 const ACCOUNTS: Account[] = [
@@ -32,6 +36,14 @@ const ACCOUNTS: Account[] = [
   },
   { type: "keypair", curve: "sr25519", address: ALICE, name: "Alice", createdAt: 1 },
   { type: "keypair", curve: "sr25519", address: BOB, name: "Bob", createdAt: 2 },
+  { type: "keypair", curve: "ethereum", address: ETHEREUM, name: "Ethereum", createdAt: 3 },
+  {
+    type: "polkadot-vault",
+    address: POLKADOT_VAULT,
+    name: "Polkadot Vault",
+    createdAt: 4,
+    genesisHash: "0x91b171bb158e2d3848fa23a9f1c25182fb8e20313b2c1eb49219da7a70ce90c3",
+  },
 ]
 
 const bobFee = vi.hoisted(() => ({ resolve: null as null | ((fee: bigint) => void) }))
@@ -93,6 +105,12 @@ vi.mock("@ui/state/bittensor", () => ({
 }))
 vi.mock("@ui/state/chaindata", () => ({
   useToken: () => ({ id: "bittensor:substrate-native", networkId: "bittensor", symbol: "TAO" }),
+  useNetworkById: () => ({
+    id: "bittensor",
+    platform: "polkadot",
+    account: "*25519",
+    genesisHash: "0x2f0555cc76fc2840a25a6ea3b9637146806f1f44b090c175ffde2a7e5ab36c03",
+  }),
 }))
 vi.mock("@ui/hooks/sapi/useScaleApi", () => ({ useScaleApi: () => ({ data: sapi }) }))
 vi.mock("@ui/hooks/analytics/flows", () => ({
@@ -147,4 +165,11 @@ it("withholds funds sufficiency until the new payer's fee estimate arrives", asy
   await act(async () => bobFee.resolve?.(BOB_FEE))
   await waitFor(() => expect(result.current.feeEstimate).toBe(BOB_FEE))
   expect(result.current.hasEnoughFunds).toBe(false)
+})
+
+it("offers as payers only accounts that can pay on the network", async () => {
+  const { result } = renderWizard()
+
+  expect(result.current.payers.map((payer) => payer.address)).toEqual([ALICE, BOB])
+  await waitFor(() => expect(result.current.payer?.address).toBe(ALICE))
 })

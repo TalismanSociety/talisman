@@ -1,10 +1,7 @@
 import { signerOf } from "@common/analytics/transactions"
+import { isAccountCompatibleWithNetwork } from "@core/domains/accounts/helpers"
 import { BITTENSOR_NETWORK_ID } from "@core/domains/bittensor/constants"
-import {
-  type Account,
-  isAccountBittensorPqRotating,
-  isAccountPlatformPolkadot,
-} from "@core/domains/keyring/exports"
+import { type Account, isAccountBittensorPqRotating } from "@core/domains/keyring/exports"
 import { subNativeTokenId } from "@talismn/chaindata-provider"
 import { isAddressEqual } from "@talismn/crypto"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
@@ -15,7 +12,7 @@ import { useSignerPayloadQuery } from "@ui/hooks/sapi/useSignerPayloadQuery"
 import { useAccountByAddress, useAccounts } from "@ui/state/accounts"
 import { useBalance, useBalances } from "@ui/state/balances"
 import { sortBittensorNetworkIds, useBittensorNetworkIds } from "@ui/state/bittensor"
-import { useToken } from "@ui/state/chaindata"
+import { useNetworkById, useToken } from "@ui/state/chaindata"
 import { provideContext } from "@ui/util/provideContext"
 import { useCallback, useMemo, useState } from "react"
 import type { Hex } from "viem"
@@ -46,12 +43,14 @@ const useBittensorRegisterWizardProvider = () => {
   const nativeToken = useToken(networkId ? subNativeTokenId(networkId) : null, "substrate-native")
   const isAlreadyRegistered = useBittensorRegistration(account, networkId) === "registered"
 
+  const network = useNetworkById(networkId)
   const isPayer = useCallback(
     (candidate: Account) =>
-      isAccountPlatformPolkadot(candidate) &&
+      !!network &&
+      isAccountCompatibleWithNetwork(network, candidate) &&
       !!account &&
       !isAddressEqual(candidate.address, account.address),
-    [account]
+    [account, network]
   )
   const ownedAccounts = useAccounts("owned")
   const payers = useMemo(() => ownedAccounts.filter(isPayer), [ownedAccounts, isPayer])

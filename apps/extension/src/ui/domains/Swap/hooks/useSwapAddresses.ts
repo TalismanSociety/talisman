@@ -1,7 +1,7 @@
 import { log } from "@common/log"
 import {
   isAccountCompatibleWithNetwork,
-  isAddressCompatibleWithNetwork,
+  isKnownAddressCompatibleWithNetwork,
 } from "@core/domains/accounts/helpers"
 import {
   isAccountAddressEthereum,
@@ -134,11 +134,11 @@ export function useSwapAddresses({
   // Handles manually-set addresses that the auto-select effect skips.
   useEffect(() => {
     if (!fromAddress || !fromNetwork) return
-    if (!isAddressCompatibleWithNetwork(fromNetwork, fromAddress)) {
+    if (!isKnownAddressCompatibleWithNetwork(fromNetwork, fromAddress, allAccounts)) {
       fromAddressManuallySet.current = false
       setFromAddress(null)
     }
-  }, [fromAddress, fromNetwork, setFromAddress])
+  }, [allAccounts, fromAddress, fromNetwork, setFromAddress])
 
   // ─── Auto-set to address when toTokenId changes ────────────────────
   useEffect(() => {
@@ -149,7 +149,10 @@ export function useSwapAddresses({
     // Keeping this for now because no bug found, but it's smelly
     switch (toPlatform) {
       case "ethereum": {
-        if (toAddress && (!toNetwork || isAddressCompatibleWithNetwork(toNetwork, toAddress)))
+        if (
+          toAddress &&
+          (!toNetwork || isKnownAddressCompatibleWithNetwork(toNetwork, toAddress, allAccounts))
+        )
           return
 
         if (!isAccountPlatformEthereum(fromAccount)) return setToAddress(null)
@@ -158,7 +161,7 @@ export function useSwapAddresses({
       case "polkadot": {
         if (
           toAddress &&
-          (!toNetwork || isAddressCompatibleWithNetwork(toNetwork, toAddress)) &&
+          (!toNetwork || isKnownAddressCompatibleWithNetwork(toNetwork, toAddress, allAccounts)) &&
           !isUnregisteredOnToNetwork(toAddress)
         )
           return
@@ -173,7 +176,10 @@ export function useSwapAddresses({
         return setToAddress(fromAddress)
       }
       case "solana": {
-        if (toAddress && (!toNetwork || isAddressCompatibleWithNetwork(toNetwork, toAddress)))
+        if (
+          toAddress &&
+          (!toNetwork || isKnownAddressCompatibleWithNetwork(toNetwork, toAddress, allAccounts))
+        )
           return
 
         if (!isAccountPlatformSolana(fromAccount)) return setToAddress(null)
@@ -185,6 +191,7 @@ export function useSwapAddresses({
       }
     }
   }, [
+    allAccounts,
     fromAccount,
     fromAddress,
     setToAddress,

@@ -1,7 +1,7 @@
 import type { Account } from "@core/domains/keyring/exports"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import type { ReactNode } from "react"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import { SwapAccountPicker } from "../components/SwapAccountPicker"
 
@@ -22,11 +22,11 @@ const ACCOUNTS: Account[] = [
 ]
 
 vi.mock("@ui/state/accounts", () => ({ useAccounts: () => ACCOUNTS }))
+const network = vi.hoisted(() => ({ id: "bittensor" }))
 vi.mock("@ui/state/chaindata", () => ({
-  useToken: () => ({ id: "bittensor:substrate-native", networkId: "bittensor" }),
-  useNetworkById: () => ({ id: "bittensor", platform: "polkadot", account: "*25519" }),
+  useToken: () => ({ id: `${network.id}:substrate-native`, networkId: network.id }),
+  useNetworkById: () => ({ id: network.id, platform: "polkadot", account: "*25519" }),
 }))
-vi.mock("@core/domains/accounts/helpers", () => ({ isAccountCompatibleWithNetwork: () => true }))
 vi.mock("@ui/domains/Account/BittensorRegistration/useBittensorRegistration", () => ({
   useUnregisteredRotatingAddresses: (accounts: Account[]) =>
     new Set(accounts.filter((account) => account.address === ROTATING).map((a) => a.address)),
@@ -67,6 +67,9 @@ vi.mock("@ui/domains/SendFunds/SendFundsAccountsList", () => ({
   ),
 }))
 
+beforeEach(() => {
+  network.id = "bittensor"
+})
 afterEach(cleanup)
 
 const openPicker = (isRecipient = true) => {
@@ -105,4 +108,15 @@ it("leaves rotating accounts selectable as the sender, which signs only once reg
   openPicker(false)
 
   expect(screen.getByText("Rotating: selectable")).toBeTruthy()
+})
+
+it("refuses the pasted address of a wallet account the network can't use", async () => {
+  network.id = "polkadot"
+  openPicker()
+
+  await act(async () => {
+    fireEvent.change(screen.getByLabelText("search"), { target: { value: ROTATING_ON_POLKADOT } })
+  })
+
+  expect(screen.queryAllByRole("listitem")).toHaveLength(0)
 })

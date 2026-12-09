@@ -1,3 +1,4 @@
+import { isAccountCompatibleWithNetwork } from "@core/domains/accounts/helpers"
 import type { Account } from "@core/domains/keyring/exports"
 import { getAccountGenesisHash, isAccountOfType } from "@core/domains/keyring/exports"
 import type { Address } from "@core/types/base"
@@ -62,6 +63,7 @@ export const BondAccountPicker = ({
           const genesisHash = getAccountGenesisHash(account)
           return !genesisHash || genesisHash === chain?.genesisHash
         })
+        .filter((account) => !chain || isAccountCompatibleWithNetwork(chain, account))
         .filter((account) => !filter || filter(account)),
     [allAccounts, chain, search, token, filter]
   )

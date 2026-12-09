@@ -203,6 +203,17 @@ export const isAddressCompatibleWithNetwork = (network: Network, address: string
   return isAccountPlatformCompatibleWithNetwork(network, accountPlatform)
 }
 
+export const isKnownAddressCompatibleWithNetwork = (
+  network: Network,
+  address: string,
+  accounts: readonly Account[]
+) => {
+  const account = accounts.find((candidate) => isAddressEqual(candidate.address, address))
+  return account
+    ? isAccountCompatibleWithNetwork(network, account)
+    : isAddressCompatibleWithNetwork(network, address)
+}
+
 const normaliseAccountName = (name: string) => name.trim().toLowerCase()
 
 type NamedAccount = Pick<Account, "address" | "name">
