@@ -82,6 +82,7 @@ export interface CheckPasswordRequest {
 export interface RequestAllowPhishingSite {
   url: string
   remember: boolean
+  exception: PhishingException
 }
 
 export interface RequestPhishingException {

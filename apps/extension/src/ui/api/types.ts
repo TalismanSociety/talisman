@@ -116,7 +116,11 @@ export default interface MessageTypes {
   onboardOpen: () => Promise<boolean>
   popupOpen: (argument?: string) => Promise<boolean>
   promptLogin: () => Promise<boolean>
-  allowPhishingSite: (url: string, remember: boolean) => Promise<boolean>
+  allowPhishingSite: (
+    url: string,
+    remember: boolean,
+    exception: PhishingException
+  ) => Promise<boolean>
   getPhishingException: (url: string) => Promise<PhishingException | null>
   removePhishingException: (exception: PhishingException) => Promise<boolean>
 

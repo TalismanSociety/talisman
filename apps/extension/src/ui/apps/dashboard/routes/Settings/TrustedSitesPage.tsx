@@ -5,6 +5,7 @@ import { track } from "@ui/api/track"
 import { DashboardLayout } from "@ui/apps/dashboard/layout"
 import { HeaderBlock } from "@ui/components/HeaderBlock"
 import { IconButton } from "@ui/components/IconButton"
+import { notify } from "@ui/components/Notifications"
 import { SearchInput } from "@ui/components/SearchInput"
 import { Spacer } from "@ui/components/Spacer"
 import { usePhishingExceptions } from "@ui/state/phishingExceptions"
@@ -34,10 +35,17 @@ const Content = () => {
   const [search, setSearch] = useState("")
   const { total, matches } = useTrustedSites(search)
 
-  const removeSite = useCallback(async (exception: PhishingException) => {
-    await api.removePhishingException(exception)
-    track("phishing_site_untrusted")
-  }, [])
+  const removeSite = useCallback(
+    async (exception: PhishingException) => {
+      try {
+        await api.removePhishingException(exception)
+        track("phishing_site_untrusted")
+      } catch (err) {
+        notify({ type: "error", title: t("Failed to remove this site"), cause: err })
+      }
+    },
+    [t]
+  )
 
   return (
     <>

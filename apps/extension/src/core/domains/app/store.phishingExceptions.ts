@@ -29,3 +29,6 @@ export const withoutException = (
   "host" in exception
     ? { hosts: hosts.filter((host) => host !== exception.host), urls }
     : { hosts, urls: urls.filter((url) => url !== exception.url) }
+
+export const isSameException = (a: PhishingException, b: PhishingException): boolean =>
+  "host" in a ? "host" in b && a.host === b.host : "url" in b && a.url === b.url

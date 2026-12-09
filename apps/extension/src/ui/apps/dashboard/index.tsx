@@ -175,7 +175,7 @@ const DashboardInner = () => {
 const PreventPhishing: FC<PropsWithChildren> = ({ children }) => {
   const match = useMatch(`${PHISHING_PAGE_REDIRECT}/:url`)
 
-  if (match?.params?.url) return <PhishingPage url={match.params.url} />
+  if (match?.params?.url) return <PhishingPage key={match.params.url} url={match.params.url} />
 
   return <>{children}</>
 }

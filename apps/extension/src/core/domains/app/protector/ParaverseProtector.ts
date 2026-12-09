@@ -7,6 +7,7 @@ import { sessionStorage } from "../../../util/sessionStorageCompat"
 import { getHostName } from "../helpers"
 import {
   EMPTY_PHISHING_EXCEPTIONS,
+  isSameException,
   type PhishingException,
   type PhishingExceptions,
   phishingExceptionsStore,
@@ -68,6 +69,8 @@ function normaliseUrlException(url: string): string | null {
     const parsed = new URL(url)
     parsed.hash = ""
     parsed.search = ""
+    parsed.username = ""
+    parsed.password = ""
     parsed.hostname = parsed.hostname.toLowerCase()
     return parsed.toString()
   } catch {
@@ -205,7 +208,7 @@ async function restorePersistedState(): Promise<{ hasMetamaskCache: boolean }> {
       metamaskBlobStore.get(),
       polkadotBlobStore.get(),
       sessionStorage.get("phishingExceptions"),
-      phishingExceptionsStore.get(),
+      phishingExceptionsStore.get().catch(() => EMPTY_PHISHING_EXCEPTIONS),
     ])
 
     sessionExceptions = session ?? EMPTY_PHISHING_EXCEPTIONS
@@ -329,12 +332,19 @@ export async function getException(url: string): Promise<PhishingException | nul
   return toException(url)
 }
 
-/** Allow a URL until the browser restarts, or until the user removes it when `remember` is set. */
-export async function addException(url: string, remember: boolean): Promise<boolean> {
+/**
+ * Allow a URL until the browser restarts, or until the user removes it when `remember` is set.
+ * Refuses when the lists changed since the user saw `confirmed`, so a trust never covers more than they agreed to.
+ */
+export async function addException(
+  url: string,
+  remember: boolean,
+  confirmed: PhishingException
+): Promise<boolean> {
   await ensureInitialised()
 
   const exception = toException(url)
-  if (!exception) return false
+  if (!exception || !isSameException(exception, confirmed)) return false
 
   await setSessionExceptions(withException(sessionExceptions, exception))
   if (remember)

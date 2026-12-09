@@ -5,6 +5,7 @@ import { api } from "@ui/api"
 import { track } from "@ui/api/track"
 import { Button } from "@ui/components/Button"
 import { Checkbox } from "@ui/components/Checkbox"
+import { notify } from "@ui/components/Notifications"
 import { useVirtualScreen } from "@ui/hooks/analytics/screens"
 import { TalismanWhiteLogo } from "@ui/theme/logos"
 import { type FC, useCallback, useMemo, useState } from "react"
@@ -21,20 +22,30 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
   const [searchParams] = useSearchParams()
   const isBlockaid = searchParams.get("source") === "blockaid"
   const [remember, setRemember] = useState(false)
-  const allowSite = useCallback(async () => {
-    await api.allowPhishingSite(url, remember)
-    track("phishing_site_trusted", {
-      protection_source: isBlockaid ? "blockaid" : "lists",
-      remembered: remember,
-    })
-    window.location.replace(url)
-  }, [url, isBlockaid, remember])
 
-  const { data: exception } = useQuery({
+  const { data: exception, refetch } = useQuery({
     queryKey: ["phishingException", url],
     queryFn: () => api.getPhishingException(url),
   })
   const isPageException = !!exception && "url" in exception
+
+  const allowSite = useCallback(async () => {
+    if (!exception) return
+    try {
+      if (!(await api.allowPhishingSite(url, remember, exception))) {
+        setRemember(false)
+        await refetch()
+        return
+      }
+      track("phishing_site_trusted", {
+        protection_source: isBlockaid ? "blockaid" : "lists",
+        remembered: remember,
+      })
+      window.location.replace(url)
+    } catch (err) {
+      notify({ type: "error", title: t("Failed to trust this site"), cause: err })
+    }
+  }, [url, isBlockaid, remember, exception, refetch, t])
 
   const displayUrl = useMemo(() => {
     if (exception && "url" in exception) return exception.url
@@ -91,6 +102,7 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
                   type="button"
                   className="cursor-pointer text-grey-600 text-sm leading-8 hover:text-body-secondary"
                   onClick={allowSite}
+                  disabled={!exception}
                 >
                   {t("I trust this site")}
                 </button>

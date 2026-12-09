@@ -79,6 +79,11 @@ import {
   removeException,
 } from "./ParaverseProtector"
 
+const trust = async (url: string, remember: boolean) => {
+  const exception = await getException(url)
+  return !!exception && addException(url, remember, exception)
+}
+
 // Explicitly trigger a refresh so both lists are loaded before assertions.
 beforeAll(async () => {
   await refreshPhishingLists()
@@ -165,15 +170,15 @@ it("Does not re-arm refresh timers after dispose", async () => {
 it("Can add an exception to phishing sites", async () => {
   const badsite = "https://badsite.com"
   expect(await isPhishingSite(badsite)).toBeTruthy()
-  await addException(badsite, false)
+  await trust(badsite, false)
   expect(await isPhishingSite(badsite)).toBeFalsy()
 })
 
 it("Keeps exceptions across a service worker restart", async () => {
   const badsite = "https://badsite.com"
   const blockedPath = "https://sites.google.com/view/1incha"
-  await addException(badsite, false)
-  await addException(blockedPath, false)
+  await trust(badsite, false)
+  await trust(blockedPath, false)
 
   dispose()
 
@@ -190,7 +195,7 @@ it("Scopes path-specific exceptions to the exact URL without query or fragment",
   const blockedPath = "https://sites.google.com/view/1incha?ref=from-link#section"
   expect(await isPhishingSite(blockedPath)).toBeTruthy()
 
-  await addException(blockedPath, false)
+  await trust(blockedPath, false)
 
   expect(await isPhishingSite("https://sites.google.com/view/1incha?ref=another-link")).toBeFalsy()
   expect(await isPhishingSite("https://sites.google.com/view/other-phish")).toBeTruthy()
@@ -252,8 +257,8 @@ describe("remembered exceptions", () => {
   })
 
   it("survive a browser restart", async () => {
-    await addException(site, true)
-    await addException(`${blockedPath}?ref=link#section`, true)
+    await trust(site, true)
+    await trust(`${blockedPath}?ref=link#section`, true)
 
     await restartBrowser()
 
@@ -263,7 +268,7 @@ describe("remembered exceptions", () => {
   })
 
   it("are not kept across a browser restart unless remembered", async () => {
-    await addException(site, false)
+    await trust(site, false)
     expect(await isPhishingSite(site)).toBe(false)
 
     await restartBrowser()
@@ -272,8 +277,8 @@ describe("remembered exceptions", () => {
   })
 
   it("flag the site again as soon as they are removed, session exception included", async () => {
-    await addException(site, false)
-    await addException(site, true)
+    await trust(site, false)
+    await trust(site, true)
 
     await removeException({ host: "an.other-badsite.io" })
 
@@ -283,7 +288,7 @@ describe("remembered exceptions", () => {
   })
 
   it("save a path-level exception as its URL, which removes it", async () => {
-    await addException(`${blockedPath}?ref=link#section`, true)
+    await trust(`${blockedPath}?ref=link#section`, true)
 
     const saved = await phishingExceptionsStore.get()
     expect(saved).toEqual({ hosts: [], urls: [blockedPath] })
@@ -299,8 +304,26 @@ describe("remembered exceptions", () => {
     expect(await getException("https://badsite.com/some/page")).toEqual({ host: "badsite.com" })
   })
 
+  it("are refused when they would cover more than the user confirmed", async () => {
+    const pageOfListedHost = "https://an.other-badsite.io/some/page"
+
+    expect(await addException(pageOfListedHost, true, { url: pageOfListedHost })).toBe(false)
+
+    expect(await isPhishingSite(pageOfListedHost)).toBe(true)
+    expect(await phishingExceptionsStore.get()).toEqual(EMPTY_PHISHING_EXCEPTIONS)
+  })
+
+  it("never keep credentials embedded in a page URL", async () => {
+    const withCredentials = blockedPath.replace("https://", "https://user:secret@")
+
+    expect(await getException(withCredentials)).toEqual({ url: blockedPath })
+    await trust(withCredentials, true)
+
+    expect(await phishingExceptionsStore.get()).toEqual({ hosts: [], urls: [blockedPath] })
+  })
+
   it("follow a removal saved while the protector runs", async () => {
-    await addException(site, true)
+    await trust(site, true)
     await restartBrowser()
     expect(await isPhishingSite(site)).toBe(false)
 

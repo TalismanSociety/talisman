@@ -376,8 +376,9 @@ export default class AppHandler extends ExtensionHandler {
         return this.openSendFunds(request as RequestTypes["pri(app.sendFunds.open)"])
 
       case "pri(app.phishing.addException)": {
-        const { url, remember } = request as RequestTypes["pri(app.phishing.addException)"]
-        return addException(url, remember)
+        const { url, remember, exception } =
+          request as RequestTypes["pri(app.phishing.addException)"]
+        return addException(url, remember, exception)
       }
 
       case "pri(app.phishing.getException)":
