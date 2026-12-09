@@ -3,9 +3,10 @@ import { AlertTriangleIcon } from "@talismn/icons"
 import { api } from "@ui/api"
 import { track } from "@ui/api/track"
 import { Button } from "@ui/components/Button"
+import { Checkbox } from "@ui/components/Checkbox"
 import { useVirtualScreen } from "@ui/hooks/analytics/screens"
 import { TalismanWhiteLogo } from "@ui/theme/logos"
-import { type FC, useCallback, useMemo } from "react"
+import { type FC, useCallback, useMemo, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { useSearchParams } from "react-router-dom"
 
@@ -18,11 +19,15 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
   useVirtualScreen("/phishing-page-detected/:url")
   const [searchParams] = useSearchParams()
   const isBlockaid = searchParams.get("source") === "blockaid"
+  const [remember, setRemember] = useState(false)
   const allowSite = useCallback(async () => {
-    await api.allowPhishingSite(url)
-    track("phishing_site_trusted", { protection_source: isBlockaid ? "blockaid" : "lists" })
+    await api.allowPhishingSite(url, remember)
+    track("phishing_site_trusted", {
+      protection_source: isBlockaid ? "blockaid" : "lists",
+      remembered: remember,
+    })
     window.location.replace(url)
-  }, [url, isBlockaid])
+  }, [url, isBlockaid, remember])
 
   const displayUrl = useMemo(() => {
     try {
@@ -63,6 +68,15 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
                     {t("Get me out of here")}
                   </Button>
                 </a>
+                <div className="mb-4">
+                  <Checkbox
+                    className="text-grey-600 text-sm"
+                    checked={remember}
+                    onChange={(e) => setRemember(e.target.checked)}
+                  >
+                    {t("Don't warn me again for this site")}
+                  </Checkbox>
+                </div>
                 <button
                   type="button"
                   className="cursor-pointer text-grey-600 text-sm leading-8 hover:text-body-secondary"

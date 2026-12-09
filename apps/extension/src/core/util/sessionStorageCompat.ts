@@ -1,8 +1,9 @@
 import type { FlowLinkRecord } from "../domains/analytics/flowTracker"
+import type { PhishingExceptions } from "../domains/app/store.phishingExceptions"
 
 interface SessionStorageData {
   password?: string
-  phishingExceptions?: { hosts: string[]; urls: string[] }
+  phishingExceptions?: PhishingExceptions
   analyticsLastLockReason?: string
   analyticsFlowLinks?: FlowLinkRecord[]
 }

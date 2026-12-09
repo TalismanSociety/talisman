@@ -57,6 +57,7 @@ beforeEach(async () => {
   })
   settings$ = new BehaviorSubject<{ autoDappScan?: boolean }>({ autoDappScan: true })
   await chrome.storage.session.clear()
+  await chrome.storage.local.clear()
   vi.spyOn(chrome.storage.local, "set")
   mocks.blobs.clear()
   mocks.blobs.set("phishing-metamask", {
@@ -135,7 +136,7 @@ it("honours malicious verdicts, expiry and proceed anyway", async () => {
   mocks.fetch.mockImplementation(async () => response({ isMalicious: true }))
   await scan()
   expect(await isFlagged("https://dapp.example/other")).toBe(true)
-  expect(await protector.addException("https://dapp.example/other")).toBe(true)
+  expect(await protector.addException("https://dapp.example/other", false)).toBe(true)
   expect(await isFlagged("https://dapp.example/other")).toBe(false)
   protector.dispose()
   vi.setSystemTime(Date.now() + 60_000)
@@ -146,7 +147,7 @@ it("keeps proceed anyway across a service worker restart", async () => {
   mocks.fetch.mockImplementation(async () => response({ isMalicious: true }))
   await scan()
   expect(await isFlagged("https://dapp.example")).toBe(true)
-  expect(await protector.addException("https://dapp.example/")).toBe(true)
+  expect(await protector.addException("https://dapp.example/", false)).toBe(true)
 
   await restart()
   redirect.mockClear()
@@ -156,6 +157,41 @@ it("keeps proceed anyway across a service worker restart", async () => {
   await scan()
   expect(mocks.fetch).not.toHaveBeenCalled()
   expect(redirect).not.toHaveBeenCalled()
+})
+
+it.each([
+  [true, false],
+  [false, true],
+])(
+  "with remember %s, keeps proceed anyway across a browser restart: %s rescans",
+  async (remember, rescans) => {
+    mocks.fetch.mockImplementation(async () => response({ isMalicious: true }))
+    await scan()
+    expect(await protector.addException("https://dapp.example/", remember)).toBe(true)
+
+    await restart()
+    await chrome.storage.session.clear()
+    redirect.mockClear()
+    mocks.fetch.mockClear()
+    expect(await isFlagged("https://dapp.example")).toBe(false)
+    await scan()
+
+    expect(await isFlagged("https://dapp.example")).toBe(rescans)
+    expect(mocks.fetch).toHaveBeenCalledTimes(rescans ? 1 : 0)
+    expect(redirect).toHaveBeenCalledTimes(rescans ? 1 : 0)
+  }
+)
+
+it("warns again as soon as a remembered proceed anyway is removed", async () => {
+  mocks.fetch.mockImplementation(async () => response({ isMalicious: true }))
+  await scan()
+  await protector.addException("https://dapp.example/", false)
+  await protector.addException("https://dapp.example/", true)
+  expect(await isFlagged("https://dapp.example")).toBe(false)
+
+  await protector.removeException({ host: "dapp.example" })
+
+  expect(await isFlagged("https://dapp.example")).toBe(true)
 })
 
 it.each(["cached", "pending", "absent"])(
@@ -179,7 +215,7 @@ it.each(["cached", "pending", "absent"])(
     if (verdictState === "cached") expect(scans.isBlockaidMalicious("shared.example")).toBe(true)
     redirect.mockClear()
 
-    expect(await protector.addException(exceptedUrl)).toBe(true)
+    expect(await protector.addException(exceptedUrl, false)).toBe(true)
     resolveScan?.(response({ isMalicious: true }))
     await flush()
     expect(await isFlagged(exceptedUrl)).toBe(false)
@@ -259,7 +295,7 @@ it.each([
   "invalid",
 ])("filters %s without a fetch", async (url) => {
   await protector.isPhishingSite("https://initial.example")
-  await protector.addException("https://excepted.example")
+  await protector.addException("https://excepted.example", false)
   await scan(url)
   expect(mocks.fetch).not.toHaveBeenCalled()
 })
@@ -331,7 +367,7 @@ it("does not redirect when the setting or a host exception changes during a scan
   expect(redirect).not.toHaveBeenCalled()
   settings$.next({ autoDappScan: true })
   await scan("https://other.example")
-  await protector.addException("https://other.example")
+  await protector.addException("https://other.example", false)
   resolve(response({ isMalicious: true }))
   await flush()
   expect(redirect).not.toHaveBeenCalled()

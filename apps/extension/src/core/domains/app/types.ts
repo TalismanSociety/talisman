@@ -80,6 +80,7 @@ export interface CheckPasswordRequest {
 
 export interface RequestAllowPhishingSite {
   url: string
+  remember: boolean
 }
 
 export interface QuickUnlockEnrollRequest {

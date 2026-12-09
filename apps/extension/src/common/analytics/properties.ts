@@ -384,6 +384,9 @@ export const properties = {
     PROTECTION_SOURCES,
     "Which check flagged the site: the community phishing lists, or Blockaid's site scan."
   ),
+  remembered: p.bool(
+    "The user ticked Don't warn me again, so the wallet keeps trusting the site after a browser restart."
+  ),
   mode: p.enum(
     ["add", "edit", ...STAKING_ACTIONS],
     "What the user set out to do, as mobile names it. custom_network_saved: whether the user added or edited the network. staking_started: the staking action the modal opened for."
