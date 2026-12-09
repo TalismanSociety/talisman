@@ -34,7 +34,7 @@
     "@polkadot-api/utils": "0.4.0",
     "@solana-program/system": "0.16.0",
     "@solana-program/token": "0.18.0",
-    "@solana-program/token-2022": "0.20.1",
+    "@solana-program/token-2022": "0.20.2",
     "@solana/kit": "8.6.0",
     "@talismn/chain-connectors": "workspace:*",
     "@talismn/chaindata-provider": "workspace:*",
@@ -49,7 +49,7 @@
     "p-queue": "9.3.5",
     "rxjs": "^7.8.2",
     "scale-ts": "^1.6.1",
-    "viem": "2.58.8",
+    "viem": "2.58.10",
     "zod": "^4.6.7"
   },
   "devDependencies": {
