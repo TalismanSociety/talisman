@@ -43,8 +43,9 @@ describe("PhishingPage", () => {
     getPhishingException.mockResolvedValue({ host: "my-preview.pages.dev" })
     renderWarning(site)
 
-    fireEvent.click(await screen.findByLabelText("Don't warn me again for this site"))
-    await waitFor(() => expect(trustButton()).not.toHaveProperty("disabled", true))
+    const checkbox = await screen.findByLabelText("Don't warn me again for this site")
+    await waitFor(() => expect(checkbox).toHaveProperty("disabled", false))
+    fireEvent.click(checkbox)
     fireEvent.click(trustButton())
 
     await waitFor(() => expect(leaveTo).toHaveBeenCalledWith(site))
@@ -60,6 +61,32 @@ describe("PhishingPage", () => {
     renderWarning(`${page}?ref=link`)
 
     expect(await screen.findByLabelText("Don't warn me again for this page")).toBeTruthy()
+  })
+
+  test("drops the tick when the scope it was given for changes", async () => {
+    getPhishingException
+      .mockResolvedValueOnce({ url: page })
+      .mockResolvedValue({ host: "sites.google.com" })
+    const client = new QueryClient()
+    const view = (
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/?source=lists"]}>
+          <PhishingPage url={page} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    render(view)
+
+    fireEvent.click(await screen.findByLabelText("Don't warn me again for this page"))
+    await client.refetchQueries({ queryKey: ["phishingException", page] })
+
+    expect(await screen.findByLabelText("Don't warn me again for this site")).toHaveProperty(
+      "checked",
+      false
+    )
+    fireEvent.click(trustButton())
+    await waitFor(() => expect(allowPhishingSite).toHaveBeenCalled())
+    expect(allowPhishingSite).toHaveBeenCalledWith(page, false, { host: "sites.google.com" })
   })
 
   test("asks again when the lists changed since the warning was shown", async () => {

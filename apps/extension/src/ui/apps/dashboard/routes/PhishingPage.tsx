@@ -1,4 +1,5 @@
 import { TALISMAN_WEB_APP_URL } from "@common/constants"
+import { isSameException, type PhishingException } from "@core/domains/app/store.phishingExceptions"
 import { AlertTriangleIcon } from "@talismn/icons"
 import { useQuery } from "@tanstack/react-query"
 import { api } from "@ui/api"
@@ -21,19 +22,20 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
   useVirtualScreen("/phishing-page-detected/:url")
   const [searchParams] = useSearchParams()
   const isBlockaid = searchParams.get("source") === "blockaid"
-  const [remember, setRemember] = useState(false)
-
   const { data: exception, refetch } = useQuery({
     queryKey: ["phishingException", url],
     queryFn: () => api.getPhishingException(url),
+    staleTime: Number.POSITIVE_INFINITY,
   })
   const isPageException = !!exception && "url" in exception
+
+  const [rememberedScope, setRememberedScope] = useState<PhishingException | null>(null)
+  const remember = !!exception && !!rememberedScope && isSameException(rememberedScope, exception)
 
   const allowSite = useCallback(async () => {
     if (!exception) return
     try {
       if (!(await api.allowPhishingSite(url, remember, exception))) {
-        setRemember(false)
         await refetch()
         return
       }
@@ -91,7 +93,10 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
                   <Checkbox
                     className="text-grey-600 text-sm"
                     checked={remember}
-                    onChange={(e) => setRemember(e.target.checked)}
+                    disabled={!exception}
+                    onChange={(e) =>
+                      setRememberedScope(e.target.checked ? (exception ?? null) : null)
+                    }
                   >
                     {isPageException
                       ? t("Don't warn me again for this page")
