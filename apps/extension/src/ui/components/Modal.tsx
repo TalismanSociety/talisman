@@ -34,7 +34,8 @@ const useFocusReturnTarget = (isOpen: boolean) => {
     opener.current = focused instanceof HTMLElement && focused !== document.body ? focused : null
   }
   wasOpen.current = isOpen
-  return opener.current?.isConnected ? opener : true
+  if (!opener.current) return false
+  return opener.current.isConnected ? opener : true
 }
 
 type ModalProps = {
@@ -61,6 +62,7 @@ export const Modal: FC<ModalProps> = ({
   const titleId = useId()
   const { refs, context } = useFloating({ open: isOpen })
   const returnFocus = useFocusReturnTarget(isOpen)
+  const backdrop = useRef<HTMLDivElement>(null)
   const overlay = useOverlayAnalytics({ id: analyticsId, isOpen: !!isOpen })
   const dismissLayer = useDismissOnEscape(!!isOpen, overlay.dismissVia("escape", onDismiss))
   const dismissByBackdrop = overlay.dismissVia("backdrop", onDismiss)
@@ -80,6 +82,7 @@ export const Modal: FC<ModalProps> = ({
     <Transition show={!!isOpen} appear>
       <TransitionChild
         as="div"
+        ref={backdrop}
         className={cn(
           "top-0 left-0 z-20 h-full w-full bg-grey-900/50",
           !isInsideModal && "backdrop-blur-xs",
@@ -107,7 +110,8 @@ export const Modal: FC<ModalProps> = ({
           context={context}
           initialFocus={refs.floating}
           returnFocus={returnFocus}
-          outsideElementsInert
+          outsideElementsInert={isOpen}
+          getInsideElements={() => (backdrop.current ? [backdrop.current] : [])}
         >
           <TransitionChild
             as="div"

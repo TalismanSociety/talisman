@@ -118,11 +118,25 @@ describe("Modal focus", () => {
   it("returns focus to the opener on close", async () => {
     render(<TrustDialog />)
     const opener = await openWith("Open")
+    expect(document.activeElement).toBe(screen.getByRole("dialog"))
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
     await settleTransitions()
 
     expect(document.activeElement).toBe(opener)
+  })
+
+  it("leaves the backdrop clickable, so a click outside the dialog still dismisses it", async () => {
+    render(<TrustDialog />)
+    await openWith("Open")
+    const backdrop = getBackdropOf("Trust this site?CancelConfirm")
+
+    expect(backdrop?.closest("[data-floating-ui-inert]")).toBeNull()
+
+    fireEvent.click(backdrop as HTMLElement)
+    await settleTransitions()
+
+    expect(screen.queryByRole("dialog")).toBeNull()
   })
 
   it("keeps an autofocused field focused, and still returns focus to the opener", async () => {

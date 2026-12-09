@@ -179,23 +179,23 @@ export const TooltipContent = forwardRef<HTMLDivElement, HTMLProps<HTMLDivElemen
     const context = useTooltipContext()
     const ref = useMergeRefs([context.refs.setFloating, propRef])
 
+    if (!context.open) return null
+
     return (
       <FloatingPortal>
-        {context.open && (
-          <div
-            ref={ref}
-            className={className}
-            style={{
-              position: context.strategy,
-              top: context.y ?? 0,
-              left: context.x ?? 0,
-              visibility: context.x == null ? "hidden" : "visible",
-              ...props.style,
-            }}
-            // biome-ignore lint/suspicious/noExplicitAny: legacy
-            {...context.getFloatingProps({ ...props, crossOrigin: props.crossOrigin as any })}
-          />
-        )}
+        <div
+          ref={ref}
+          className={className}
+          style={{
+            position: context.strategy,
+            top: context.y ?? 0,
+            left: context.x ?? 0,
+            visibility: context.x == null ? "hidden" : "visible",
+            ...props.style,
+          }}
+          // biome-ignore lint/suspicious/noExplicitAny: legacy
+          {...context.getFloatingProps({ ...props, crossOrigin: props.crossOrigin as any })}
+        />
       </FloatingPortal>
     )
   }
