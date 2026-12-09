@@ -64,13 +64,18 @@ describe("TrustedSitesPage", () => {
     expect(track).toHaveBeenCalledWith("phishing_site_untrusted")
   })
 
-  test("says when no site is trusted", () => {
+  test("explains the empty list, with no search field", () => {
     const { hosts, urls } = exceptions
     exceptions.hosts = []
     exceptions.urls = []
     try {
       render(<TrustedSitesPage />)
-      expect(screen.getByText("You haven't trusted any sites.")).toBeTruthy()
+      expect(
+        screen.getByText(
+          "No trusted sites yet. Sites you choose not to be warned about again appear here."
+        )
+      ).toBeTruthy()
+      expect(screen.queryByPlaceholderText("Search sites")).toBeNull()
     } finally {
       exceptions.hosts = hosts
       exceptions.urls = urls

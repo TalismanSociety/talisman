@@ -69,13 +69,6 @@ const Content = () => {
           subtitle={t("Set a timer to automatically lock your Talisman wallet")}
           to={`/settings/security-privacy-settings/autolock`}
         />
-        <CtaButton
-          iconLeft={ShieldOkIcon}
-          iconRight={ChevronRightIcon}
-          title={t("Trusted sites")}
-          subtitle={t("Sites you chose to open despite a malicious site warning")}
-          to={`/settings/security-privacy-settings/trusted-sites`}
-        />
         <QuickUnlockSetting />
         {withRiskAnalysis && (
           <Setting
@@ -133,6 +126,13 @@ const Content = () => {
             <Toggle checked={autoDappScan} onChange={(e) => setAutoDappScan(e.target.checked)} />
           </Setting>
         )}
+        <CtaButton
+          iconLeft={ShieldOkIcon}
+          iconRight={ChevronRightIcon}
+          title={t("Trusted sites")}
+          subtitle={t("Sites you chose not to be warned about again")}
+          to={`/settings/security-privacy-settings/trusted-sites`}
+        />
         {withTokenScan && (
           <Setting
             iconLeft={CoinsIcon}

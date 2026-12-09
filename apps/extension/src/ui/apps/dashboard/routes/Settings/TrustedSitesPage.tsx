@@ -44,12 +44,16 @@ const Content = () => {
       <HeaderBlock
         title={t("Trusted sites")}
         text={t(
-          "Talisman won't warn you about these sites. Remove a site to see warnings for it again."
+          "Talisman skips phishing warnings for these entries. Remove an entry to see phishing warnings for it again."
         )}
       />
       <Spacer large />
-      <SearchInput onChange={setSearch} placeholder={t("Search sites")} />
-      <Spacer small />
+      {!!total && (
+        <>
+          <SearchInput onChange={setSearch} placeholder={t("Search sites")} />
+          <Spacer small />
+        </>
+      )}
       <div className="flex flex-col gap-4">
         {matches.map(({ label, exception }) => (
           <div
@@ -67,7 +71,11 @@ const Content = () => {
         ))}
         {!matches.length && (
           <div className="w-full rounded bg-grey-850 p-8 text-body-secondary">
-            {total ? t("No sites match your search.") : t("You haven't trusted any sites.")}
+            {total
+              ? t("No sites match your search.")
+              : t(
+                  "No trusted sites yet. Sites you choose not to be warned about again appear here."
+                )}
           </div>
         )}
       </div>
