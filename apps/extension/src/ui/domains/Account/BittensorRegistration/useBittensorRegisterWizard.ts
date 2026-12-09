@@ -41,7 +41,7 @@ const useBittensorRegisterWizardProvider = () => {
       (networkIds.includes(BITTENSOR_NETWORK_ID) ? BITTENSOR_NETWORK_ID : networkIds[0])
   )
   const nativeToken = useToken(networkId ? subNativeTokenId(networkId) : null, "substrate-native")
-  const isAlreadyRegistered = useBittensorRegistration(account, networkId) === "registered"
+  const registration = useBittensorRegistration(account, networkId)
 
   const network = useNetworkById(networkId)
   const isPayer = useCallback(
@@ -162,7 +162,8 @@ const useBittensorRegisterWizardProvider = () => {
     isLoadingFeeEstimate,
     errorFeeEstimate,
     hasEnoughFunds,
-    isAlreadyRegistered,
+    canRegister: !!hasEnoughFunds && registration === "unregistered",
+    isAlreadyRegistered: registration === "registered",
     isRegistrationClosed: isRegistrationOpen === false,
     isRegistrationStatusUnknown: isRegistrationOpen === undefined && isRegistrationFlagError,
     changeNetwork,

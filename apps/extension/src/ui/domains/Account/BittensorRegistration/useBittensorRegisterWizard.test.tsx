@@ -48,6 +48,7 @@ const ACCOUNTS: Account[] = [
 
 const bobFee = vi.hoisted(() => ({ resolve: null as null | ((fee: bigint) => void) }))
 const network = vi.hoisted(() => ({ hashedAccountsEnabled: true as boolean | Error }))
+const registration = vi.hoisted(() => ({ value: "unregistered" as string }))
 
 const sapi = {
   id: "bittensor",
@@ -83,7 +84,7 @@ vi.mock("./useBittensorRegisterModal", () => ({
   }),
 }))
 vi.mock("./useBittensorRegistration", () => ({
-  useBittensorRegistration: () => "unregistered",
+  useBittensorRegistration: () => registration.value,
 }))
 vi.mock("@ui/state/accounts", () => ({
   useAccounts: () => ACCOUNTS,
@@ -130,6 +131,23 @@ const renderWizard = () => {
 
 beforeEach(() => {
   network.hashedAccountsEnabled = true
+  registration.value = "unregistered"
+})
+
+it("offers to register only once the account is known to be unregistered on the network", async () => {
+  registration.value = "unknown"
+  const { result, rerender } = renderWizard()
+  await waitFor(() => expect(result.current.hasEnoughFunds).toBe(true))
+
+  expect(result.current.canRegister).toBe(false)
+
+  registration.value = "registered"
+  rerender()
+  expect(result.current.canRegister).toBe(false)
+
+  registration.value = "unregistered"
+  rerender()
+  expect(result.current.canRegister).toBe(true)
 })
 
 it("offers no registration to sign while the network has hashed accounts switched off", async () => {

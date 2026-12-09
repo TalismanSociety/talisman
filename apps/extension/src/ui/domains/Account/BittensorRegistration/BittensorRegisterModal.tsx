@@ -54,6 +54,7 @@ const RegisterForm = () => {
     isLoadingFeeEstimate,
     errorFeeEstimate,
     hasEnoughFunds,
+    canRegister,
     isAlreadyRegistered,
     isRegistrationClosed,
     isRegistrationStatusUnknown,
@@ -179,7 +180,7 @@ const RegisterForm = () => {
             txMetadata={txMetadata}
             onSubmitted={onSubmitted}
             onError={flows.bittensor_registration.failed}
-            disabled={!hasEnoughFunds || isAlreadyRegistered}
+            disabled={!canRegister}
           />
         )}
       </div>
