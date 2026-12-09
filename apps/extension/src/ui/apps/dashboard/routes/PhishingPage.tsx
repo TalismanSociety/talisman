@@ -41,7 +41,7 @@ const TrustModal: FC<TrustModalProps> = ({ exception, isOpen, onClose, onTrust }
         <p className="text-body-secondary">
           <Trans
             t={t}
-            components={{ Highlight: <span className="break-all text-body"></span> }}
+            components={{ Highlight: <span className="break-words text-body"></span> }}
             defaults="Talisman will stop warning you about <Highlight>{{target}}</Highlight>."
             values={{ target }}
           />
@@ -51,7 +51,7 @@ const TrustModal: FC<TrustModalProps> = ({ exception, isOpen, onClose, onTrust }
             "Add it to your trusted sites to keep trusting it after you restart your browser. You can remove it at any time in Settings."
           )}
         </p>
-        <div className="mt-12 grid grid-cols-2 gap-8">
+        <div className="mt-12 flex flex-col gap-4">
           <Button onClick={() => onTrust(false)}>{t("Only this session")}</Button>
           <Button onClick={() => onTrust(true)}>{t("Add to trusted sites")}</Button>
         </div>
