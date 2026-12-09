@@ -51,6 +51,14 @@ A `biome-ignore` comment must give the reason for this case. "legacy" is not a r
 - Issues: bugs and tasks are tracked in the private repo TalismanSociety/talisman-qa. Name a branch that fixes one `fix/qa-<N>-<slug>`, and put `Fixes TalismanSociety/talisman-qa#<N>` in the PR description so GitHub links the PR to the issue.
 - Scratch files go in `.tmp/` (gitignored).
 
+## Stacked PRs
+
+A stack is a chain of PRs where each one targets the branch of the one below it.
+
+- When a layer undoes or narrows what an earlier layer added, restore `dev`'s text (`git show origin/dev:<file>`). Don't edit the earlier layer's version forward: that leaves edits that change nothing, such as a callback wrapped in an arrow function or a deleted blank line.
+- Before you call a layer ready, and when you fold a stack into one PR, read `git diff origin/dev...HEAD` file by file. Revert every hunk that changes nothing against `dev`.
+- Review a stack as one change. Give reviewers the top branch's diff against `dev`, not one layer at a time, and ask them to report edits that change nothing.
+
 ## Analytics
 
 Product analytics go to PostHog. Events, properties and flows are defined once, as values, in `apps/extension/src/common/analytics/`. Read `.claude/skills/analytics/SKILL.md` before you add a flow, an event or an exemption.
