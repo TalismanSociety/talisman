@@ -16,7 +16,7 @@ const ACCOUNTS: Account[] = [
     address: ROTATING,
     name: "Rotating",
     createdAt: 0,
-    mlDsaDescriptor: `0x0206${"11".repeat(64)}`,
+    bittensorPqDescriptor: `0x0206${"11".repeat(64)}`,
   },
   { type: "keypair", curve: "sr25519", address: ALICE, name: "Alice", createdAt: 1 },
 ]

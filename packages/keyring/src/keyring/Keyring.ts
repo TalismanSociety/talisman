@@ -487,7 +487,7 @@ const getRotatingDescriptorField = (curve: KeypairCurve, secretKey: Uint8Array) 
   const definition = getBittensorPqCurve(curve)
   if (definition?.mode !== "rotating") return {}
   const descriptor = getRotatingBittensorPqDescriptor(definition.profile, secretKey)
-  return { mlDsaDescriptor: `0x${hex.encode(descriptor)}` as const }
+  return { bittensorPqDescriptor: `0x${hex.encode(descriptor)}` as const }
 }
 
 const oneWayHash = (bytes: Uint8Array | string) => {

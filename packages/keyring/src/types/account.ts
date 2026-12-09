@@ -16,7 +16,7 @@ export type AccountKeypair = AccountBase & {
   curve: KeypairCurve
   mnemonicId?: string
   derivationPath?: string
-  mlDsaDescriptor?: `0x${string}`
+  bittensorPqDescriptor?: `0x${string}`
 }
 
 export type AccountContact = AccountBase & {
