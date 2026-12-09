@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
@@ -39,14 +39,20 @@ describe("PhishingPage", () => {
     vi.unstubAllGlobals()
   })
 
-  test("remembers the site the user confirmed when they tick the checkbox", async () => {
+  const trust = async (choice: string) => {
+    await waitFor(() => expect(trustButton()).toHaveProperty("disabled", false))
+    fireEvent.click(trustButton())
+    const choiceButton = await screen.findByRole("button", { name: choice })
+    await act(async () => {
+      fireEvent.click(choiceButton)
+    })
+  }
+
+  test("adds the site to trusted sites when the user chooses to", async () => {
     getPhishingException.mockResolvedValue({ host: "my-preview.pages.dev" })
     renderWarning(site)
 
-    const checkbox = await screen.findByLabelText("Don't warn me again for this site")
-    await waitFor(() => expect(checkbox).toHaveProperty("disabled", false))
-    fireEvent.click(checkbox)
-    fireEvent.click(trustButton())
+    await trust("Add to trusted sites")
 
     await waitFor(() => expect(leaveTo).toHaveBeenCalledWith(site))
     expect(allowPhishingSite).toHaveBeenCalledWith(site, true, { host: "my-preview.pages.dev" })
@@ -56,55 +62,39 @@ describe("PhishingPage", () => {
     })
   })
 
-  test("offers to skip warnings for the page only, when only the page is listed", async () => {
+  test("trusts the site until the browser restarts when the user chooses this session", async () => {
+    getPhishingException.mockResolvedValue({ host: "my-preview.pages.dev" })
+    renderWarning(site)
+
+    await trust("Only this session")
+
+    await waitFor(() => expect(leaveTo).toHaveBeenCalledWith(site))
+    expect(allowPhishingSite).toHaveBeenCalledWith(site, false, { host: "my-preview.pages.dev" })
+  })
+
+  test("asks about the page only, when only the page is listed", async () => {
     getPhishingException.mockResolvedValue({ url: page })
     renderWarning(`${page}?ref=link`)
 
-    expect(await screen.findByLabelText("Don't warn me again for this page")).toBeTruthy()
-  })
-
-  test("drops the tick when the scope it was given for changes", async () => {
-    getPhishingException
-      .mockResolvedValueOnce({ url: page })
-      .mockResolvedValue({ host: "sites.google.com" })
-    const client = new QueryClient()
-    const view = (
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={["/?source=lists"]}>
-          <PhishingPage url={page} />
-        </MemoryRouter>
-      </QueryClientProvider>
-    )
-    render(view)
-
-    fireEvent.click(await screen.findByLabelText("Don't warn me again for this page"))
-    await client.refetchQueries({ queryKey: ["phishingException", page] })
-
-    expect(await screen.findByLabelText("Don't warn me again for this site")).toHaveProperty(
-      "checked",
-      false
-    )
+    await waitFor(() => expect(trustButton()).toHaveProperty("disabled", false))
     fireEvent.click(trustButton())
-    await waitFor(() => expect(allowPhishingSite).toHaveBeenCalled())
-    expect(allowPhishingSite).toHaveBeenCalledWith(page, false, { host: "sites.google.com" })
+
+    expect(await screen.findByText("Trust this page?")).toBeTruthy()
   })
 
   test("asks again when the lists changed since the warning was shown", async () => {
     getPhishingException
       .mockResolvedValueOnce({ url: page })
       .mockResolvedValue({ host: "sites.google.com" })
-    allowPhishingSite.mockResolvedValue(false)
+    allowPhishingSite.mockResolvedValueOnce(false)
     renderWarning(page)
 
-    const checkbox = await screen.findByLabelText("Don't warn me again for this page")
-    fireEvent.click(checkbox)
+    await trust("Add to trusted sites")
+    await waitFor(() => expect(getPhishingException).toHaveBeenCalledTimes(2))
     fireEvent.click(trustButton())
 
-    expect(await screen.findByLabelText("Don't warn me again for this site")).toHaveProperty(
-      "checked",
-      false
-    )
+    expect(await screen.findByText("Trust this site?")).toBeTruthy()
     expect(leaveTo).not.toHaveBeenCalled()
-    expect(track).not.toHaveBeenCalled()
+    expect(track).not.toHaveBeenCalledWith("phishing_site_trusted", expect.anything())
   })
 })

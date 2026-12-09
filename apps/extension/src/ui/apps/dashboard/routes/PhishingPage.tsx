@@ -1,20 +1,63 @@
 import { TALISMAN_WEB_APP_URL } from "@common/constants"
-import { isSameException, type PhishingException } from "@core/domains/app/store.phishingExceptions"
+import type { PhishingException } from "@core/domains/app/store.phishingExceptions"
 import { AlertTriangleIcon } from "@talismn/icons"
 import { useQuery } from "@tanstack/react-query"
 import { api } from "@ui/api"
 import { track } from "@ui/api/track"
 import { Button } from "@ui/components/Button"
-import { Checkbox } from "@ui/components/Checkbox"
+import { Modal } from "@ui/components/Modal"
+import { ModalDialog } from "@ui/components/ModalDialog"
 import { notify } from "@ui/components/Notifications"
 import { useVirtualScreen } from "@ui/hooks/analytics/screens"
+import { useOpenClose } from "@ui/hooks/useOpenClose"
 import { TalismanWhiteLogo } from "@ui/theme/logos"
-import { type FC, useCallback, useMemo, useState } from "react"
+import { type FC, useCallback, useMemo } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { useSearchParams } from "react-router-dom"
 
 type PhishingPageProps = {
   url: string
+}
+
+type TrustModalProps = {
+  exception: PhishingException
+  isOpen: boolean
+  onClose: () => void
+  onTrust: (remember: boolean) => void
+}
+
+const TrustModal: FC<TrustModalProps> = ({ exception, isOpen, onClose, onTrust }) => {
+  const { t } = useTranslation()
+  const isPage = "url" in exception
+  const target = isPage ? exception.url : exception.host
+
+  return (
+    <Modal analyticsId="phishing_trust" isOpen={isOpen} onDismiss={onClose}>
+      <ModalDialog
+        className="h-auto"
+        title={isPage ? t("Trust this page?") : t("Trust this site?")}
+        onCloseClick={onClose}
+      >
+        <p className="text-body-secondary">
+          <Trans
+            t={t}
+            components={{ Highlight: <span className="break-all text-body"></span> }}
+            defaults="Talisman will stop warning you about <Highlight>{{target}}</Highlight>."
+            values={{ target }}
+          />
+        </p>
+        <p className="mt-4 text-body-secondary">
+          {t(
+            "Add it to your trusted sites to keep trusting it after you restart your browser. You can remove it at any time in Settings."
+          )}
+        </p>
+        <div className="mt-12 grid grid-cols-2 gap-8">
+          <Button onClick={() => onTrust(false)}>{t("Only this session")}</Button>
+          <Button onClick={() => onTrust(true)}>{t("Add to trusted sites")}</Button>
+        </div>
+      </ModalDialog>
+    </Modal>
+  )
 }
 
 export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
@@ -27,27 +70,28 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
     queryFn: () => api.getPhishingException(url),
     staleTime: Number.POSITIVE_INFINITY,
   })
-  const isPageException = !!exception && "url" in exception
+  const { isOpen: isTrustOpen, open: openTrust, close: closeTrust } = useOpenClose()
 
-  const [rememberedScope, setRememberedScope] = useState<PhishingException | null>(null)
-  const remember = !!exception && !!rememberedScope && isSameException(rememberedScope, exception)
-
-  const allowSite = useCallback(async () => {
-    if (!exception) return
-    try {
-      if (!(await api.allowPhishingSite(url, remember, exception))) {
-        await refetch()
-        return
+  const allowSite = useCallback(
+    async (remember: boolean) => {
+      if (!exception) return
+      try {
+        if (!(await api.allowPhishingSite(url, remember, exception))) {
+          closeTrust()
+          await refetch()
+          return
+        }
+        track("phishing_site_trusted", {
+          protection_source: isBlockaid ? "blockaid" : "lists",
+          remembered: remember,
+        })
+        window.location.replace(url)
+      } catch (err) {
+        notify({ type: "error", title: t("Failed to trust this site"), cause: err })
       }
-      track("phishing_site_trusted", {
-        protection_source: isBlockaid ? "blockaid" : "lists",
-        remembered: remember,
-      })
-      window.location.replace(url)
-    } catch (err) {
-      notify({ type: "error", title: t("Failed to trust this site"), cause: err })
-    }
-  }, [url, isBlockaid, remember, exception, refetch, t])
+    },
+    [url, isBlockaid, exception, refetch, closeTrust, t]
+  )
 
   const displayUrl = useMemo(() => {
     if (exception && "url" in exception) return exception.url
@@ -89,24 +133,10 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
                     {t("Get me out of here")}
                   </Button>
                 </a>
-                <div className="mb-4">
-                  <Checkbox
-                    className="text-grey-600 text-sm"
-                    checked={remember}
-                    disabled={!exception}
-                    onChange={(e) =>
-                      setRememberedScope(e.target.checked ? (exception ?? null) : null)
-                    }
-                  >
-                    {isPageException
-                      ? t("Don't warn me again for this page")
-                      : t("Don't warn me again for this site")}
-                  </Checkbox>
-                </div>
                 <button
                   type="button"
-                  className="cursor-pointer text-grey-600 text-sm leading-8 hover:text-body-secondary"
-                  onClick={allowSite}
+                  className="cursor-pointer text-grey-600 text-sm leading-8 hover:text-body-secondary disabled:cursor-default"
+                  onClick={openTrust}
                   disabled={!exception}
                 >
                   {t("I trust this site")}
@@ -116,6 +146,14 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
           </div>
         </div>
       </div>
+      {exception && (
+        <TrustModal
+          exception={exception}
+          isOpen={isTrustOpen}
+          onClose={closeTrust}
+          onTrust={allowSite}
+        />
+      )}
     </div>
   )
 }
