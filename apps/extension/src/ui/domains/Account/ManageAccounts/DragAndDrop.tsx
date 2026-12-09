@@ -7,7 +7,6 @@ import {
 import { CSS } from "@dnd-kit/utilities"
 import { cn } from "@ui/util/cn"
 
-import type { KeyboardEvent, MouseEvent } from "react"
 import { type CSSProperties, type FC, type ReactNode, useMemo } from "react"
 
 import type { UiTreePosition } from "./types"
@@ -87,25 +86,19 @@ export const TreeDroppable: FC<{
  */
 
 export class MouseSensor extends LibMouseSensor {
-  static activators = [
-    {
-      eventName: "onMouseDown" as const,
-      handler: ({ nativeEvent: event }: MouseEvent) => {
-        return shouldHandleEvent(event.target as HTMLElement)
-      },
-    },
-  ]
+  static activators = LibMouseSensor.activators.map((activator) => ({
+    ...activator,
+    handler: (...args: Parameters<typeof activator.handler>) =>
+      shouldHandleEvent(args[0].nativeEvent.target as HTMLElement) && activator.handler(...args),
+  }))
 }
 
 export class KeyboardSensor extends LibKeyboardSensor {
-  static activators = [
-    {
-      eventName: "onKeyDown" as const,
-      handler: ({ nativeEvent: event }: KeyboardEvent<Element>) => {
-        return shouldHandleEvent(event.target as HTMLElement)
-      },
-    },
-  ]
+  static activators = LibKeyboardSensor.activators.map((activator) => ({
+    ...activator,
+    handler: (...args: Parameters<typeof activator.handler>) =>
+      shouldHandleEvent(args[0].nativeEvent.target as HTMLElement) && activator.handler(...args),
+  }))
 }
 
 function shouldHandleEvent(element: HTMLElement | null) {
