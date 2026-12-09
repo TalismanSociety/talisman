@@ -1,3 +1,4 @@
+import { FloatingFocusManager, useFloating } from "@floating-ui/react"
 import { Transition, TransitionChild } from "@headlessui/react"
 import {
   OverlayAnalyticsContext,
@@ -14,11 +15,27 @@ import {
   Suspense,
   use,
   useCallback,
+  useId,
+  useRef,
   useState,
 } from "react"
 import { createPortal } from "react-dom"
 
 const IsInsideModalContext = createContext(false)
+const ModalTitleIdContext = createContext<string | undefined>(undefined)
+
+export const useModalTitleId = () => use(ModalTitleIdContext)
+
+const useFocusReturnTarget = (isOpen: boolean) => {
+  const wasOpen = useRef(false)
+  const opener = useRef<HTMLElement | null>(null)
+  if (isOpen && !wasOpen.current) {
+    const focused = document.activeElement
+    opener.current = focused instanceof HTMLElement && focused !== document.body ? focused : null
+  }
+  wasOpen.current = isOpen
+  return opener.current?.isConnected ? opener : true
+}
 
 type ModalProps = {
   analyticsId: string
@@ -41,6 +58,9 @@ export const Modal: FC<ModalProps> = ({
 }) => {
   const isInsideModal = use(IsInsideModalContext)
   const [status, setStatus] = useState<OpenCloseStatus>("closed")
+  const titleId = useId()
+  const { refs, context } = useFloating({ open: isOpen })
+  const returnFocus = useFocusReturnTarget(isOpen)
   const overlay = useOverlayAnalytics({ id: analyticsId, isOpen: !!isOpen })
   const dismissLayer = useDismissOnEscape(!!isOpen, overlay.dismissVia("escape", onDismiss))
   const dismissByBackdrop = overlay.dismissVia("backdrop", onDismiss)
@@ -83,34 +103,47 @@ export const Modal: FC<ModalProps> = ({
           anchor === "bottom" && "justify-end"
         )}
       >
-        <TransitionChild
-          as="div"
-          className={cn(
-            "pointer-events-auto overflow-hidden",
-            containerId ? "max-h-full max-w-full" : "max-h-dvh max-w-dvw",
-            className
-          )}
-          enter="ease-out duration-200"
-          enterFrom="opacity-0 scale-90"
-          enterTo="opacity-100 scale-100"
-          leave="ease-in duration-200"
-          leaveFrom="opacity-100 scale-100"
-          leaveTo="opacity-0 scale-95"
-          beforeEnter={() => setStatus("opening")}
-          afterEnter={() => setStatus("open")}
-          beforeLeave={() => setStatus("closing")}
-          afterLeave={() => setStatus("closed")}
+        <FloatingFocusManager
+          context={context}
+          initialFocus={refs.floating}
+          returnFocus={returnFocus}
+          outsideElementsInert
         >
-          <OverlayAnalyticsContext value={overlay.layer}>
-            <OpenCloseStatusProvider status={status}>
-              <DismissLayerContext value={dismissLayer}>
-                <IsInsideModalContext value>
-                  <Suspense fallback={null}>{children}</Suspense>
-                </IsInsideModalContext>
-              </DismissLayerContext>
-            </OpenCloseStatusProvider>
-          </OverlayAnalyticsContext>
-        </TransitionChild>
+          <TransitionChild
+            as="div"
+            ref={refs.setFloating}
+            role="dialog"
+            aria-modal
+            aria-labelledby={titleId}
+            className={cn(
+              "pointer-events-auto overflow-hidden outline-none",
+              containerId ? "max-h-full max-w-full" : "max-h-dvh max-w-dvw",
+              className
+            )}
+            enter="ease-out duration-200"
+            enterFrom="opacity-0 scale-90"
+            enterTo="opacity-100 scale-100"
+            leave="ease-in duration-200"
+            leaveFrom="opacity-100 scale-100"
+            leaveTo="opacity-0 scale-95"
+            beforeEnter={() => setStatus("opening")}
+            afterEnter={() => setStatus("open")}
+            beforeLeave={() => setStatus("closing")}
+            afterLeave={() => setStatus("closed")}
+          >
+            <OverlayAnalyticsContext value={overlay.layer}>
+              <OpenCloseStatusProvider status={status}>
+                <DismissLayerContext value={dismissLayer}>
+                  <IsInsideModalContext value>
+                    <ModalTitleIdContext value={titleId}>
+                      <Suspense fallback={null}>{children}</Suspense>
+                    </ModalTitleIdContext>
+                  </IsInsideModalContext>
+                </DismissLayerContext>
+              </OpenCloseStatusProvider>
+            </OverlayAnalyticsContext>
+          </TransitionChild>
+        </FloatingFocusManager>
       </div>
     </Transition>,
     container
