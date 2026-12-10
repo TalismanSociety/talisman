@@ -31,7 +31,6 @@ vi.mock("@ui/state/balances", () => ({
       makeBalance(LOCKED_ALPHA, 1),
     ]),
 }))
-vi.mock("@ui/state/chaindata", () => ({ useToken: () => null }))
 
 import { useSendFundsPopup } from "./useSendFundsPopup"
 
@@ -70,7 +69,16 @@ describe("useSendFundsPopup", () => {
     const { canSendFunds, cannotSendFundsReason } = renderPopup([token.id])
 
     expect(canSendFunds).toBe(false)
-    expect(cannotSendFundsReason).toBe("No tokens available to send")
+    expect(cannotSendFundsReason).toBe("This token is not transferable")
+  })
+
+  it("cannot send a single token that is not transferable", () => {
+    const { canSendFunds, cannotSendFundsReason } = renderHook(() =>
+      useSendFundsPopup("token_details", undefined, GAMMA.id)
+    ).result.current
+
+    expect(canSendFunds).toBe(false)
+    expect(cannotSendFundsReason).toBe("This token is not transferable")
   })
 
   it("can send when one of the given tokens is transferable", () => {
