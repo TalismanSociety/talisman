@@ -27,6 +27,8 @@ const DRAGGED_OVERLAY_STYLE: CSSProperties = {
   borderRadius: 8,
 }
 
+const DRAGGED_OVERLAY_Z_INDEX_BELOW_DRAWERS_AND_MODALS = 1
+
 export const ManageAccountsList: FC<{
   accounts: Account[]
   balanceTotalPerAccount: Record<string, number>
@@ -103,7 +105,7 @@ export const ManageAccountsList: FC<{
   )
 
   return (
-    <div>
+    <div className="isolate">
       <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
         <TreeItems
           treeName={treeName}
@@ -116,7 +118,10 @@ export const ManageAccountsList: FC<{
 
         {draggedItem
           ? createPortal(
-              <DragOverlay style={DRAGGED_OVERLAY_STYLE}>
+              <DragOverlay
+                style={DRAGGED_OVERLAY_STYLE}
+                zIndex={DRAGGED_OVERLAY_Z_INDEX_BELOW_DRAWERS_AND_MODALS}
+              >
                 <TreeItem
                   treeName={treeName}
                   item={draggedItem}
