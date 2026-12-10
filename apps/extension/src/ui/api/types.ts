@@ -123,6 +123,7 @@ export default interface MessageTypes {
   ) => Promise<boolean>
   getPhishingException: (url: string) => Promise<PhishingException | null>
   removePhishingException: (exception: PhishingException) => Promise<boolean>
+  removeAllPhishingExceptions: () => Promise<boolean>
 
   // quick unlock messages -------------------------------------------------------
   quickUnlockEnroll: (data: QuickUnlockEnrollRequest) => Promise<boolean>

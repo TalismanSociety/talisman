@@ -56,6 +56,7 @@ export const MESSAGE_COVERAGE = {
   "pri(app.phishing.addException)": { event: "phishing_site_trusted" },
   "pri(app.phishing.getException)": "read",
   "pri(app.phishing.removeException)": { event: "phishing_site_untrusted" },
+  "pri(app.phishing.removeAllExceptions)": { event: "phishing_sites_all_untrusted" },
   "pri(app.quickUnlock.enroll)": { flow: "quick_unlock_setup" },
   "pri(app.quickUnlock.unenroll)": { event: "quick_unlock_disabled" },
   "pri(app.quickUnlock.getCredentialInfo)": "read",

@@ -52,6 +52,11 @@ export const dappEvents = defineEventGroup(properties, {
       "The user removed a site from the trusted sites in settings, so the wallet warns about it again. No URL or domain is sent.",
     props: {},
   },
+  phishing_sites_all_untrusted: {
+    description:
+      "The user removed every site from the trusted sites in settings, so the wallet warns about all of them again. No URL, domain or count is sent.",
+    props: {},
+  },
   risk_warning_bypassed: {
     description:
       "The user chose Proceed anyway on the critical risk screen of a request the risk scan flagged as malicious, to review it.",

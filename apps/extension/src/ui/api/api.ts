@@ -48,6 +48,8 @@ export const api: MessageTypes = {
     messageService.sendMessage("pri(app.phishing.getException)", { url }),
   removePhishingException: (exception) =>
     messageService.sendMessage("pri(app.phishing.removeException)", exception),
+  removeAllPhishingExceptions: () =>
+    messageService.sendMessage("pri(app.phishing.removeAllExceptions)"),
 
   // app messages -------------------------------------------------------
   sendFundsOpen: (request) => messageService.sendMessage("pri(app.sendFunds.open)", request),

@@ -12,6 +12,7 @@ import {
   type PhishingExceptions,
   phishingExceptionsStore,
   withException,
+  withoutAllOf,
   withoutException,
 } from "../store.phishingExceptions"
 import { initialPhishingList } from "./initial-phishing-list"
@@ -362,6 +363,18 @@ export async function removeException(exception: PhishingException): Promise<voi
   savedExceptions = await phishingExceptionsStore.mutate((saved) =>
     withoutException(saved, exception)
   )
+}
+
+/** Forget every remembered exception, so each of those sites is flagged again. */
+export async function removeAllExceptions(): Promise<void> {
+  await ensureInitialised()
+
+  let removed = EMPTY_PHISHING_EXCEPTIONS
+  savedExceptions = await phishingExceptionsStore.mutate((saved) => {
+    removed = saved
+    return EMPTY_PHISHING_EXCEPTIONS
+  })
+  await setSessionExceptions(withoutAllOf(sessionExceptions, removed))
 }
 
 /** Tear down timers and abort in-flight fetches. Useful for clean shutdown and testing. */

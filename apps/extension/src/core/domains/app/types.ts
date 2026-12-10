@@ -132,6 +132,7 @@ export interface AppMessages {
   "pri(app.phishing.addException)": [RequestAllowPhishingSite, boolean]
   "pri(app.phishing.getException)": [RequestPhishingException, PhishingException | null]
   "pri(app.phishing.removeException)": [PhishingException, boolean]
+  "pri(app.phishing.removeAllExceptions)": [null, boolean]
   "pri(app.requests)": [null, boolean, ValidRequests[]]
 
   // quick unlock

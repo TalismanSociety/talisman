@@ -34,33 +34,53 @@ const useTrustedSites = (search: string): { total: number; matches: TrustedSite[
   }, [hosts, urls, search])
 }
 
+type Removal = { site: TrustedSite } | { all: true }
+
 type ConfirmRemoveModalProps = {
-  site: TrustedSite | null
+  removal: Removal | null
   isOpen: boolean
   onCancel: () => void
   onConfirm: () => void
 }
 
-const ConfirmRemoveModal: FC<ConfirmRemoveModalProps> = ({ site, isOpen, onCancel, onConfirm }) => {
+const ConfirmRemoveModal: FC<ConfirmRemoveModalProps> = ({
+  removal,
+  isOpen,
+  onCancel,
+  onConfirm,
+}) => {
   const { t } = useTranslation()
+  const site = removal && "site" in removal ? removal.site : null
 
   return (
     <Modal analyticsId="trusted_site_remove" isOpen={isOpen} onDismiss={onCancel}>
-      <ModalDialog className="h-auto" title={t("Remove trusted site")} onCloseClick={onCancel}>
+      <ModalDialog
+        className="h-auto"
+        title={site ? t("Remove trusted site") : t("Remove all trusted sites")}
+        onCloseClick={onCancel}
+      >
         <div className="text-body-secondary text-sm">
           <p>
-            <Trans
-              t={t}
-              defaults="Confirm to remove <Highlight>{{site}}</Highlight> from your trusted sites."
-              components={{ Highlight: <span className="break-all text-body" /> }}
-              values={{ site: site?.label }}
-            />
+            {site ? (
+              <Trans
+                t={t}
+                defaults="Confirm to remove <Highlight>{{site}}</Highlight> from your trusted sites."
+                components={{ Highlight: <span className="break-all text-body" /> }}
+                values={{ site: site.label }}
+              />
+            ) : (
+              t("Confirm to remove every site from your trusted sites.")
+            )}
           </p>
-          <p className="mt-4">{t("Talisman will warn you about it again.")}</p>
+          <p className="mt-4">
+            {site
+              ? t("Talisman will warn you about it again.")
+              : t("Talisman will warn you about them again.")}
+          </p>
           <div className="mt-8 grid grid-cols-2 gap-8">
             <Button onClick={onCancel}>{t("Cancel")}</Button>
             <Button primary disabled={!isOpen} onClick={onConfirm}>
-              {t("Remove")}
+              {site ? t("Remove") : t("Remove all")}
             </Button>
           </div>
         </div>
@@ -69,31 +89,45 @@ const ConfirmRemoveModal: FC<ConfirmRemoveModalProps> = ({ site, isOpen, onCance
   )
 }
 
+const remove = async (removal: Removal) => {
+  if ("site" in removal) {
+    await api.removePhishingException(removal.site.exception)
+    track("phishing_site_untrusted")
+  } else {
+    await api.removeAllPhishingExceptions()
+    track("phishing_sites_all_untrusted")
+  }
+}
+
 const Content = () => {
   const { t } = useTranslation()
   const [search, setSearch] = useState("")
   const { total, matches } = useTrustedSites(search)
-  const [siteToRemove, setSiteToRemove] = useState<TrustedSite | null>(null)
+  const [removal, setRemoval] = useState<Removal | null>(null)
   const { isOpen: isConfirmOpen, open: openConfirm, close: closeConfirm } = useOpenClose()
 
   const askToRemove = useCallback(
-    (site: TrustedSite) => {
-      setSiteToRemove(site)
+    (removal: Removal) => {
+      setRemoval(removal)
       openConfirm()
     },
     [openConfirm]
   )
 
-  const removeSite = useCallback(async () => {
-    if (!siteToRemove || !isConfirmOpen) return
+  const confirmRemoval = useCallback(async () => {
+    if (!removal || !isConfirmOpen) return
     closeConfirm()
     try {
-      await api.removePhishingException(siteToRemove.exception)
-      track("phishing_site_untrusted")
+      await remove(removal)
     } catch (err) {
-      notify({ type: "error", title: t("Failed to remove this site"), cause: err })
+      notify({
+        type: "error",
+        title:
+          "site" in removal ? t("Failed to remove this site") : t("Failed to remove all sites"),
+        cause: err,
+      })
     }
-  }, [siteToRemove, isConfirmOpen, closeConfirm, t])
+  }, [removal, isConfirmOpen, closeConfirm, t])
 
   return (
     <>
@@ -107,7 +141,15 @@ const Content = () => {
       {!!total && (
         <>
           <SearchInput onChange={setSearch} placeholder={t("Search sites")} />
-          <Spacer small />
+          <div className="flex justify-end py-4">
+            <button
+              type="button"
+              className="text-grey-500 text-xs hover:text-body"
+              onClick={() => askToRemove({ all: true })}
+            >
+              {t("Remove all")}
+            </button>
+          </div>
         </>
       )}
       <div className="flex flex-col gap-4">
@@ -119,7 +161,7 @@ const Content = () => {
             <span className="break-all text-body">{site.label}</span>
             <IconButton
               aria-label={t("Remove {{site}}", { site: site.label })}
-              onClick={() => askToRemove(site)}
+              onClick={() => askToRemove({ site })}
             >
               <TrashIcon />
             </IconButton>
@@ -136,10 +178,10 @@ const Content = () => {
         )}
       </div>
       <ConfirmRemoveModal
-        site={siteToRemove}
+        removal={removal}
         isOpen={isConfirmOpen}
         onCancel={closeConfirm}
-        onConfirm={removeSite}
+        onConfirm={confirmRemoval}
       />
     </>
   )

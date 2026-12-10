@@ -76,6 +76,7 @@ import {
   getException,
   isPhishingSite,
   refreshPhishingLists,
+  removeAllExceptions,
   removeException,
 } from "./ParaverseProtector"
 
@@ -285,6 +286,20 @@ describe("remembered exceptions", () => {
     expect(await isPhishingSite(site)).toBe(true)
     dispose()
     expect(await isPhishingSite(site)).toBe(true)
+  })
+
+  it("are all removed at once, keeping session exceptions that were never remembered", async () => {
+    const sessionOnly = "https://badsite.com"
+    await trust(site, true)
+    await trust(`${blockedPath}?ref=link#section`, true)
+    await trust(sessionOnly, false)
+
+    await removeAllExceptions()
+
+    expect(await phishingExceptionsStore.get()).toEqual(EMPTY_PHISHING_EXCEPTIONS)
+    expect(await isPhishingSite(site)).toBe(true)
+    expect(await isPhishingSite(blockedPath)).toBe(true)
+    expect(await isPhishingSite(sessionOnly)).toBe(false)
   })
 
   it("save a path-level exception as its URL, which removes it", async () => {

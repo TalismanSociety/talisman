@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
 const removePhishingException = vi.hoisted(() => vi.fn())
+const removeAllPhishingExceptions = vi.hoisted(() => vi.fn())
 const track = vi.hoisted(() => vi.fn())
 const exceptions = vi.hoisted(() => ({
   hosts: ["my-preview.pages.dev", "api.workers.dev"],
@@ -11,14 +12,16 @@ const exceptions = vi.hoisted(() => ({
 vi.mock("@ui/apps/dashboard/layout", () => ({
   DashboardLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }))
-vi.mock("@ui/api", () => ({ api: { removePhishingException } }))
+vi.mock("@ui/api", () => ({ api: { removePhishingException, removeAllPhishingExceptions } }))
 vi.mock("@ui/api/track", () => ({ track }))
 vi.mock("@ui/state/phishingExceptions", () => ({ usePhishingExceptions: () => exceptions }))
 
 import { TrustedSitesPage } from "../TrustedSitesPage"
 
 const siteNames = () =>
-  screen.queryAllByRole("button", { name: /^Remove / }).map((button) => button.ariaLabel)
+  screen
+    .queryAllByRole("button", { name: /^Remove / })
+    .flatMap((button) => (button.ariaLabel ? [button.ariaLabel] : []))
 
 const holdClosingAnimation = () => {
   const closing = Promise.withResolvers<void>()
@@ -45,6 +48,7 @@ describe("TrustedSitesPage", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     removePhishingException.mockResolvedValue(true)
+    removeAllPhishingExceptions.mockResolvedValue(true)
   })
 
   afterEach(() => {
@@ -134,6 +138,22 @@ describe("TrustedSitesPage", () => {
     fireEvent.click(confirm)
     await finishClosing()
 
+    expect(removePhishingException).not.toHaveBeenCalled()
+  })
+
+  test("removes every site at once, once confirmed", async () => {
+    render(<TrustedSitesPage />)
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove all" }))
+    expect(await screen.findByText("Remove all trusted sites")).toBeTruthy()
+    expect(removeAllPhishingExceptions).not.toHaveBeenCalled()
+
+    const dialog = screen.getByText("Remove all trusted sites").closest("header")?.parentElement
+      ?.parentElement as HTMLElement
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove all" }))
+
+    await waitFor(() => expect(track).toHaveBeenCalledWith("phishing_sites_all_untrusted"))
+    expect(removeAllPhishingExceptions).toHaveBeenCalledTimes(1)
     expect(removePhishingException).not.toHaveBeenCalled()
   })
 
