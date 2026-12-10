@@ -322,9 +322,9 @@ function toException(url: string): PhishingException | null {
 }
 
 // session storage outlives service worker suspension, but not a browser or extension restart
-function setSessionExceptions(exceptions: PhishingExceptions) {
+async function setSessionExceptions(exceptions: PhishingExceptions) {
+  await sessionStorage.set({ phishingExceptions: exceptions })
   sessionExceptions = exceptions
-  return sessionStorage.set({ phishingExceptions: exceptions })
 }
 
 /** The exception that "I trust this site" would add for this URL. */
@@ -357,11 +357,11 @@ export function addException(
     const exception = toException(url)
     if (!exception || !isSameException(exception, confirmed)) return false
 
-    await setSessionExceptions(withException(sessionExceptions, exception))
     if (remember)
       savedExceptions = await phishingExceptionsStore.mutate((saved) =>
         withException(saved, exception)
       )
+    await setSessionExceptions(withException(sessionExceptions, exception))
     return true
   })
 }

@@ -330,6 +330,27 @@ describe("remembered exceptions", () => {
     })
   })
 
+  it("leave the site flagged when trusting it fails to save, even after a later trust", async () => {
+    vi.spyOn(sessionStorage, "set").mockRejectedValueOnce(new Error("session write failed"))
+    await expect(trust(site, false)).rejects.toThrow("session write failed")
+
+    await trust("https://badsite.com", false)
+
+    expect(await isPhishingSite(site)).toBe(true)
+    await restartBrowser()
+    expect(await isPhishingSite(site)).toBe(true)
+  })
+
+  it("leave the site flagged when remembering it fails to save", async () => {
+    vi.spyOn(phishingExceptionsStore, "mutate").mockRejectedValueOnce(
+      new Error("local write failed")
+    )
+
+    await expect(trust(site, true)).rejects.toThrow("local write failed")
+
+    expect(await isPhishingSite(site)).toBe(true)
+  })
+
   it("save a path-level exception as its URL, which removes it", async () => {
     await trust(`${blockedPath}?ref=link#section`, true)
 
