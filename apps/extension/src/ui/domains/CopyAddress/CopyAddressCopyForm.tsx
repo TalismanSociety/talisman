@@ -19,13 +19,12 @@ import { Trans, useTranslation } from "react-i18next"
 import { AccountIcon } from "../Account/AccountIcon"
 import { AccountTypeIcon } from "../Account/AccountTypeIcon"
 import { Address } from "../Account/Address"
-import { BittensorUnregisteredReceive } from "../Account/BittensorRegistration/BittensorUnregisteredReceive"
 import { useBittensorRegistration } from "../Account/BittensorRegistration/useBittensorRegistration"
 import { NetworkLogo } from "../Networks/NetworkLogo"
 import { CopyAddressExchangeWarning } from "./CopyAddressExchangeWarning"
 import { CopyAddressLayout } from "./CopyAddressLayout"
+import { CopyAddressUnregistered } from "./CopyAddressUnregistered"
 import { TextQrCode } from "./TextQrCode"
-import { useCopyAddressModal } from "./useCopyAddressModal"
 import { useCopyAddressWizard } from "./useCopyAddressWizard"
 
 const QR_IMAGE_OPTIONS = {
@@ -194,7 +193,6 @@ export const CopyAddressCopyForm = () => {
   const { t } = useTranslation()
   const account = useAccountByAddress(formattedAddress)
   const registration = useBittensorRegistration(account, networkId)
-  const { close } = useCopyAddressModal()
 
   if (!formattedAddress) return null
 
@@ -234,11 +232,10 @@ export const CopyAddressCopyForm = () => {
           )}
         </div>
         {account && networkId && (registration === "unregistered" || registration === "unknown") ? (
-          <BittensorUnregisteredReceive
+          <CopyAddressUnregistered
             account={account}
             networkId={networkId}
             registration={registration}
-            onRegister={close}
           />
         ) : (
           <>

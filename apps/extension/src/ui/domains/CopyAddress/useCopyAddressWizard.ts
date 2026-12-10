@@ -237,27 +237,44 @@ const useCopyAddressWizardProvider = ({ inputs }: { inputs: CopyAddressWizardInp
     close()
   }, [close, formattedAddress, network, open, state])
 
+  const copyText = useCallback(
+    async (text: string, address: string, chainId?: string | null, legacyFormat?: boolean) => {
+      const onQrClick = () => {
+        open({ entry: "copy_toast", address, networkId: chainId, qr: true, legacyFormat })
+      }
+
+      if (!(await copyAddress(text, onQrClick))) return
+      const network =
+        (chainId ? networksMap[chainId] : null) ??
+        (chainId ? await firstValueFrom(getNetworkById$(chainId)) : null)
+      flows.receive.completed({
+        network_id: copiedNetworkId(network),
+        address_format: addressFormatOf(text, legacyFormat),
+      })
+      close()
+    },
+    [close, networksMap, open]
+  )
+
   // shortcut called before the last screen of the wizard
   const copySpecific = useCallback(
-    async (address: string, chainId?: string | null, legacyFormat?: boolean) => {
+    (address: string, chainId?: string | null, legacyFormat?: boolean) => {
       const chain = chainId ? networksMap[chainId] : null
       const formattedAddress =
         chain?.platform === "polkadot" && chain.account === "*25519"
           ? encodeAddressSs58(address, (legacyFormat && chain.oldPrefix) || chain.prefix)
           : address
-      const onQrClick = () => {
-        open({ entry: "copy_toast", address, networkId: chainId, qr: true, legacyFormat })
-      }
-
-      if (!(await copyAddress(formattedAddress, onQrClick))) return
-      const network = chain ?? (chainId ? await firstValueFrom(getNetworkById$(chainId)) : null)
-      flows.receive.completed({
-        network_id: copiedNetworkId(network),
-        address_format: addressFormatOf(formattedAddress, legacyFormat),
-      })
-      close()
+      return copyText(formattedAddress, address, chainId, legacyFormat)
     },
-    [close, networksMap, open]
+    [copyText, networksMap]
+  )
+
+  const copyReceivingAddress = useCallback(
+    (receivingAddress: string, chainId: string) => {
+      if (!state.address) return
+      return copyText(receivingAddress, state.address, chainId)
+    },
+    [copyText, state.address]
   )
 
   const ctx = {
@@ -272,6 +289,7 @@ const useCopyAddressWizardProvider = ({ inputs }: { inputs: CopyAddressWizardInp
     network,
     copy,
     copySpecific,
+    copyReceivingAddress,
     isLogoLoaded,
   }
 

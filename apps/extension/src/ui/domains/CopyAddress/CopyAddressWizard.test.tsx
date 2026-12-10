@@ -1,4 +1,5 @@
 import type { Account } from "@core/domains/keyring/exports"
+import { encodeBittensorPqReceivingAddress, hex } from "@talismn/crypto"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import type { ReactNode } from "react"
@@ -13,6 +14,11 @@ const BOB = "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty"
 const BOB_ON_POLKADOT = "14E5nqKAp3oAJcmzgZhUD2RcptBeUBScxKHgJKU4HPNcKVf3"
 const ROTATING = "5FNcHeq5GzzTVq8Ht2Q7wBXqxoXQ6DHSgLR5BPURGEmttHps"
 
+const ROTATING_DESCRIPTOR = `0x0204${"11".repeat(64)}` as const
+const ROTATING_RECEIVING_ADDRESS = encodeBittensorPqReceivingAddress(
+  hex.decode(ROTATING_DESCRIPTOR.slice(2))
+)
+
 const ACCOUNTS: Account[] = [
   { type: "keypair", curve: "sr25519", address: ALICE, name: "Alice", createdAt: 0 },
   { type: "keypair", curve: "sr25519", address: BOB, name: "Bob", createdAt: 1 },
@@ -22,7 +28,7 @@ const ACCOUNTS: Account[] = [
     address: ROTATING,
     name: "Rotating",
     createdAt: 2,
-    pqDescriptor: `0x0204${"11".repeat(64)}`,
+    pqDescriptor: ROTATING_DESCRIPTOR,
   },
 ]
 
@@ -42,7 +48,9 @@ const BITTENSOR = {
 }
 const NETWORKS: Record<string, typeof POLKADOT> = { polkadot: POLKADOT, bittensor: BITTENSOR }
 
-const copyAddress = vi.hoisted(() => vi.fn(async (_address: string) => true))
+const copyAddress = vi.hoisted(() =>
+  vi.fn(async (_address: string, _onQrClick?: () => void) => true)
+)
 
 vi.mock("@ui/util/copyAddress", () => ({ copyAddress }))
 
@@ -193,30 +201,38 @@ describe("CopyAddressWizard", () => {
     expect(screen.queryByRole("button", { name: "Copy Address" })).toBeNull()
   })
 
-  it("opens registration on the network where a rotating account isn't registered", async () => {
+  it("copies the receiving address from the row of a network where a rotating account isn't registered", async () => {
     rotatingRegistration.value = "unregistered"
     await renderWizard({ address: ROTATING })
 
-    screen.getByText("Not registered")
-    await click(screen.getByRole("button", { name: "Register" }))
+    expect(screen.getAllByText(/· Not registered$/)).toHaveLength(1)
+    await clickRowCopyIcon("Bittensor")
 
-    expect(closeCopyAddress).toHaveBeenCalledOnce()
-    expect(openRegister).toHaveBeenCalledWith({
-      address: ROTATING,
-      networkId: "bittensor",
-      entry: "receive",
-    })
+    expect(copyAddress).toHaveBeenCalledWith(ROTATING_RECEIVING_ADDRESS, expect.any(Function))
   })
 
-  it("explains registration and opens it on a preset network where a rotating account isn't registered", async () => {
+  it("shows the receiving address on the page of a network where a rotating account isn't registered", async () => {
+    rotatingRegistration.value = "unregistered"
+    await renderWizard({ address: ROTATING })
+
+    await clickRowQrIcon("Bittensor")
+
+    screen.getByText("Your Bittensor receiving address")
+    expect(screen.getByTestId("qr").textContent).toBe(ROTATING_RECEIVING_ADDRESS)
+  })
+
+  it("copies the receiving address or opens registration on a preset network where a rotating account isn't registered", async () => {
     rotatingRegistration.value = "unregistered"
     await renderWizard({ address: ROTATING, networkId: "bittensor" })
 
-    screen.getByText("Register this account on Bittensor before it can receive funds.")
-    screen.getByRole("button", { name: "Ask someone else to register this account" })
-    await click(screen.getByRole("button", { name: "Register" }))
+    screen.getByText(
+      "Not registered on Bittensor yet. A wallet that supports quantum-resistant accounts registers it with the first payment and pays the one-time deposit."
+    )
+    await click(screen.getByRole("button", { name: "Copy Address" }))
+    expect(copyAddress).toHaveBeenCalledWith(ROTATING_RECEIVING_ADDRESS, expect.any(Function))
 
-    expect(closeCopyAddress).toHaveBeenCalledOnce()
+    await click(screen.getByRole("button", { name: "Register it yourself" }))
+    expect(closeCopyAddress).toHaveBeenCalled()
     expect(openRegister).toHaveBeenCalledWith({
       address: ROTATING,
       networkId: "bittensor",

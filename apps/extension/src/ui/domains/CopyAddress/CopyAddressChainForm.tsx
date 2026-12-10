@@ -6,12 +6,11 @@ import {
 } from "@core/domains/keyring/exports"
 import { encodeAnyAddress, isEthereumAddress, normalizeAddress } from "@talismn/crypto"
 import { CopyIcon, QrIcon } from "@talismn/icons"
-import { Button } from "@ui/components/Button"
 import { IconButton } from "@ui/components/IconButton"
 import { ScrollContainer } from "@ui/components/ScrollContainer"
 import { SearchInput } from "@ui/components/SearchInput"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/components/Tooltip"
-import { useBittensorRegisterModal } from "@ui/domains/Account/BittensorRegistration/useBittensorRegisterModal"
+import { getBittensorReceivingAddress } from "@ui/domains/Account/BittensorRegistration/getBittensorReceivingAddress"
 import { useBittensorRegistration } from "@ui/domains/Account/BittensorRegistration/useBittensorRegistration"
 import { useBalancesFiatTotalPerNetwork } from "@ui/hooks/useBalancesFiatTotalPerNetwork"
 import { useOpenClose } from "@ui/hooks/useOpenClose"
@@ -32,7 +31,6 @@ import {
   type MigratedChainFormat,
 } from "./CopyAddressFormatPickerDrawer"
 import { CopyAddressLayout } from "./CopyAddressLayout"
-import { useCopyAddressModal } from "./useCopyAddressModal"
 import { useCopyAddressWizard } from "./useCopyAddressWizard"
 
 const POLKADOT_PREFIX = 0
@@ -40,13 +38,13 @@ const POLKADOT_NETWORK_ID = "polkadot"
 
 const ChainFormatButton = ({ format }: { format: ChainFormat }) => {
   const { t } = useTranslation()
-  const { address, setChainId, copySpecific } = useCopyAddressWizard()
-  const registration = useBittensorRegistration(useAccountByAddress(address), format.chainId)
+  const { address, setChainId, copySpecific, copyReceivingAddress } = useCopyAddressWizard()
+  const account = useAccountByAddress(address)
+  const registration = useBittensorRegistration(account, format.chainId)
+  const receivingAddress = useMemo(() => getBittensorReceivingAddress(account), [account])
   const isUnregistered = registration === "unregistered"
   const isCheckingRegistration = registration === "unknown"
   const { open: openWarning, isOpen: isWarningOpen, close: closeWarning } = useOpenClose()
-  const { close: closeCopyAddress } = useCopyAddressModal()
-  const { open: openRegister } = useBittensorRegisterModal()
 
   const [migratedFormatPicker, setMigratedFormatPicker] = useState<{
     format: MigratedChainFormat
@@ -58,21 +56,17 @@ const ChainFormatButton = ({ format }: { format: ChainFormat }) => {
     else setChainId(format.chainId)
   }, [format, setChainId])
 
-  const handleRegisterClick = useCallback(() => {
-    if (!address || !format.chainId) return
-    closeCopyAddress()
-    openRegister({ address, networkId: format.chainId, entry: "receive" })
-  }, [address, closeCopyAddress, format.chainId, openRegister])
-
   const handleCopyClick = useCallback(() => {
-    if (format.chainId === null && !isEthereumAddress(format.address)) {
+    if (isUnregistered && receivingAddress && format.chainId) {
+      copyReceivingAddress(receivingAddress, format.chainId)
+    } else if (format.chainId === null && !isEthereumAddress(format.address)) {
       openWarning()
     } else if (isMigratedFormat(format)) {
       setMigratedFormatPicker({ format, mode: "copy" })
     } else {
       copySpecific(format.address, format.chainId)
     }
-  }, [copySpecific, format, openWarning])
+  }, [copyReceivingAddress, copySpecific, format, isUnregistered, openWarning, receivingAddress])
 
   const handleWarningContinueClick = useCallback(() => {
     copySpecific(format.address, format.chainId)
@@ -116,24 +110,24 @@ const ChainFormatButton = ({ format }: { format: ChainFormat }) => {
           <Tooltip>
             <TooltipTrigger asChild>
               <div>
-                {isUnregistered
-                  ? t("Not registered")
+                {isUnregistered && receivingAddress
+                  ? t("{{address}} · Not registered", {
+                      address: shortenAddress(receivingAddress, 8, 4),
+                    })
                   : isCheckingRegistration
                     ? t("Checking registration…")
                     : shortenAddress(format.address, 10, 10)}
               </div>
             </TooltipTrigger>
-            {!isUnregistered && !isCheckingRegistration && (
-              <TooltipContent>{format.address}</TooltipContent>
+            {!isCheckingRegistration && (
+              <TooltipContent>
+                {isUnregistered && receivingAddress ? receivingAddress : format.address}
+              </TooltipContent>
             )}
           </Tooltip>
         </div>
       </div>
-      {isUnregistered ? (
-        <Button small primary className="shrink-0" onClick={handleRegisterClick}>
-          {t("Register")}
-        </Button>
-      ) : isCheckingRegistration ? null : (
+      {isCheckingRegistration ? null : (
         <div className="flex gap-6">
           <Tooltip>
             <TooltipTrigger asChild>
