@@ -35,7 +35,12 @@ export const useSendFundsPopup = (
   const sendableTokenIds = useMemo(() => (tokenId ? [tokenId] : tokenIds), [tokenId, tokenIds])
   const transferableBalance = useMemo(() => {
     const owned = new Balances(
-      balances.each.filter((b) => !sendableTokenIds || sendableTokenIds.includes(b.tokenId))
+      balances.each.filter(
+        (b) =>
+          (!sendableTokenIds || sendableTokenIds.includes(b.tokenId)) &&
+          !!b.token &&
+          isTransferableToken(b.token)
+      )
     )
     return owned.sum.planck.transferable
   }, [balances, sendableTokenIds])

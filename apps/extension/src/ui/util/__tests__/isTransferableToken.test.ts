@@ -46,7 +46,7 @@ describe("isTransferableToken", () => {
     ).toBe(false)
   })
 
-  it("follows isTransferable for gamma credits", () => {
+  it("never treats gamma credits as transferable, even when the token says so", () => {
     expect(
       isTransferableToken(
         makeToken({
@@ -58,7 +58,7 @@ describe("isTransferableToken", () => {
           isTransferable: true,
         } as never)
       )
-    ).toBe(true)
+    ).toBe(false)
   })
 
   it("returns true for sol-spl tokens", () => {
