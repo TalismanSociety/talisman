@@ -1,17 +1,25 @@
 import { TALISMAN_WEB_APP_URL } from "@common/constants"
 import type { PhishingException } from "@core/domains/app/store.phishingExceptions"
-import { AlertTriangleIcon } from "@talismn/icons"
+import { AlertTriangleIcon, ChevronLeftIcon, GlobeIcon, XIcon } from "@talismn/icons"
 import { useQuery } from "@tanstack/react-query"
 import { api } from "@ui/api"
 import { track } from "@ui/api/track"
 import { Button } from "@ui/components/Button"
-import { Modal } from "@ui/components/Modal"
-import { ModalDialog } from "@ui/components/ModalDialog"
 import { notify } from "@ui/components/Notifications"
 import { useVirtualScreen } from "@ui/hooks/analytics/screens"
-import { useOpenClose } from "@ui/hooks/useOpenClose"
 import { TalismanWhiteLogo } from "@ui/theme/logos"
-import { type FC, useCallback, useMemo, useState } from "react"
+import { cn } from "@ui/util/cn"
+import {
+  type FC,
+  type ReactNode,
+  type SVGProps,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { useSearchParams } from "react-router-dom"
 
@@ -19,49 +27,216 @@ type PhishingPageProps = {
   url: string
 }
 
-type TrustModalProps = {
+const HEADER_BUTTON = "absolute top-10 text-[1.5rem] text-body-secondary hover:text-body"
+
+const CloseLink: FC = () => {
+  const { t } = useTranslation()
+  return (
+    <a
+      href={TALISMAN_WEB_APP_URL}
+      aria-label={t("Get me out of here")}
+      className={cn(HEADER_BUTTON, "right-12")}
+    >
+      <XIcon />
+    </a>
+  )
+}
+
+const IconBadge: FC<{ icon: FC<SVGProps<SVGSVGElement>> }> = ({ icon: Icon }) => (
+  <div className="flex size-24 shrink-0 items-center justify-center rounded-full bg-alert-warn/20 text-[2rem] text-alert-warn">
+    <Icon />
+  </div>
+)
+
+const CardStep: FC<{ isActive: boolean; children: ReactNode }> = ({ isActive, children }) => (
+  <div
+    inert={!isActive}
+    className={cn(
+      "relative col-start-1 row-start-1 flex flex-col items-center justify-between gap-12 px-12 pt-20 pb-16",
+      !isActive && "invisible"
+    )}
+  >
+    {children}
+  </div>
+)
+
+type TrustOptionProps = {
+  name: string
+  title: string
+  description: string
+  checked: boolean
+  onSelect: () => void
+}
+
+const TrustOption: FC<TrustOptionProps> = ({ name, title, description, checked, onSelect }) => (
+  <label
+    className={cn(
+      "flex cursor-pointer gap-6 rounded border p-7 text-left",
+      "has-focus-visible:ring-1 has-focus-visible:ring-body",
+      checked ? "border-body" : "border-grey-700 hover:border-grey-600"
+    )}
+  >
+    <input type="radio" name={name} checked={checked} onChange={onSelect} className="sr-only" />
+    <span
+      className={cn(
+        "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full border",
+        checked ? "border-body" : "border-body-disabled"
+      )}
+    >
+      {checked && <span className="size-4 rounded-full bg-body" />}
+    </span>
+    <span className="flex flex-col gap-1.5">
+      <span className="text-body text-sm">{title}</span>
+      <span className="text-body-inactive text-xs">{description}</span>
+    </span>
+  </label>
+)
+
+type TrustStepProps = {
   exception: PhishingException
-  isOpen: boolean
   isSubmitting: boolean
-  onClose: () => void
+  onBack: () => void
   onTrust: (remember: boolean) => void
 }
 
-const TrustModal: FC<TrustModalProps> = ({ exception, isOpen, isSubmitting, onClose, onTrust }) => {
+const TrustStep: FC<TrustStepProps> = ({ exception, isSubmitting, onBack, onTrust }) => {
   const { t } = useTranslation()
+  useVirtualScreen("/phishing-page-detected/:url/trust")
+  const headingId = useId()
+  const radioName = useId()
+  const options = useRef<HTMLDivElement>(null)
+  const [remember, setRemember] = useState(false)
   const isPage = "url" in exception
-  const target = isPage ? exception.url : exception.host
+
+  useEffect(() => {
+    options.current?.querySelector<HTMLInputElement>("input:checked")?.focus()
+  }, [])
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onBack()
+    }
+    document.addEventListener("keydown", onKeyDown)
+    return () => document.removeEventListener("keydown", onKeyDown)
+  }, [onBack])
 
   return (
-    <Modal analyticsId="phishing_trust" isOpen={isOpen} onDismiss={onClose}>
-      <ModalDialog
-        className="h-auto"
-        title={isPage ? t("Trust this page?") : t("Trust this site?")}
-        onCloseClick={onClose}
+    <CardStep isActive>
+      <button
+        type="button"
+        aria-label={t("Back")}
+        disabled={isSubmitting}
+        onClick={onBack}
+        className={cn(HEADER_BUTTON, "left-12")}
       >
-        <p className="text-body-secondary">
-          <Trans
-            t={t}
-            components={{ Highlight: <span className="break-words text-body"></span> }}
-            defaults="Talisman will stop warning you about <Highlight>{{target}}</Highlight>."
-            values={{ target }}
+        <ChevronLeftIcon />
+      </button>
+      <CloseLink />
+      <div className="flex w-full flex-col items-center gap-8">
+        <IconBadge icon={GlobeIcon} />
+        <h1 id={headingId} className="m-0 font-normal text-alert-warn text-lg">
+          {isPage ? t("Trust this page?") : t("Trust this site?")}
+        </h1>
+        {isPage && <p className="break-all text-body-secondary text-xs">{exception.url}</p>}
+        <div
+          ref={options}
+          role="radiogroup"
+          aria-labelledby={headingId}
+          className="flex w-full flex-col gap-4"
+        >
+          <TrustOption
+            name={radioName}
+            title={t("Just this session")}
+            description={t("Warning comes back after you restart your browser")}
+            checked={!remember}
+            onSelect={() => setRemember(false)}
           />
-        </p>
-        <p className="mt-4 text-body-secondary">
-          {t(
-            "If you add it to your trusted sites, the warning stays off until you remove it in Settings."
-          )}
-        </p>
-        <div className="mt-12 flex flex-col gap-4">
-          <Button disabled={isSubmitting} onClick={() => onTrust(false)}>
-            {t("Until I restart my browser")}
-          </Button>
-          <Button disabled={isSubmitting} onClick={() => onTrust(true)}>
-            {t("Add to trusted sites")}
-          </Button>
+          <TrustOption
+            name={radioName}
+            title={isPage ? t("Always trust this page") : t("Always trust this site")}
+            description={t("Adds it to trusted sites · remove it any time in Settings")}
+            checked={remember}
+            onSelect={() => setRemember(true)}
+          />
         </div>
-      </ModalDialog>
-    </Modal>
+      </div>
+      <Button
+        className="w-full shrink-0"
+        primary
+        processing={isSubmitting}
+        onClick={() => onTrust(remember)}
+      >
+        {t("Continue to site")}
+      </Button>
+    </CardStep>
+  )
+}
+
+type WarningStepProps = {
+  displayUrl: string
+  isBlockaid: boolean
+  canTrust: boolean
+  isActive: boolean
+  onTrustClick: () => void
+}
+
+const WarningStep: FC<WarningStepProps> = ({
+  displayUrl,
+  isBlockaid,
+  canTrust,
+  isActive,
+  onTrustClick,
+}) => {
+  const { t } = useTranslation()
+  const trustLink = useRef<HTMLButtonElement>(null)
+  const wasHidden = useRef(false)
+
+  useEffect(() => {
+    if (!isActive) wasHidden.current = true
+    else if (wasHidden.current) trustLink.current?.focus()
+  }, [isActive])
+
+  return (
+    <CardStep isActive={isActive}>
+      <CloseLink />
+      <div className="flex w-full flex-col items-center gap-8">
+        <IconBadge icon={AlertTriangleIcon} />
+        <div className="flex flex-col items-center gap-6">
+          <h1 className="m-0 pb-3 font-normal text-alert-warn text-lg">{t("Warning")}</h1>
+          <div className="text-base text-body">
+            <Trans values={{ displayUrl }} t={t}>
+              <span className="break-all">{"{{displayUrl}}"}</span> has been reported as a{" "}
+              <span className="block text-alert-warn">malicious site</span>
+            </Trans>
+          </div>
+          <div className="max-w-[24rem] text-body-inactive text-xs">
+            {isBlockaid ? (
+              t("Blockaid has flagged this website as malicious.")
+            ) : (
+              <Trans t={t}>
+                This URL has been reported as a known phishing site on a community maintained list.
+              </Trans>
+            )}
+          </div>
+        </div>
+      </div>
+      <div className="flex w-full shrink-0 flex-col items-center gap-10">
+        <a href={TALISMAN_WEB_APP_URL} className="w-full">
+          <Button className="w-full" primary>
+            {t("Get me out of here")}
+          </Button>
+        </a>
+        <button
+          ref={trustLink}
+          type="button"
+          disabled={!canTrust}
+          onClick={onTrustClick}
+          className="text-base text-body-secondary hover:text-body focus-visible:text-body disabled:text-body-disabled"
+        >
+          {t("I trust this site")}
+        </button>
+      </div>
+    </CardStep>
   )
 }
 
@@ -75,27 +250,24 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
     queryFn: () => api.getPhishingException(url),
     staleTime: Number.POSITIVE_INFINITY,
   })
-  const { isOpen: isTrustOpen, open: openTrustModal, close: closeTrust } = useOpenClose()
   const [shownScope, setShownScope] = useState<PhishingException | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const openTrust = useCallback(() => {
-    if (!exception || isTrustOpen) return
-    setShownScope(exception)
-    openTrustModal()
-  }, [exception, isTrustOpen, openTrustModal])
+    if (exception) setShownScope(exception)
+  }, [exception])
 
-  const dismissTrust = useCallback(() => {
-    if (!isSubmitting) closeTrust()
-  }, [isSubmitting, closeTrust])
+  const backToWarning = useCallback(() => {
+    if (!isSubmitting) setShownScope(null)
+  }, [isSubmitting])
 
   const allowSite = useCallback(
     async (remember: boolean) => {
-      if (!shownScope || !isTrustOpen || isSubmitting) return
+      if (!shownScope || isSubmitting) return
       setIsSubmitting(true)
       try {
         if (!(await api.allowPhishingSite(url, remember, shownScope))) {
-          closeTrust()
+          setShownScope(null)
           setIsSubmitting(false)
           notify({
             type: "warn",
@@ -115,7 +287,7 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
         notify({ type: "error", title: t("Failed to trust this site"), cause: err })
       }
     },
-    [url, isBlockaid, shownScope, isTrustOpen, isSubmitting, refetch, closeTrust, t]
+    [url, isBlockaid, shownScope, isSubmitting, refetch, t]
   )
 
   const displayUrl = useMemo(() => {
@@ -128,53 +300,25 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
   }, [url, exception])
 
   return (
-    <div className="max-h-screen bg-black-tertiary">
-      <div className="flex h-screen flex-col items-center justify-center">
-        <TalismanWhiteLogo className="my-16 h-16 w-4/12" />
-        <div className="flex grow items-center">
-          <div className="scrollable scrollable-700 flex flex-col overflow-auto">
-            <div className="flex max-w-3xl flex-col items-center gap-16 self-center rounded-lg bg-black-primary p-20 text-center text-body-secondary">
-              <AlertTriangleIcon className="inline-block text-[4.8125rem] text-alert-warn" />
-              <h1 className="m-0 text-alert-warn text-bold text-xl">{t("Warning")}</h1>
-              <div className="font-light text-lg text-white">
-                <Trans values={{ displayUrl }} t={t}>
-                  <span className="block break-all">{"{{displayUrl}}"}</span> has been reported as a{" "}
-                  <span className="block text-alert-warn">malicious site</span>
-                </Trans>
-              </div>
-              <div className="leading-10">
-                {isBlockaid ? (
-                  t("Blockaid has flagged this website as malicious.")
-                ) : (
-                  <Trans t={t}>
-                    This URL has been reported as a known phishing site on a community maintained
-                    list.
-                  </Trans>
-                )}
-              </div>
-              <div className="flex w-full flex-col gap-4">
-                <a href={TALISMAN_WEB_APP_URL}>
-                  <Button className="w-full" primary>
-                    {t("Get me out of here")}
-                  </Button>
-                </a>
-                <Button className="w-full" onClick={openTrust} disabled={!exception}>
-                  {t("I trust this site")}
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      {shownScope && (
-        <TrustModal
-          exception={shownScope}
-          isOpen={isTrustOpen}
-          isSubmitting={isSubmitting}
-          onClose={dismissTrust}
-          onTrust={allowSite}
+    <div className="flex min-h-screen flex-col items-center justify-center gap-28 bg-black-tertiary px-8 pt-8 pb-44">
+      <TalismanWhiteLogo className="h-16 w-4/12 shrink-0" />
+      <section className="grid min-h-[25rem] w-[34rem] max-w-full rounded-lg bg-black-primary text-center">
+        <WarningStep
+          displayUrl={displayUrl}
+          isBlockaid={isBlockaid}
+          canTrust={!!exception}
+          isActive={!shownScope}
+          onTrustClick={openTrust}
         />
-      )}
+        {shownScope && (
+          <TrustStep
+            exception={shownScope}
+            isSubmitting={isSubmitting}
+            onBack={backToWarning}
+            onTrust={allowSite}
+          />
+        )}
+      </section>
     </div>
   )
 }

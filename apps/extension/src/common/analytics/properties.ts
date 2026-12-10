@@ -385,7 +385,7 @@ export const properties = {
     "Which check flagged the site: the community phishing lists, or Blockaid's site scan."
   ),
   remembered: p.bool(
-    "The user chose Add to trusted sites, so the wallet keeps trusting the site after a browser restart."
+    "The user chose Always trust this site, so the wallet keeps trusting the site after a browser restart."
   ),
   mode: p.enum(
     ["add", "edit", ...STAKING_ACTIONS],

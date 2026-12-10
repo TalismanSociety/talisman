@@ -39,12 +39,18 @@ describe("PhishingPage", () => {
     vi.unstubAllGlobals()
   })
 
-  const trust = async (choice: string) => {
+  const openTrustStep = async () => {
     await waitFor(() => expect(trustButton()).toHaveProperty("disabled", false))
     fireEvent.click(trustButton())
-    const choiceButton = await screen.findByRole("button", { name: choice })
+  }
+
+  const continueButton = () => screen.getByRole("button", { name: "Continue to site" })
+
+  const trust = async (choice: RegExp) => {
+    await openTrustStep()
+    fireEvent.click(await screen.findByRole("radio", { name: choice }))
     await act(async () => {
-      fireEvent.click(choiceButton)
+      fireEvent.click(continueButton())
     })
   }
 
@@ -52,7 +58,7 @@ describe("PhishingPage", () => {
     getPhishingException.mockResolvedValue({ host: "my-preview.pages.dev" })
     renderWarning(site)
 
-    await trust("Add to trusted sites")
+    await trust(/Always trust this site/)
 
     await waitFor(() => expect(leaveTo).toHaveBeenCalledWith(site))
     expect(allowPhishingSite).toHaveBeenCalledWith(site, true, { host: "my-preview.pages.dev" })
@@ -66,9 +72,21 @@ describe("PhishingPage", () => {
     getPhishingException.mockResolvedValue({ host: "my-preview.pages.dev" })
     renderWarning(site)
 
-    await trust("Until I restart my browser")
+    await trust(/Just this session/)
 
     await waitFor(() => expect(leaveTo).toHaveBeenCalledWith(site))
+    expect(allowPhishingSite).toHaveBeenCalledWith(site, false, { host: "my-preview.pages.dev" })
+  })
+
+  test("trusts the site for this session unless the user picks otherwise", async () => {
+    getPhishingException.mockResolvedValue({ host: "my-preview.pages.dev" })
+    renderWarning(site)
+
+    await openTrustStep()
+    await act(async () => {
+      fireEvent.click(continueButton())
+    })
+
     expect(allowPhishingSite).toHaveBeenCalledWith(site, false, { host: "my-preview.pages.dev" })
   })
 
@@ -77,45 +95,41 @@ describe("PhishingPage", () => {
     allowPhishingSite.mockReturnValue(new Promise(() => {}))
     renderWarning(site)
 
-    await trust("Add to trusted sites")
-    fireEvent.click(screen.getByRole("button", { name: "Until I restart my browser" }))
-    fireEvent.click(screen.getByRole("button", { name: "Add to trusted sites" }))
+    await trust(/Always trust this site/)
+    fireEvent.click(continueButton())
 
     expect(allowPhishingSite).toHaveBeenCalledTimes(1)
   })
 
-  test("keeps the dialog open while the choice is being saved", async () => {
+  test("stays on the choice while it is being saved", async () => {
     getPhishingException.mockResolvedValue({ host: "my-preview.pages.dev" })
     allowPhishingSite.mockReturnValue(new Promise(() => {}))
     renderWarning(site)
 
-    await trust("Add to trusted sites")
+    await trust(/Always trust this site/)
     fireEvent.keyDown(document, { key: "Escape" })
+    fireEvent.click(screen.getByRole("button", { name: "Back" }))
 
-    await expect(
-      waitFor(
-        () => expect(screen.queryByRole("button", { name: "Add to trusted sites" })).toBeNull(),
-        { timeout: 500 }
-      )
-    ).rejects.toThrow()
+    expect(screen.getByText("Trust this site?")).toBeTruthy()
   })
 
-  test("saves nothing when the user closes the dialog", async () => {
+  test.each([
+    ["the back button", () => fireEvent.click(screen.getByRole("button", { name: "Back" }))],
+    ["Escape", () => fireEvent.keyDown(document, { key: "Escape" })],
+  ])("saves nothing when the user goes back with %s", async (_, goBack) => {
     getPhishingException.mockResolvedValue({ host: "my-preview.pages.dev" })
     renderWarning(site)
 
-    await waitFor(() => expect(trustButton()).toHaveProperty("disabled", false))
-    fireEvent.click(trustButton())
+    await openTrustStep()
     await screen.findByText("Trust this site?")
-    fireEvent.keyDown(document, { key: "Escape" })
+    goBack()
 
-    await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "Add to trusted sites" })).toBeNull()
-    )
+    await waitFor(() => expect(document.activeElement).toBe(trustButton()))
+    expect(screen.queryByText("Trust this site?")).toBeNull()
     expect(allowPhishingSite).not.toHaveBeenCalled()
   })
 
-  test("keeps the scope the dialog shows when the opener is pressed again", async () => {
+  test("keeps the scope it shows when the lists change meanwhile", async () => {
     getPhishingException
       .mockResolvedValueOnce({ url: page })
       .mockResolvedValue({ host: "sites.google.com" })
@@ -128,25 +142,24 @@ describe("PhishingPage", () => {
       </QueryClientProvider>
     )
 
-    await waitFor(() => expect(trustButton()).toHaveProperty("disabled", false))
-    fireEvent.click(trustButton())
+    await openTrustStep()
     await screen.findByText("Trust this page?")
     await act(() => client.refetchQueries({ queryKey: ["phishingException", page] }))
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
-    fireEvent.click(trustButton())
+    await act(async () => {
+      fireEvent.click(continueButton())
+    })
 
-    expect(screen.getByText("Trust this page?")).toBeTruthy()
-    expect(screen.queryByText("Trust this site?")).toBeNull()
+    expect(allowPhishingSite).toHaveBeenCalledWith(page, false, { url: page })
   })
 
   test("asks about the page only, when only the page is listed", async () => {
     getPhishingException.mockResolvedValue({ url: page })
     renderWarning(`${page}?ref=link`)
 
-    await waitFor(() => expect(trustButton()).toHaveProperty("disabled", false))
-    fireEvent.click(trustButton())
+    await openTrustStep()
 
     expect(await screen.findByText("Trust this page?")).toBeTruthy()
+    expect(screen.getByRole("radio", { name: /Always trust this page/ })).toBeTruthy()
   })
 
   test("asks again when the lists changed since the warning was shown", async () => {
@@ -156,7 +169,7 @@ describe("PhishingPage", () => {
     allowPhishingSite.mockResolvedValueOnce(false)
     renderWarning(page)
 
-    await trust("Add to trusted sites")
+    await trust(/Always trust this page/)
     await waitFor(() => expect(getPhishingException).toHaveBeenCalledTimes(2))
     fireEvent.click(trustButton())
 
