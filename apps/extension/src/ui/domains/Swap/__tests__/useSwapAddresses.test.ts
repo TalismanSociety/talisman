@@ -69,6 +69,7 @@ const mockUnregisteredRotatingAddresses = vi.fn(
 const mockRegistrationCheck = vi.fn((_account?: { address: string } | null) => ({
   registration: "not-needed",
   hasCheckFailed: false,
+  isCachedAnswer: false,
 }))
 vi.mock("@ui/domains/Account/BittensorRegistration/useBittensorRegistration", () => ({
   useBittensorRegistrationCheck: (account?: { address: string } | null) =>
@@ -326,6 +327,7 @@ describe("useSwapAddresses — recipients that must register first", () => {
     mockRegistrationCheck.mockImplementation((account) => ({
       registration: account?.address === SUB_ACCOUNT_A.address ? "unregistered" : "not-needed",
       hasCheckFailed: false,
+      isCachedAnswer: false,
     }))
   })
 
@@ -377,10 +379,33 @@ describe("useSwapAddresses — recipients that must register first", () => {
     expect(setToAddress).toHaveBeenLastCalledWith(SUB_ACCOUNT_B.address)
   })
 
+  it("keeps a recipient while a remembered unregistered answer is checked again", () => {
+    mockRegistrationCheck.mockImplementation(() => ({
+      registration: "unregistered",
+      hasCheckFailed: false,
+      isCachedAnswer: true,
+    }))
+    const setToAddress = vi.fn()
+    const { result } = renderHook(() =>
+      useSwapAddresses(
+        defaultProps({
+          fromAddress: SUB_ACCOUNT_B.address,
+          toAddress: SUB_ACCOUNT_A.address,
+          fromTokenId: "sub-token",
+          toTokenId: "sub-token",
+          setToAddress,
+        })
+      )
+    )
+    expect(setToAddress).not.toHaveBeenCalled()
+    expect(result.current.toRegistrationCheck.registration).toBe("unknown")
+  })
+
   it("keeps a recipient while its registration on the destination network is unknown", () => {
     mockRegistrationCheck.mockImplementation(() => ({
       registration: "unknown",
       hasCheckFailed: false,
+      isCachedAnswer: false,
     }))
     const setToAddress = vi.fn()
     const { result } = renderHook(() =>
@@ -418,6 +443,7 @@ describe("useSwapAddresses — wallet accounts the network can't use", () => {
     mockRegistrationCheck.mockImplementation(() => ({
       registration: "not-needed",
       hasCheckFailed: false,
+      isCachedAnswer: false,
     }))
     mockIsAccountCompatibleWithNetwork.mockImplementation(
       (network: { platform: string }, account: { address: string }) => {

@@ -40,13 +40,14 @@ export const useBittensorRegistrationCheck = (
   networkId: string | null | undefined
 ) => {
   const isRotating = isAccountBittensorPqRotating(account)
-  const { data, isError, errorUpdateCount } = useQuery(
+  const { data, isError, errorUpdateCount, isFetchedAfterMount } = useQuery(
     isRegisteredQueryOptions(networkId, isRotating ? account.address : null)
   )
   const isRetryingWithoutAnswer = data === undefined && errorUpdateCount > 0
   return {
     registration: toRegistration(isRotating, data),
     hasCheckFailed: isError || isRetryingWithoutAnswer,
+    isCachedAnswer: !isFetchedAfterMount,
   }
 }
 

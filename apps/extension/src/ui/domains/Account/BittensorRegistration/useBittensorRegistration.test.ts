@@ -57,7 +57,7 @@ describe("useBittensorRegistrationCheck", () => {
     rpc.isDown = false
     act(() => void client.refetchQueries({ queryKey: ["isRegisteredOnBittensor"] }))
     await waitFor(() => expect(rpc.pending.length).toBe(1))
-    expect(result.current).toEqual({ registration: "unknown", hasCheckFailed: true })
+    expect(result.current).toMatchObject({ registration: "unknown", hasCheckFailed: true })
 
     await act(async () => {
       while (rpc.pending.length) {

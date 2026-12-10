@@ -73,8 +73,14 @@ export function useSwapAddresses({
         : null,
     [toNetworkAccounts, toAddress]
   )
-  const toRegistrationCheck = useBittensorRegistrationCheck(toAccount, toNetwork?.id)
-  const toRegistration = toRegistrationCheck.registration
+  const toCheck = useBittensorRegistrationCheck(toAccount, toNetwork?.id)
+  const isToUnregisteredUnconfirmed =
+    toCheck.registration === "unregistered" && (toCheck.isCachedAnswer || toCheck.hasCheckFailed)
+  const toRegistration = isToUnregisteredUnconfirmed ? "unknown" : toCheck.registration
+  const toRegistrationCheck = useMemo(
+    () => ({ registration: toRegistration, hasCheckFailed: toCheck.hasCheckFailed }),
+    [toRegistration, toCheck.hasCheckFailed]
+  )
 
   // Track whether the user has explicitly picked an account via the account picker.
   // When true, auto-selection is suppressed to respect the user's choice.
