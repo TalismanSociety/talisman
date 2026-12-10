@@ -86,13 +86,6 @@ const RegisterForm = () => {
       }
       contentClassName="text-body-secondary flex size-full flex-col gap-8 p-12 pt-0 text-sm leading-paragraph"
     >
-      <p>
-        {t(
-          "Before {{name}} can receive funds, it must be registered on the network. Another of your accounts pays a one-time deposit, which stays locked in the paying account for good.",
-          { name: account?.name ?? t("this account") }
-        )}
-      </p>
-
       <div className="flex flex-col gap-4 rounded bg-grey-900 p-4">
         <Row label={t("Account")}>
           <StakingAccountDisplay address={account?.address} chainId={networkId} className="px-4" />
