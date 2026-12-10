@@ -139,6 +139,7 @@ export type VirtualScreen =
   | "/locked"
   | "/migrating"
   | "/phishing-page-detected/:url"
+  | "/phishing-page-detected/:url/trust"
 
 export const useVirtualScreen = (name: VirtualScreen) => {
   const id = useRegistrationId()

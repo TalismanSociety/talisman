@@ -1,10 +1,24 @@
 import { TALISMAN_WEB_APP_DOMAIN } from "@common/constants"
 import { log } from "@common/log"
+import type { Subscription } from "rxjs"
+
 import { getBlobStore } from "../../../db/blobs"
 import { sessionStorage } from "../../../util/sessionStorageCompat"
 import { getHostName } from "../helpers"
+import {
+  EMPTY_PHISHING_EXCEPTIONS,
+  isSameException,
+  type PhishingException,
+  type PhishingExceptions,
+  phishingExceptionsStore,
+  toPhishingExceptions,
+  withException,
+  withoutAllOf,
+  withoutException,
+} from "../store.phishingExceptions"
 import { initialPhishingList } from "./initial-phishing-list"
 import { createPhishingDetector, type MetaMaskPhishingList } from "./phishingDetector"
+import type { PhishingSource } from "./phishingSource"
 
 // Supports ETag-based conditional requests (304 = no re-download).
 const METAMASK_CONFIG_URL = "https://phishing-detection.api.cx.metamask.io/v1/stalelist"
@@ -58,6 +72,8 @@ function normaliseUrlException(url: string): string | null {
     const parsed = new URL(url)
     parsed.hash = ""
     parsed.search = ""
+    parsed.username = ""
+    parsed.password = ""
     parsed.hostname = parsed.hostname.toLowerCase()
     return parsed.toString()
   } catch {
@@ -93,8 +109,9 @@ const checkHost = (deny: Set<string>, host: string): boolean => {
 
 let metamaskDetector = createPhishingDetector(initialPhishingList)
 let polkadotDeny = new Set<string>()
-const talismanAllowHosts = new Set<string>(DEFAULT_ALLOW)
-const talismanAllowUrls = new Set<string>()
+let sessionExceptions = EMPTY_PHISHING_EXCEPTIONS
+let savedExceptions = EMPTY_PHISHING_EXCEPTIONS
+let savedExceptionsSubscription: Subscription | null = null
 const etags = { polkadot: "", metamask: "" }
 
 /** Controller for in-flight fetch requests; aborted on dispose or new refresh cycle. */
@@ -170,6 +187,9 @@ let lifecycleGeneration = 0
 function ensureInitialised(): Promise<void> {
   if (!initialised) {
     const generation = lifecycleGeneration
+    savedExceptionsSubscription = phishingExceptionsStore.observable.subscribe((exceptions) => {
+      savedExceptions = exceptions
+    })
     const promise = restorePersistedState().then(async ({ hasMetamaskCache }) => {
       if (generation !== lifecycleGeneration || initialised !== promise) return
       if (!hasMetamaskCache) await refreshPhishingLists()
@@ -187,14 +207,15 @@ async function restorePersistedState(): Promise<{ hasMetamaskCache: boolean }> {
   let hasMetamaskCache = false
 
   try {
-    const [mmBlob, pdBlob, exceptions] = await Promise.all([
+    const [mmBlob, pdBlob, session, saved] = await Promise.all([
       metamaskBlobStore.get(),
       polkadotBlobStore.get(),
       sessionStorage.get("phishingExceptions"),
+      phishingExceptionsStore.get().catch(() => EMPTY_PHISHING_EXCEPTIONS),
     ])
 
-    for (const host of exceptions?.hosts ?? []) talismanAllowHosts.add(host)
-    for (const url of exceptions?.urls ?? []) talismanAllowUrls.add(url)
+    sessionExceptions = toPhishingExceptions(session)
+    savedExceptions = saved
 
     if (mmBlob && isValidMetamaskList(mmBlob.data)) {
       metamaskDetector = createPhishingDetector(mmBlob.data)
@@ -254,8 +275,7 @@ export async function isPhishingSite(url: string): Promise<boolean> {
   const { val: host, ok } = getHostName(url)
   if (!ok) return false
 
-  // talisman host allow list (includes host-scoped user exceptions)
-  if (talismanAllowHosts.has(host)) return false
+  if (isAllowedHost(host)) return false
 
   // polkadot deny list
   if (checkHost(polkadotDeny, host)) {
@@ -267,7 +287,7 @@ export async function isPhishingSite(url: string): Promise<boolean> {
   const { match, result: mmResult } = metamaskDetector(url)
   if (mmResult) {
     const urlException = normaliseUrlException(url)
-    if (urlException && isPathMatch(match) && talismanAllowUrls.has(urlException)) return false
+    if (urlException && isPathMatch(match) && isAllowedUrl(urlException)) return false
 
     log.warn(`Phishing site listed on MetaMask list: ${host}`)
     return true
@@ -276,42 +296,109 @@ export async function isPhishingSite(url: string): Promise<boolean> {
   return false
 }
 
+const userExceptions = () => [sessionExceptions, savedExceptions]
+
+const isAllowedHost = (host: string) =>
+  DEFAULT_ALLOW.includes(host) || userExceptions().some(({ hosts }) => hosts.includes(host))
+
+const isAllowedUrl = (url: string) => userExceptions().some(({ urls }) => urls.includes(url))
+
 export function isExemptHost(host: string): boolean {
   return (
-    talismanAllowHosts.has(host) ||
-    [...talismanAllowUrls].some((url) => new URL(url).hostname === host)
+    isAllowedHost(host) ||
+    userExceptions().some(({ urls }) => urls.some((url) => new URL(url).hostname === host))
   )
 }
 
+/**
+ * The narrowest exception that stops this warning: the URL itself when only a path is listed.
+ * None when the lists no longer flag a URL they warned about, so a delisted page never widens to its host.
+ */
+function toException(url: string, source: PhishingSource): PhishingException | null {
+  const { val: host, ok } = getHostName(url)
+  if (!ok || !host) return null
+
+  if (checkHost(polkadotDeny, host)) return { host }
+  const { match, result: mmResult } = metamaskDetector(url)
+  if (!mmResult) return source === "blockaid" ? { host } : null
+  if (!isPathMatch(match)) return { host }
+
+  const urlException = normaliseUrlException(url)
+  return urlException ? { url: urlException } : null
+}
+
 // session storage outlives service worker suspension, but not a browser or extension restart
-function saveExceptions() {
-  return sessionStorage.set({
-    phishingExceptions: { hosts: [...talismanAllowHosts], urls: [...talismanAllowUrls] },
+async function setSessionExceptions(exceptions: PhishingExceptions) {
+  await sessionStorage.set({ phishingExceptions: exceptions })
+  sessionExceptions = exceptions
+}
+
+/** The exception that "I trust this site" would add for this URL. */
+export async function getException(
+  url: string,
+  source: PhishingSource
+): Promise<PhishingException | null> {
+  await ensureInitialised()
+  return toException(url, source)
+}
+
+let exceptionWrites: Promise<unknown> = Promise.resolve()
+
+/** Run exception writes one at a time, so each reads both storage areas as the previous one left them. */
+function inTurn<T>(write: () => Promise<T>): Promise<T> {
+  const result = exceptionWrites.then(write)
+  exceptionWrites = result.catch(() => undefined)
+  return result
+}
+
+/**
+ * Allow a URL until the browser restarts, or until the user removes it when `remember` is set.
+ * Refuses when the lists changed since the user saw `confirmed`, so a trust never covers more than they agreed to.
+ */
+export function addException(
+  url: string,
+  source: PhishingSource,
+  remember: boolean,
+  confirmed: PhishingException
+): Promise<boolean> {
+  return inTurn(async () => {
+    await ensureInitialised()
+
+    const exception = toException(url, source)
+    if (!exception || !isSameException(exception, confirmed)) return false
+
+    if (remember)
+      savedExceptions = await phishingExceptionsStore.mutate((saved) =>
+        withException(saved, exception)
+      )
+    else await setSessionExceptions(withException(sessionExceptions, exception))
+    return true
   })
 }
 
-/** Allow a URL so it is no longer flagged as phishing until the browser restarts. */
-export async function addException(url: string): Promise<boolean> {
-  await ensureInitialised()
+/** Forget an exception, remembered or not, so the site is flagged again. */
+export function removeException(exception: PhishingException): Promise<void> {
+  return inTurn(async () => {
+    await ensureInitialised()
 
-  const { val: host, ok } = getHostName(url)
-  if (!ok) return false
+    await setSessionExceptions(withoutException(sessionExceptions, exception))
+    savedExceptions = await phishingExceptionsStore.mutate((saved) =>
+      withoutException(saved, exception)
+    )
+  })
+}
 
-  const polkadotHostHit = checkHost(polkadotDeny, host)
-  const { match, result: mmResult } = metamaskDetector(url)
+/** Forget every remembered exception, so each of those sites is flagged again. */
+export function removeAllExceptions(): Promise<void> {
+  return inTurn(async () => {
+    await ensureInitialised()
 
-  if (!polkadotHostHit && mmResult && isPathMatch(match)) {
-    const urlException = normaliseUrlException(url)
-    if (!urlException) return false
-
-    talismanAllowUrls.add(urlException)
-    await saveExceptions()
-    return true
-  }
-
-  talismanAllowHosts.add(host)
-  await saveExceptions()
-  return true
+    const remembered = await phishingExceptionsStore.get()
+    await setSessionExceptions(withoutAllOf(sessionExceptions, remembered))
+    savedExceptions = await phishingExceptionsStore.mutate((saved) =>
+      withoutAllOf(saved, remembered)
+    )
+  })
 }
 
 /** Tear down timers and abort in-flight fetches. Useful for clean shutdown and testing. */
@@ -327,8 +414,9 @@ export function dispose(): void {
   polkadotDeny = new Set()
   etags.metamask = ""
   etags.polkadot = ""
-  talismanAllowHosts.clear()
-  for (const host of DEFAULT_ALLOW) talismanAllowHosts.add(host)
-  talismanAllowUrls.clear()
+  savedExceptionsSubscription?.unsubscribe()
+  savedExceptionsSubscription = null
+  sessionExceptions = EMPTY_PHISHING_EXCEPTIONS
+  savedExceptions = EMPTY_PHISHING_EXCEPTIONS
   initialised = null
 }

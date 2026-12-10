@@ -186,20 +186,21 @@ class StorageProvider<T extends { [index: string]: any }> implements Store<T> {
     const { newValue } = change
     if (!newValue) return
 
-    this.#subscriptionSubject.next({
-      ...this.#initialData,
-      ...newValue,
-    })
+    this.#subscriptionSubject.next(this.parse(newValue))
+  }
+
+  /** Turn what storage holds into a value, filling in the initial data's defaults. */
+  protected parse(stored: unknown): T {
+    return { ...this.#initialData, ...(stored as Partial<T>) } as T
   }
 
   /** Get a stored value based on key. */
   async get(): Promise<T>
   async get<K extends keyof T, V = T[K]>(key: K): Promise<V>
   async get<K extends keyof T, V = T[K]>(key?: K): Promise<T | V> {
-    const initializedStorage = {
-      ...this.#initialData,
-      ...(await chrome.storage.local.get(this.#prefix))[this.#prefix],
-    }
+    const initializedStorage = this.parse(
+      (await chrome.storage.local.get(this.#prefix))[this.#prefix]
+    )
 
     return key !== undefined ? initializedStorage[key] : initializedStorage
   }
