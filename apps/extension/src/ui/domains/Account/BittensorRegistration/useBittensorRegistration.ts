@@ -35,16 +35,21 @@ const toRegistration = (
   return isRegistered ? "registered" : "unregistered"
 }
 
+export const useBittensorRegistrationCheck = (
+  account: Account | null | undefined,
+  networkId: string | null | undefined
+) => {
+  const isRotating = isAccountBittensorPqRotating(account)
+  const { data, isError } = useQuery(
+    isRegisteredQueryOptions(networkId, isRotating ? account.address : null)
+  )
+  return { registration: toRegistration(isRotating, data), hasCheckFailed: isError }
+}
+
 export const useBittensorRegistration = (
   account: Account | null | undefined,
   networkId: string | null | undefined
-): BittensorRegistration => {
-  const isRotating = isAccountBittensorPqRotating(account)
-  const { data } = useQuery(
-    isRegisteredQueryOptions(networkId, isRotating ? account.address : null)
-  )
-  return toRegistration(isRotating, data)
-}
+): BittensorRegistration => useBittensorRegistrationCheck(account, networkId).registration
 
 export const shouldOfferRegistration = (registrations: BittensorRegistration[]) =>
   !registrations.includes("registered") && registrations.includes("unregistered")

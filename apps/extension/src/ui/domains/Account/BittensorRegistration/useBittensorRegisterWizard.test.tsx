@@ -48,7 +48,7 @@ const ACCOUNTS: Account[] = [
 
 const bobFee = vi.hoisted(() => ({ resolve: null as null | ((fee: bigint) => void) }))
 const network = vi.hoisted(() => ({ hashedAccountsEnabled: true as boolean | Error }))
-const registration = vi.hoisted(() => ({ value: "unregistered" as string }))
+const registration = vi.hoisted(() => ({ value: "unregistered" as string, hasCheckFailed: false }))
 const nativeToken = vi.hoisted(() => ({ existentialDeposit: "0" }))
 
 const sapi = {
@@ -85,7 +85,10 @@ vi.mock("./useBittensorRegisterModal", () => ({
   }),
 }))
 vi.mock("./useBittensorRegistration", () => ({
-  useBittensorRegistration: () => registration.value,
+  useBittensorRegistrationCheck: () => ({
+    registration: registration.value,
+    hasCheckFailed: registration.hasCheckFailed,
+  }),
 }))
 vi.mock("@ui/state/accounts", () => ({
   useAccounts: () => ACCOUNTS,
@@ -132,12 +135,16 @@ const renderWizard = () => {
       <BittensorRegisterWizardProvider>{children}</BittensorRegisterWizardProvider>
     </QueryClientProvider>
   )
-  return renderHook(() => useBittensorRegisterWizard(), { wrapper })
+  return Object.assign(
+    renderHook(() => useBittensorRegisterWizard(), { wrapper }),
+    { client }
+  )
 }
 
 beforeEach(() => {
   network.hashedAccountsEnabled = true
   registration.value = "unregistered"
+  registration.hasCheckFailed = false
   nativeToken.existentialDeposit = "0"
 })
 
@@ -155,6 +162,36 @@ it("offers to register only once the account is known to be unregistered on the 
   registration.value = "unregistered"
   rerender()
   expect(result.current.canRegister).toBe(true)
+})
+
+it("turns register off while the account's registration check fails to refresh", async () => {
+  const { result, rerender } = renderWizard()
+  await waitFor(() => expect(result.current.canRegister).toBe(true))
+
+  registration.hasCheckFailed = true
+  rerender()
+  expect(result.current.canRegister).toBe(false)
+
+  registration.hasCheckFailed = false
+  rerender()
+  expect(result.current.canRegister).toBe(true)
+})
+
+it("turns register off while the network's registration flag fails to refresh", async () => {
+  const { result, client } = renderWizard()
+  await waitFor(() => expect(result.current.payload).toBeDefined())
+  const refreshFlag = () =>
+    act(() => client.refetchQueries({ queryKey: ["bittensorHashedAccountsEnabled"] }))
+
+  network.hashedAccountsEnabled = new Error("rpc down")
+  await refreshFlag()
+  await waitFor(() => expect(result.current.payload).toBeUndefined())
+  expect(result.current.isRegistrationStatusUnknown).toBe(true)
+
+  network.hashedAccountsEnabled = true
+  await refreshFlag()
+  await waitFor(() => expect(result.current.payload).toBeDefined())
+  expect(result.current.isRegistrationStatusUnknown).toBe(false)
 })
 
 it("offers no registration to sign while the network has hashed accounts switched off", async () => {

@@ -19,7 +19,7 @@ import type { Hex } from "viem"
 
 import { getRegisterPayload, getRegistrationDeposit, isHashedAccountsEnabled } from "./registerTx"
 import { useBittensorRegisterModal } from "./useBittensorRegisterModal"
-import { useBittensorRegistration } from "./useBittensorRegistration"
+import { useBittensorRegistrationCheck } from "./useBittensorRegistration"
 
 type Step = "form" | "follow-up"
 
@@ -41,7 +41,8 @@ const useBittensorRegisterWizardProvider = () => {
       (networkIds.includes(BITTENSOR_NETWORK_ID) ? BITTENSOR_NETWORK_ID : networkIds[0])
   )
   const nativeToken = useToken(networkId ? subNativeTokenId(networkId) : null, "substrate-native")
-  const registration = useBittensorRegistration(account, networkId)
+  const { registration, hasCheckFailed: hasRegistrationCheckFailed } =
+    useBittensorRegistrationCheck(account, networkId)
 
   const network = useNetworkById(networkId)
   const isPayer = useCallback(
@@ -78,12 +79,13 @@ const useBittensorRegisterWizardProvider = () => {
     queryFn: () => (sapi ? getRegistrationDeposit(sapi) : null),
     enabled: !!sapi,
   })
-  const { data: isRegistrationOpen, isError: isRegistrationFlagError } = useQuery({
+  const { data: registrationFlag, isError: isRegistrationFlagError } = useQuery({
     queryKey: ["bittensorHashedAccountsEnabled", sapi?.id],
     queryFn: () => (sapi ? isHashedAccountsEnabled(sapi) : null),
     enabled: !!sapi,
     refetchInterval: 12_000,
   })
+  const isRegistrationOpen = isRegistrationFlagError ? undefined : registrationFlag
 
   const {
     data: payloadData,
@@ -163,7 +165,7 @@ const useBittensorRegisterWizardProvider = () => {
     isLoadingFeeEstimate,
     errorFeeEstimate,
     hasEnoughFunds,
-    canRegister: !!hasEnoughFunds && registration === "unregistered",
+    canRegister: !!hasEnoughFunds && registration === "unregistered" && !hasRegistrationCheckFailed,
     isAlreadyRegistered: registration === "registered",
     isRegistrationClosed: isRegistrationOpen === false,
     isRegistrationStatusUnknown: isRegistrationOpen === undefined && isRegistrationFlagError,
