@@ -7,7 +7,24 @@ export type PhishingExceptions = { hosts: string[]; urls: string[] }
 
 export const EMPTY_PHISHING_EXCEPTIONS: PhishingExceptions = { hosts: [], urls: [] }
 
-class PhishingExceptionsStore extends StorageProvider<PhishingExceptions> {}
+/** Keeps the well-formed entries of a stored value, so a hand-edited backup cannot break phishing checks. */
+export const toPhishingExceptions = (stored: unknown): PhishingExceptions => {
+  const { hosts, urls } = (stored ?? {}) as Partial<Record<keyof PhishingExceptions, unknown>>
+  return {
+    hosts: Array.isArray(hosts)
+      ? hosts.filter((host): host is string => typeof host === "string" && host !== "")
+      : [],
+    urls: Array.isArray(urls)
+      ? urls.filter((url): url is string => typeof url === "string" && URL.canParse(url))
+      : [],
+  }
+}
+
+class PhishingExceptionsStore extends StorageProvider<PhishingExceptions> {
+  protected override parse(stored: unknown): PhishingExceptions {
+    return toPhishingExceptions(stored)
+  }
+}
 
 export const phishingExceptionsStore = new PhishingExceptionsStore(
   "phishingExceptions",

@@ -392,6 +392,18 @@ describe("remembered exceptions", () => {
     expect(await getException("file:///tmp/page.html", "blockaid")).toBeNull()
   })
 
+  it("ignore malformed entries restored from a backup", async () => {
+    await chrome.storage.local.set({
+      phishingExceptions: { hosts: null, urls: ["not a url", 42, blockedPath] },
+    })
+    await restartBrowser()
+
+    expect(await isPhishingSite(site)).toBe(true)
+    expect(await isPhishingSite(blockedPath)).toBe(false)
+    await removeAllExceptions()
+    expect(await phishingExceptionsStore.get()).toEqual(EMPTY_PHISHING_EXCEPTIONS)
+  })
+
   it("leave the site flagged when remembering it fails to save", async () => {
     vi.spyOn(phishingExceptionsStore, "mutate").mockRejectedValueOnce(
       new Error("local write failed")

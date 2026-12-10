@@ -11,6 +11,7 @@ import {
   type PhishingException,
   type PhishingExceptions,
   phishingExceptionsStore,
+  toPhishingExceptions,
   withException,
   withoutAllOf,
   withoutException,
@@ -213,7 +214,7 @@ async function restorePersistedState(): Promise<{ hasMetamaskCache: boolean }> {
       phishingExceptionsStore.get().catch(() => EMPTY_PHISHING_EXCEPTIONS),
     ])
 
-    sessionExceptions = session ?? EMPTY_PHISHING_EXCEPTIONS
+    sessionExceptions = toPhishingExceptions(session)
     savedExceptions = saved
 
     if (mmBlob && isValidMetamaskList(mmBlob.data)) {

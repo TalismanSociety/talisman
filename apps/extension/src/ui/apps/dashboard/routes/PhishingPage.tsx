@@ -1,4 +1,4 @@
-import { TALISMAN_WEBSITE_URL } from "@common/constants"
+import { PHISHING_PAGE_REDIRECT, TALISMAN_WEBSITE_URL } from "@common/constants"
 import type { PhishingSource } from "@core/domains/app/protector/phishingSource"
 import type { PhishingException } from "@core/domains/app/store.phishingExceptions"
 import { AlertTriangleIcon, ChevronLeftIcon, GlobeIcon, XIcon } from "@talismn/icons"
@@ -27,6 +27,22 @@ import { useSearchParams } from "react-router-dom"
 type PhishingPageProps = {
   url: string
 }
+
+/** The flagged URL in a warning route, decoded once so an encoded `/` in it stays encoded. */
+export const toPhishingPageUrl = (pathname: string): string | null => {
+  const prefix = `${PHISHING_PAGE_REDIRECT}/`
+  if (!pathname.startsWith(prefix)) return null
+  const segment = pathname.slice(prefix.length)
+  if (!segment || segment.includes("/")) return null
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return null
+  }
+}
+
+const isWebUrl = (url: string) =>
+  URL.canParse(url) && ["http:", "https:"].includes(new URL(url).protocol)
 
 const HEADER_BUTTON =
   "absolute top-10 rounded-xs text-[1.5rem] text-body-secondary outline-body hover:text-body focus-visible:text-body focus-visible:outline-1"
@@ -281,11 +297,14 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
     shownScope ? "/phishing-page-detected/:url/trust" : "/phishing-page-detected/:url"
   )
 
+  const isNoLongerFlagged = exception === null && isWebUrl(url)
+
   const openTrust = useCallback(() => {
+    if (isNoLongerFlagged) return window.location.replace(url)
     if (!exception) return
     setRemember(false)
     setShownScope(exception)
-  }, [exception])
+  }, [exception, isNoLongerFlagged, url])
 
   const trustScope = shownScope ?? exception
 
@@ -298,6 +317,8 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
     setIsSubmitting(true)
     try {
       if (!(await api.allowPhishingSite(url, source, remember, shownScope))) {
+        const { data: scope } = await refetch()
+        if (scope === null && isWebUrl(url)) return window.location.replace(url)
         setShownScope(null)
         setIsSubmitting(false)
         notify({
@@ -305,7 +326,6 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
           title: t("The warning changed"),
           subtitle: t("Review it before trusting again."),
         })
-        await refetch()
         return
       }
       track("phishing_site_trusted", {
@@ -335,7 +355,7 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
         <WarningStep
           displayUrl={displayUrl}
           isBlockaid={isBlockaid}
-          canTrust={!!exception}
+          canTrust={!!exception || isNoLongerFlagged}
           isActive={!shownScope}
           onTrustClick={openTrust}
         />

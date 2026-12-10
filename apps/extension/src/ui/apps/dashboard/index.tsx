@@ -1,4 +1,4 @@
-import { DEBUG, PHISHING_PAGE_REDIRECT } from "@common/constants"
+import { DEBUG } from "@common/constants"
 import { api } from "@ui/api"
 import { FullScreenLocked } from "@ui/components/FullScreenLocked"
 import { NavigateWithQuery } from "@ui/components/NavigateWithQuery"
@@ -10,7 +10,7 @@ import { useLoginCheck } from "@ui/hooks/useLoginCheck"
 import { BITTENSOR_NETWORK_IDS } from "@ui/state/bittensor"
 import { type FC, lazy, type PropsWithChildren, Suspense, useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
-import { Navigate, Route, useMatch } from "react-router-dom"
+import { Navigate, Route, useLocation } from "react-router-dom"
 
 import { AccountAddLayout, AccountAddMenu } from "./routes/AccountAdd"
 import { AccountAddDerivedPage } from "./routes/AccountAdd/AccountAddDerivedPage"
@@ -25,7 +25,7 @@ import { DashboardEarnRoutes } from "./routes/Earn"
 import { AddNetworkPage } from "./routes/Networks/AddNetworkPage"
 import { EditNetworkPage } from "./routes/Networks/EditNetworkPage"
 import { NetworksPage } from "./routes/Networks/NetworksPage"
-import { PhishingPage } from "./routes/PhishingPage"
+import { PhishingPage, toPhishingPageUrl } from "./routes/PhishingPage"
 import { PortfolioRoutes } from "./routes/Portfolio"
 import { AboutPage } from "./routes/Settings/AboutPage"
 import { AccountsPage } from "./routes/Settings/Accounts"
@@ -173,9 +173,9 @@ const DashboardInner = () => {
 }
 
 const PreventPhishing: FC<PropsWithChildren> = ({ children }) => {
-  const match = useMatch(`${PHISHING_PAGE_REDIRECT}/:url`)
+  const url = toPhishingPageUrl(useLocation().pathname)
 
-  if (match?.params?.url) return <PhishingPage key={match.params.url} url={match.params.url} />
+  if (url) return <PhishingPage key={url} url={url} />
 
   return <>{children}</>
 }

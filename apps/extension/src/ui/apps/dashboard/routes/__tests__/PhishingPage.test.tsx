@@ -12,7 +12,7 @@ vi.mock("@ui/api", () => ({ api: { getPhishingException, allowPhishingSite } }))
 vi.mock("@ui/api/track", () => ({ track }))
 vi.mock("@ui/hooks/analytics/screens", () => ({ useVirtualScreen: () => {} }))
 
-import { PhishingPage } from "../PhishingPage"
+import { PhishingPage, toPhishingPageUrl } from "../PhishingPage"
 
 const site = "https://my-preview.pages.dev/app"
 const page = "https://sites.google.com/view/my-dapp"
@@ -189,6 +189,37 @@ describe("PhishingPage", () => {
     expect(screen.getByRole("radio", { name: /Always trust this page/ })).toBeTruthy()
   })
 
+  test("opens the site without trusting it once the lists stop flagging it", async () => {
+    getPhishingException.mockResolvedValue(null)
+    renderWarning(page)
+
+    await openTrustStep()
+
+    expect(leaveTo).toHaveBeenCalledWith(page)
+    expect(allowPhishingSite).not.toHaveBeenCalled()
+  })
+
+  test("opens the site without trusting it when the lists drop it while the user decides", async () => {
+    getPhishingException.mockResolvedValueOnce({ url: page }).mockResolvedValue(null)
+    allowPhishingSite.mockResolvedValueOnce(false)
+    renderWarning(page)
+
+    await trust(/Always trust this page/)
+
+    await waitFor(() => expect(leaveTo).toHaveBeenCalledWith(page))
+    expect(allowPhishingSite).toHaveBeenCalledTimes(1)
+    expect(track).not.toHaveBeenCalledWith("phishing_site_trusted", expect.anything())
+  })
+
+  test("offers no way through for a URL that is not a website", async () => {
+    getPhishingException.mockResolvedValue(null)
+    renderWarning("file:///etc/passwd")
+
+    await waitFor(() => expect(getPhishingException).toHaveBeenCalled())
+
+    expect(trustButton()).toHaveProperty("disabled", true)
+  })
+
   test("asks again when the lists changed since the warning was shown", async () => {
     getPhishingException
       .mockResolvedValueOnce({ url: page })
@@ -203,5 +234,26 @@ describe("PhishingPage", () => {
     await waitFor(() => expect(shownHeading()).toBe("Trust this site?"))
     expect(leaveTo).not.toHaveBeenCalled()
     expect(track).not.toHaveBeenCalledWith("phishing_site_trusted", expect.anything())
+  })
+})
+
+describe("toPhishingPageUrl", () => {
+  const route = (url: string) => `/phishing-page-detected/${encodeURIComponent(url)}`
+
+  test.each([
+    "https://docs.example/guide/AC%2FDC",
+    "https://dapp.example/login?next=https%3A%2F%2Fapp.example%2F",
+    "https://my-preview.pages.dev/app",
+  ])("reads %s as it was flagged", (url) => {
+    expect(toPhishingPageUrl(route(url))).toBe(url)
+  })
+
+  test.each([
+    "/portfolio",
+    "/phishing-page-detected/",
+    "/phishing-page-detected/https%3A%2F%2Fa.example/b",
+    "/phishing-page-detected/%E0%A4%A",
+  ])("finds no flagged URL in %s", (pathname) => {
+    expect(toPhishingPageUrl(pathname)).toBeNull()
   })
 })
