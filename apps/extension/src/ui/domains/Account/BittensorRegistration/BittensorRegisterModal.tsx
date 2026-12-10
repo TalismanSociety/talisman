@@ -110,7 +110,31 @@ const RegisterForm = () => {
         </Row>
       </div>
 
-      <div className="grow" />
+      <div className="flex grow flex-col justify-end gap-4">
+        {isAlreadyRegistered && (
+          <p className="text-alert-warn">
+            {t("This account is already registered on {{network}}.", {
+              network: network?.name ?? "Bittensor",
+            })}
+          </p>
+        )}
+
+        {isRegistrationClosed && (
+          <p className="text-alert-warn">
+            {t("{{network}} isn't accepting registrations right now.", {
+              network: network?.name ?? "Bittensor",
+            })}
+          </p>
+        )}
+
+        {hasEnoughFunds === false && (
+          <p className="text-alert-warn">
+            {t("The paying account doesn't have enough {{symbol}} for the deposit and the fee.", {
+              symbol: nativeToken?.symbol ?? "TAO",
+            })}
+          </p>
+        )}
+      </div>
 
       <div className="flex flex-col gap-2 rounded bg-grey-900 p-6">
         <Row label={t("Deposit, locked for good")}>
@@ -129,30 +153,6 @@ const RegisterForm = () => {
           />
         </Row>
       </div>
-
-      {isAlreadyRegistered && (
-        <p className="text-alert-warn">
-          {t("This account is already registered on {{network}}.", {
-            network: network?.name ?? "Bittensor",
-          })}
-        </p>
-      )}
-
-      {isRegistrationClosed && (
-        <p className="text-alert-warn">
-          {t("{{network}} isn't accepting registrations right now.", {
-            network: network?.name ?? "Bittensor",
-          })}
-        </p>
-      )}
-
-      {hasEnoughFunds === false && (
-        <p className="text-alert-warn">
-          {t("The paying account doesn't have enough {{symbol}} for the deposit and the fee.", {
-            symbol: nativeToken?.symbol ?? "TAO",
-          })}
-        </p>
-      )}
 
       <div className="grid w-full grid-cols-2 gap-8">
         <Button onClick={close}>{t("Cancel")}</Button>
