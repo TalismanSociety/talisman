@@ -28,6 +28,9 @@ const renderWarning = (url: string) =>
 
 const trustButton = () => screen.getByRole("button", { name: "I trust this site" })
 
+const shownHeading = () =>
+  screen.getAllByRole("heading").find((heading) => !heading.closest("[inert]"))?.textContent
+
 describe("PhishingPage", () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -101,7 +104,7 @@ describe("PhishingPage", () => {
     expect(allowPhishingSite).toHaveBeenCalledTimes(1)
   })
 
-  test("stays on the choice while it is being saved", async () => {
+  test("locks the choice while it is being saved", async () => {
     getPhishingException.mockResolvedValue({ host: "my-preview.pages.dev" })
     allowPhishingSite.mockReturnValue(new Promise(() => {}))
     renderWarning(site)
@@ -110,7 +113,11 @@ describe("PhishingPage", () => {
     fireEvent.keyDown(document, { key: "Escape" })
     fireEvent.click(screen.getByRole("button", { name: "Back" }))
 
-    expect(screen.getByText("Trust this site?")).toBeTruthy()
+    expect(shownHeading()).toBe("Trust this site?")
+    expect(screen.getByRole("radio", { name: /Just this session/ })).toHaveProperty(
+      "disabled",
+      true
+    )
   })
 
   test.each([
@@ -121,11 +128,11 @@ describe("PhishingPage", () => {
     renderWarning(site)
 
     await openTrustStep()
-    await screen.findByText("Trust this site?")
+    await waitFor(() => expect(shownHeading()).toBe("Trust this site?"))
     goBack()
 
     await waitFor(() => expect(document.activeElement).toBe(trustButton()))
-    expect(screen.queryByText("Trust this site?")).toBeNull()
+    expect(shownHeading()).toBe("Warning")
     expect(allowPhishingSite).not.toHaveBeenCalled()
   })
 
@@ -143,7 +150,7 @@ describe("PhishingPage", () => {
     )
 
     await openTrustStep()
-    await screen.findByText("Trust this page?")
+    await waitFor(() => expect(shownHeading()).toBe("Trust this page?"))
     await act(() => client.refetchQueries({ queryKey: ["phishingException", page] }))
     await act(async () => {
       fireEvent.click(continueButton())
@@ -158,7 +165,7 @@ describe("PhishingPage", () => {
 
     await openTrustStep()
 
-    expect(await screen.findByText("Trust this page?")).toBeTruthy()
+    await waitFor(() => expect(shownHeading()).toBe("Trust this page?"))
     expect(screen.getByRole("radio", { name: /Always trust this page/ })).toBeTruthy()
   })
 
@@ -173,7 +180,7 @@ describe("PhishingPage", () => {
     await waitFor(() => expect(getPhishingException).toHaveBeenCalledTimes(2))
     fireEvent.click(trustButton())
 
-    expect(await screen.findByText("Trust this site?")).toBeTruthy()
+    await waitFor(() => expect(shownHeading()).toBe("Trust this site?"))
     expect(leaveTo).not.toHaveBeenCalled()
     expect(track).not.toHaveBeenCalledWith("phishing_site_trusted", expect.anything())
   })

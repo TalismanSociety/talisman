@@ -27,7 +27,8 @@ type PhishingPageProps = {
   url: string
 }
 
-const HEADER_BUTTON = "absolute top-10 text-[1.5rem] text-body-secondary hover:text-body"
+const HEADER_BUTTON =
+  "absolute top-10 rounded-xs text-[1.5rem] text-body-secondary outline-body hover:text-body focus-visible:text-body focus-visible:outline-1"
 
 const CloseLink: FC = () => {
   const { t } = useTranslation()
@@ -65,18 +66,33 @@ type TrustOptionProps = {
   title: string
   description: string
   checked: boolean
+  disabled: boolean
   onSelect: () => void
 }
 
-const TrustOption: FC<TrustOptionProps> = ({ name, title, description, checked, onSelect }) => (
+const TrustOption: FC<TrustOptionProps> = ({
+  name,
+  title,
+  description,
+  checked,
+  disabled,
+  onSelect,
+}) => (
   <label
     className={cn(
-      "flex cursor-pointer gap-6 rounded border p-7 text-left",
+      "flex cursor-pointer gap-6 rounded border p-7 text-left has-disabled:cursor-default",
       "has-focus-visible:ring-1 has-focus-visible:ring-body",
       checked ? "border-body" : "border-grey-700 hover:border-grey-600"
     )}
   >
-    <input type="radio" name={name} checked={checked} onChange={onSelect} className="sr-only" />
+    <input
+      type="radio"
+      name={name}
+      checked={checked}
+      disabled={disabled}
+      onChange={onSelect}
+      className="sr-only"
+    />
     <span
       className={cn(
         "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full border",
@@ -94,34 +110,44 @@ const TrustOption: FC<TrustOptionProps> = ({ name, title, description, checked, 
 
 type TrustStepProps = {
   exception: PhishingException
+  isActive: boolean
   isSubmitting: boolean
+  remember: boolean
+  onRememberChange: (remember: boolean) => void
   onBack: () => void
-  onTrust: (remember: boolean) => void
+  onTrust: () => void
 }
 
-const TrustStep: FC<TrustStepProps> = ({ exception, isSubmitting, onBack, onTrust }) => {
+const TrustStep: FC<TrustStepProps> = ({
+  exception,
+  isActive,
+  isSubmitting,
+  remember,
+  onRememberChange,
+  onBack,
+  onTrust,
+}) => {
   const { t } = useTranslation()
-  useVirtualScreen("/phishing-page-detected/:url/trust")
   const headingId = useId()
   const radioName = useId()
   const options = useRef<HTMLDivElement>(null)
-  const [remember, setRemember] = useState(false)
   const isPage = "url" in exception
 
   useEffect(() => {
-    options.current?.querySelector<HTMLInputElement>("input:checked")?.focus()
-  }, [])
+    if (isActive) options.current?.querySelector<HTMLInputElement>("input:checked")?.focus()
+  }, [isActive])
 
   useEffect(() => {
+    if (!isActive) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onBack()
     }
     document.addEventListener("keydown", onKeyDown)
     return () => document.removeEventListener("keydown", onKeyDown)
-  }, [onBack])
+  }, [isActive, onBack])
 
   return (
-    <CardStep isActive>
+    <CardStep isActive={isActive}>
       <button
         type="button"
         aria-label={t("Back")}
@@ -149,23 +175,20 @@ const TrustStep: FC<TrustStepProps> = ({ exception, isSubmitting, onBack, onTrus
             title={t("Just this session")}
             description={t("Warning comes back after you restart your browser")}
             checked={!remember}
-            onSelect={() => setRemember(false)}
+            disabled={isSubmitting}
+            onSelect={() => onRememberChange(false)}
           />
           <TrustOption
             name={radioName}
             title={isPage ? t("Always trust this page") : t("Always trust this site")}
             description={t("Adds it to trusted sites · remove it any time in Settings")}
             checked={remember}
-            onSelect={() => setRemember(true)}
+            disabled={isSubmitting}
+            onSelect={() => onRememberChange(true)}
           />
         </div>
       </div>
-      <Button
-        className="w-full shrink-0"
-        primary
-        processing={isSubmitting}
-        onClick={() => onTrust(remember)}
-      >
+      <Button className="w-full shrink-0" primary processing={isSubmitting} onClick={onTrust}>
         {t("Continue to site")}
       </Button>
     </CardStep>
@@ -242,7 +265,6 @@ const WarningStep: FC<WarningStepProps> = ({
 
 export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
   const { t } = useTranslation()
-  useVirtualScreen("/phishing-page-detected/:url")
   const [searchParams] = useSearchParams()
   const isBlockaid = searchParams.get("source") === "blockaid"
   const { data: exception, refetch } = useQuery({
@@ -251,44 +273,49 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
     staleTime: Number.POSITIVE_INFINITY,
   })
   const [shownScope, setShownScope] = useState<PhishingException | null>(null)
+  const [remember, setRemember] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  useVirtualScreen(
+    shownScope ? "/phishing-page-detected/:url/trust" : "/phishing-page-detected/:url"
+  )
 
   const openTrust = useCallback(() => {
-    if (exception) setShownScope(exception)
+    if (!exception) return
+    setRemember(false)
+    setShownScope(exception)
   }, [exception])
+
+  const trustScope = shownScope ?? exception
 
   const backToWarning = useCallback(() => {
     if (!isSubmitting) setShownScope(null)
   }, [isSubmitting])
 
-  const allowSite = useCallback(
-    async (remember: boolean) => {
-      if (!shownScope || isSubmitting) return
-      setIsSubmitting(true)
-      try {
-        if (!(await api.allowPhishingSite(url, remember, shownScope))) {
-          setShownScope(null)
-          setIsSubmitting(false)
-          notify({
-            type: "warn",
-            title: t("The warning changed"),
-            subtitle: t("Review it before trusting again."),
-          })
-          await refetch()
-          return
-        }
-        track("phishing_site_trusted", {
-          protection_source: isBlockaid ? "blockaid" : "lists",
-          remembered: remember,
-        })
-        window.location.replace(url)
-      } catch (err) {
+  const allowSite = useCallback(async () => {
+    if (!shownScope || isSubmitting) return
+    setIsSubmitting(true)
+    try {
+      if (!(await api.allowPhishingSite(url, remember, shownScope))) {
+        setShownScope(null)
         setIsSubmitting(false)
-        notify({ type: "error", title: t("Failed to trust this site"), cause: err })
+        notify({
+          type: "warn",
+          title: t("The warning changed"),
+          subtitle: t("Review it before trusting again."),
+        })
+        await refetch()
+        return
       }
-    },
-    [url, isBlockaid, shownScope, isSubmitting, refetch, t]
-  )
+      track("phishing_site_trusted", {
+        protection_source: isBlockaid ? "blockaid" : "lists",
+        remembered: remember,
+      })
+      window.location.replace(url)
+    } catch (err) {
+      setIsSubmitting(false)
+      notify({ type: "error", title: t("Failed to trust this site"), cause: err })
+    }
+  }, [url, isBlockaid, shownScope, remember, isSubmitting, refetch, t])
 
   const displayUrl = useMemo(() => {
     if (exception && "url" in exception) return exception.url
@@ -310,10 +337,13 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
           isActive={!shownScope}
           onTrustClick={openTrust}
         />
-        {shownScope && (
+        {trustScope && (
           <TrustStep
-            exception={shownScope}
+            exception={trustScope}
+            isActive={!!shownScope}
             isSubmitting={isSubmitting}
+            remember={remember}
+            onRememberChange={setRemember}
             onBack={backToWarning}
             onTrust={allowSite}
           />
