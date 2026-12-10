@@ -50,7 +50,6 @@ const RegisterForm = () => {
     deposit,
     payload,
     txMetadata,
-    isLoadingPayload,
     feeEstimate,
     isLoadingFeeEstimate,
     errorFeeEstimate,
@@ -165,21 +164,15 @@ const RegisterForm = () => {
 
       <div className="grid w-full grid-cols-2 gap-8">
         <Button onClick={close}>{t("Cancel")}</Button>
-        {isLoadingPayload || !payload ? (
-          <Button primary disabled>
-            {t("Register")}
-          </Button>
-        ) : (
-          <SapiSendButton
-            containerId={CONTAINER_ID}
-            label={t("Register")}
-            payload={payload}
-            txMetadata={txMetadata}
-            onSubmitted={onSubmitted}
-            onError={flows.bittensor_registration.failed}
-            disabled={!canRegister}
-          />
-        )}
+        <SapiSendButton
+          containerId={CONTAINER_ID}
+          label={t("Register")}
+          payload={payload}
+          txMetadata={txMetadata}
+          onSubmitted={onSubmitted}
+          onError={flows.bittensor_registration.failed}
+          disabled={!canRegister}
+        />
       </div>
 
       <BittensorNetworkPicker
