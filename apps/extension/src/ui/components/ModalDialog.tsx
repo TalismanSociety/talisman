@@ -2,8 +2,10 @@ import { ChevronLeftIcon, XIcon } from "@talismn/icons"
 import { cn } from "@ui/util/cn"
 
 import type { FC, ReactNode } from "react"
+import { useTranslation } from "react-i18next"
 
 import { IconButton } from "./IconButton"
+import { useModalTitleId } from "./Modal"
 
 type ModalDialogProps = {
   title?: ReactNode
@@ -24,6 +26,8 @@ export const ModalDialog: FC<ModalDialogProps> = ({
   onCloseClick,
   children,
 }) => {
+  const { t } = useTranslation()
+  const titleId = useModalTitleId()
   const isWizard = variant === "wizard"
 
   return (
@@ -33,15 +37,19 @@ export const ModalDialog: FC<ModalDialogProps> = ({
         "flex h-150 max-h-full w-100 max-w-full flex-col overflow-hidden rounded border border-grey-850 bg-black",
         className
       )}
-      tabIndex={-1} // reset to prevent tab key from giving focus to elements below the modal
     >
       <header className="flex w-full shrink-0 items-center justify-between gap-8 overflow-hidden p-10">
         {isWizard && (
-          <IconButton onClick={onBackClick} className={cn(!onBackClick && "invisible")}>
+          <IconButton
+            onClick={onBackClick}
+            aria-label={t("Back")}
+            className={cn(!onBackClick && "invisible")}
+          >
             <ChevronLeftIcon />
           </IconButton>
         )}
         <h1
+          id={titleId}
           className={cn(
             "grow overflow-hidden text-ellipsis whitespace-nowrap font-bold text-base",
             isWizard && "text-center"
@@ -50,7 +58,11 @@ export const ModalDialog: FC<ModalDialogProps> = ({
           {title}
         </h1>
         {(isWizard || !!onCloseClick) && (
-          <IconButton onClick={onCloseClick} className={cn(!onCloseClick && "invisible")}>
+          <IconButton
+            onClick={onCloseClick}
+            aria-label={t("Close")}
+            className={cn(!onCloseClick && "invisible")}
+          >
             <XIcon />
           </IconButton>
         )}
