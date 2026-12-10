@@ -9,6 +9,7 @@ import { BittensorNetworkPicker } from "@ui/domains/Staking/Bittensor/components
 import { BittensorStakingModalHeader } from "@ui/domains/Staking/Bittensor/components/BittensorStakingModalHeader"
 import { BondAccountPicker } from "@ui/domains/Staking/Bond/BondAccountPicker"
 import { BondAccountPillButton } from "@ui/domains/Staking/Bond/BondAccountPillButton"
+import { StakingAccountDisplay } from "@ui/domains/Staking/shared/StakingAccountDisplay"
 import { StakingFeeEstimate } from "@ui/domains/Staking/shared/StakingFeeEstimate"
 import { TxProgress } from "@ui/domains/Transactions"
 import { SapiSendButton } from "@ui/domains/Transactions/SapiSendButton"
@@ -93,6 +94,9 @@ const RegisterForm = () => {
       </p>
 
       <div className="flex flex-col gap-4 rounded bg-grey-900 p-4">
+        <Row label={t("Account")}>
+          <StakingAccountDisplay address={account?.address} chainId={networkId} className="px-4" />
+        </Row>
         <Row label={t("Network")}>
           <PillButton
             className="h-16 max-w-full rounded px-4"
