@@ -1,4 +1,5 @@
 import { Balances } from "@talismn/balances"
+import type { Token } from "@talismn/chaindata-provider"
 import { renderHook } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -7,12 +8,28 @@ import { makeBalance, makeToken } from "../domains/Asset/__tests__/tokenPickerFi
 const HELD = makeToken("held", "TAO")
 const OTHER_HELD = makeToken("other-held", "DOT")
 const NOT_HELD = makeToken("not-held", "ξ")
+const GAMMA = {
+  ...makeToken("gamma", "γSN51"),
+  type: "substrate-gamma",
+  isTransferable: false,
+} as Token
+const LOCKED_ALPHA = {
+  ...makeToken("locked-alpha", "α"),
+  type: "substrate-dtao",
+  isTransferable: false,
+} as Token
 
 const sendFundsOpen = vi.hoisted(() => vi.fn())
 vi.mock("@ui/api", () => ({ api: { sendFundsOpen } }))
 vi.mock("@ui/state/accounts", () => ({ useAccounts: () => [{ address: "account" }] }))
 vi.mock("@ui/state/balances", () => ({
-  useBalances: () => new Balances([makeBalance(HELD, 1), makeBalance(OTHER_HELD, 1)]),
+  useBalances: () =>
+    new Balances([
+      makeBalance(HELD, 1),
+      makeBalance(OTHER_HELD, 1),
+      makeBalance(GAMMA, 1),
+      makeBalance(LOCKED_ALPHA, 1),
+    ]),
 }))
 vi.mock("@ui/state/chaindata", () => ({ useToken: () => null }))
 
@@ -44,6 +61,20 @@ describe("useSendFundsPopup", () => {
 
     expect(canSendFunds).toBe(false)
     expect(cannotSendFundsReason).toBe("No tokens available to send")
+  })
+
+  it.each([
+    ["gamma credits", GAMMA],
+    ["alpha of a subnet that disabled transfers", LOCKED_ALPHA],
+  ])("cannot send %s, even with a balance", (_, token) => {
+    const { canSendFunds, cannotSendFundsReason } = renderPopup([token.id])
+
+    expect(canSendFunds).toBe(false)
+    expect(cannotSendFundsReason).toBe("No tokens available to send")
+  })
+
+  it("can send when one of the given tokens is transferable", () => {
+    expect(renderPopup([GAMMA.id, HELD.id]).canSendFunds).toBe(true)
   })
 
   it("cannot send when no tokens are given by an asset page showing none", () => {
