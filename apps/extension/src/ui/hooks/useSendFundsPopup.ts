@@ -1,13 +1,12 @@
 import type { SendEntry } from "@common/analytics/funds"
 import { log } from "@common/log"
 import type { Account } from "@core/domains/keyring/exports"
-import { type Address, Balances } from "@talismn/balances"
+import { type Address, type Balance, Balances } from "@talismn/balances"
 import type { TokenId } from "@talismn/chaindata-provider"
 import { detectAddressEncoding } from "@talismn/crypto"
 import { api } from "@ui/api"
 import { useAccounts } from "@ui/state/accounts"
 import { useBalances } from "@ui/state/balances"
-import { useToken } from "@ui/state/chaindata"
 import { isTransferableToken } from "@ui/util/isTransferableToken"
 import { useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
@@ -29,15 +28,18 @@ export const useSendFundsPopup = (
   to?: Address
 ) => {
   const { t } = useTranslation()
-  const token = useToken(tokenId)
   const accounts = useAccounts("owned")
   const balances = useBalances("owned")
   const sendableTokenIds = useMemo(() => (tokenId ? [tokenId] : tokenIds), [tokenId, tokenIds])
-  const transferableBalance = useMemo(() => {
-    const owned = new Balances(
-      balances.each.filter((b) => !sendableTokenIds || sendableTokenIds.includes(b.tokenId))
+  const { transferableBalance, holdsUntransferable } = useMemo(() => {
+    const listed = balances.each.filter(
+      (b) => !sendableTokenIds || sendableTokenIds.includes(b.tokenId)
     )
-    return owned.sum.planck.transferable
+    const canSend = (b: Balance) => !!b.token && isTransferableToken(b.token)
+    return {
+      transferableBalance: new Balances(listed.filter(canSend)).sum.planck.transferable,
+      holdsUntransferable: listed.some((b) => !canSend(b) && b.total.planck > 0n),
+    }
   }, [balances, sendableTokenIds])
 
   const { canSendFunds, cannotSendFundsReason } = useMemo<{
@@ -58,7 +60,9 @@ export const useSendFundsPopup = (
     if (sendableTokenIds && transferableBalance === 0n)
       return {
         canSendFunds: false,
-        cannotSendFundsReason: t("No tokens available to send"),
+        cannotSendFundsReason: holdsUntransferable
+          ? t("This token is not transferable")
+          : t("No tokens available to send"),
       }
     if (accounts.length === 0) {
       return {
@@ -78,10 +82,8 @@ export const useSendFundsPopup = (
           cannotSendFundsReason: t("None of your accounts can send funds to this address"),
         }
     }
-    if (token && !isTransferableToken(token))
-      return { canSendFunds: false, cannotSendFundsReason: t("This token is not transferable") }
     return { canSendFunds: true }
-  }, [account, accounts, t, to, sendableTokenIds, transferableBalance, token])
+  }, [account, accounts, t, to, sendableTokenIds, transferableBalance, holdsUntransferable])
 
   const openSendFundsPopup = useCallback(() => {
     if (!canSendFunds) return
