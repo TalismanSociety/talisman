@@ -53,12 +53,15 @@ vi.mock("../Account/BittensorRegistration/useBittensorRegistration", () => ({
     account?.address === ROTATING ? rotatingRegistration.value : "not-needed",
 }))
 
+const closeCopyAddress = vi.hoisted(() => vi.fn())
+const openRegister = vi.hoisted(() => vi.fn())
+
 vi.mock("./useCopyAddressModal", () => ({
-  useCopyAddressModal: () => ({ open: vi.fn(), close: vi.fn(), isOpen: true, inputs: {} }),
+  useCopyAddressModal: () => ({ open: vi.fn(), close: closeCopyAddress, isOpen: true, inputs: {} }),
 }))
 
 vi.mock("../Account/BittensorRegistration/useBittensorRegisterModal", () => ({
-  useBittensorRegisterModal: () => ({ open: vi.fn() }),
+  useBittensorRegisterModal: () => ({ open: openRegister }),
 }))
 
 vi.mock("@ui/hooks/analytics/flows", () => ({
@@ -133,6 +136,8 @@ const clickRowQrIcon = (rowName: string) => click(getRowIcons(rowName).qrIcon)
 describe("CopyAddressWizard", () => {
   beforeEach(() => {
     copyAddress.mockClear()
+    closeCopyAddress.mockClear()
+    openRegister.mockClear()
     rotatingRegistration.value = "unknown"
   })
   afterEach(cleanup)
@@ -188,14 +193,19 @@ describe("CopyAddressWizard", () => {
     expect(screen.queryByRole("button", { name: "Copy Address" })).toBeNull()
   })
 
-  it("offers to register a rotating account on a network where it isn't registered", async () => {
+  it("opens registration on the network where a rotating account isn't registered", async () => {
     rotatingRegistration.value = "unregistered"
     await renderWizard({ address: ROTATING })
 
     screen.getByText("Not registered")
     await click(screen.getByRole("button", { name: "Register" }))
 
-    screen.getByText("Register this account on Bittensor before it can receive funds.")
+    expect(closeCopyAddress).toHaveBeenCalledOnce()
+    expect(openRegister).toHaveBeenCalledWith({
+      address: ROTATING,
+      networkId: "bittensor",
+      entry: "receive",
+    })
   })
 
   it("offers no action on the network row while registration is being checked", async () => {

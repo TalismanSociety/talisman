@@ -11,6 +11,7 @@ import { IconButton } from "@ui/components/IconButton"
 import { ScrollContainer } from "@ui/components/ScrollContainer"
 import { SearchInput } from "@ui/components/SearchInput"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/components/Tooltip"
+import { useBittensorRegisterModal } from "@ui/domains/Account/BittensorRegistration/useBittensorRegisterModal"
 import { useBittensorRegistration } from "@ui/domains/Account/BittensorRegistration/useBittensorRegistration"
 import { useBalancesFiatTotalPerNetwork } from "@ui/hooks/useBalancesFiatTotalPerNetwork"
 import { useOpenClose } from "@ui/hooks/useOpenClose"
@@ -31,6 +32,7 @@ import {
   type MigratedChainFormat,
 } from "./CopyAddressFormatPickerDrawer"
 import { CopyAddressLayout } from "./CopyAddressLayout"
+import { useCopyAddressModal } from "./useCopyAddressModal"
 import { useCopyAddressWizard } from "./useCopyAddressWizard"
 
 const POLKADOT_PREFIX = 0
@@ -43,6 +45,8 @@ const ChainFormatButton = ({ format }: { format: ChainFormat }) => {
   const isUnregistered = registration === "unregistered"
   const isCheckingRegistration = registration === "unknown"
   const { open: openWarning, isOpen: isWarningOpen, close: closeWarning } = useOpenClose()
+  const { close: closeCopyAddress } = useCopyAddressModal()
+  const { open: openRegister } = useBittensorRegisterModal()
 
   const [migratedFormatPicker, setMigratedFormatPicker] = useState<{
     format: MigratedChainFormat
@@ -55,8 +59,10 @@ const ChainFormatButton = ({ format }: { format: ChainFormat }) => {
   }, [format, setChainId])
 
   const handleRegisterClick = useCallback(() => {
-    setChainId(format.chainId)
-  }, [format.chainId, setChainId])
+    if (!address || !format.chainId) return
+    closeCopyAddress()
+    openRegister({ address, networkId: format.chainId, entry: "receive" })
+  }, [address, closeCopyAddress, format.chainId, openRegister])
 
   const handleCopyClick = useCallback(() => {
     if (format.chainId === null && !isEthereumAddress(format.address)) {
