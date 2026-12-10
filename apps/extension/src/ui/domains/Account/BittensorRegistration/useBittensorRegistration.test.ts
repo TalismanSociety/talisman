@@ -4,7 +4,11 @@ import { act, renderHook, waitFor } from "@testing-library/react"
 import { createElement, type PropsWithChildren } from "react"
 import { describe, expect, it, vi } from "vitest"
 
-import { shouldOfferRegistration, useBittensorRegistrationCheck } from "./useBittensorRegistration"
+import {
+  shouldOfferRegistration,
+  useBittensorRegistrationCheck,
+  useUnregisteredRotatingAddresses,
+} from "./useBittensorRegistration"
 
 const rpc = vi.hoisted(() => ({ isDown: true, pending: [] as (() => void)[] }))
 
@@ -67,5 +71,23 @@ describe("useBittensorRegistrationCheck", () => {
     })
     await waitFor(() => expect(result.current.registration).toBe("registered"))
     expect(result.current.hasCheckFailed).toBe(false)
+  })
+})
+
+describe("useUnregisteredRotatingAddresses", () => {
+  it("keeps the same set across renders while no answer changes", async () => {
+    rpc.isDown = true
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const wrapper = ({ children }: PropsWithChildren) =>
+      createElement(QueryClientProvider, { client }, children)
+    const accounts = [ROTATING]
+    const { result, rerender } = renderHook(() => useUnregisteredRotatingAddresses(accounts), {
+      wrapper,
+    })
+    await waitFor(() => expect(client.isFetching()).toBe(0))
+
+    const unregistered = result.current
+    rerender()
+    expect(result.current).toBe(unregistered)
   })
 })

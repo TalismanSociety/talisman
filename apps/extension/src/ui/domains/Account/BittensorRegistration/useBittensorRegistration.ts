@@ -1,7 +1,7 @@
 import { BITTENSOR_NETWORK_IDS } from "@core/domains/bittensor/exports"
 import { type Account, isAccountBittensorPqRotating } from "@core/domains/keyring/exports"
 import type { HexString } from "@talismn/util"
-import { queryOptions, useQueries, useQuery } from "@tanstack/react-query"
+import { queryOptions, type UseQueryResult, useQueries, useQuery } from "@tanstack/react-query"
 import { api } from "@ui/api"
 import { useBittensorNetworkIds } from "@ui/state/bittensor"
 import { useMemo } from "react"
@@ -35,6 +35,9 @@ const toRegistration = (
   return isRegistered ? "registered" : "unregistered"
 }
 
+const selectIsRegistered = (results: UseQueryResult<boolean | null>[]) =>
+  results.map((result) => result.data)
+
 export const useBittensorRegistrationCheck = (
   account: Account | null | undefined,
   networkId: string | null | undefined
@@ -67,10 +70,11 @@ export const useUnregisteredRotatingAddresses = (
     () => accounts.filter(isAccountBittensorPqRotating).map((account) => account.address),
     [accounts]
   )
-  const results = useQueries({
+  const isRegistered = useQueries({
     queries: rotatingAddresses.flatMap((address) =>
       networkIds.map((networkId) => isRegisteredQueryOptions(networkId, address))
     ),
+    combine: selectIsRegistered,
   })
 
   return useMemo(
@@ -78,30 +82,31 @@ export const useUnregisteredRotatingAddresses = (
       new Set(
         rotatingAddresses.filter(
           (_, i) =>
-            !results
+            !isRegistered
               .slice(i * networkIds.length, (i + 1) * networkIds.length)
-              .some((result) => result.data === true)
+              .some((registered) => registered === true)
         )
       ),
-    [rotatingAddresses, results, networkIds.length]
+    [rotatingAddresses, isRegistered, networkIds.length]
   )
 }
 
 export const useActiveNetworkRegistrations = (account: Account | null | undefined) => {
   const isRotating = isAccountBittensorPqRotating(account)
   const networkIds = useBittensorNetworkIds()
-  const results = useQueries({
+  const isRegistered = useQueries({
     queries: networkIds.map((networkId) =>
       isRegisteredQueryOptions(networkId, isRotating ? account.address : null)
     ),
+    combine: selectIsRegistered,
   })
 
   return useMemo(
     () =>
       networkIds.map((networkId, i) => ({
         networkId,
-        registration: toRegistration(isRotating, results[i]?.data),
+        registration: toRegistration(isRotating, isRegistered[i]),
       })),
-    [networkIds, results, isRotating]
+    [networkIds, isRegistered, isRotating]
   )
 }
