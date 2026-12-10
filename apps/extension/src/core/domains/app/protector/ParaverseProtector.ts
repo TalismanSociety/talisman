@@ -17,6 +17,7 @@ import {
 } from "../store.phishingExceptions"
 import { initialPhishingList } from "./initial-phishing-list"
 import { createPhishingDetector, type MetaMaskPhishingList } from "./phishingDetector"
+import type { PhishingSource } from "./phishingSource"
 
 // Supports ETag-based conditional requests (304 = no re-download).
 const METAMASK_CONFIG_URL = "https://phishing-detection.api.cx.metamask.io/v1/stalelist"
@@ -308,14 +309,18 @@ export function isExemptHost(host: string): boolean {
   )
 }
 
-/** The narrowest exception that stops the lists flagging this URL: the URL itself when only a path is listed. */
-function toException(url: string): PhishingException | null {
+/**
+ * The narrowest exception that stops this warning: the URL itself when only a path is listed.
+ * None when the lists no longer flag a URL they warned about, so a delisted page never widens to its host.
+ */
+function toException(url: string, source: PhishingSource): PhishingException | null {
   const { val: host, ok } = getHostName(url)
-  if (!ok) return null
+  if (!ok || !host) return null
 
-  const polkadotHostHit = checkHost(polkadotDeny, host)
+  if (checkHost(polkadotDeny, host)) return { host }
   const { match, result: mmResult } = metamaskDetector(url)
-  if (polkadotHostHit || !mmResult || !isPathMatch(match)) return { host }
+  if (!mmResult) return source === "blockaid" ? { host } : null
+  if (!isPathMatch(match)) return { host }
 
   const urlException = normaliseUrlException(url)
   return urlException ? { url: urlException } : null
@@ -328,9 +333,12 @@ async function setSessionExceptions(exceptions: PhishingExceptions) {
 }
 
 /** The exception that "I trust this site" would add for this URL. */
-export async function getException(url: string): Promise<PhishingException | null> {
+export async function getException(
+  url: string,
+  source: PhishingSource
+): Promise<PhishingException | null> {
   await ensureInitialised()
-  return toException(url)
+  return toException(url, source)
 }
 
 let exceptionWrites: Promise<unknown> = Promise.resolve()
@@ -348,20 +356,21 @@ function inTurn<T>(write: () => Promise<T>): Promise<T> {
  */
 export function addException(
   url: string,
+  source: PhishingSource,
   remember: boolean,
   confirmed: PhishingException
 ): Promise<boolean> {
   return inTurn(async () => {
     await ensureInitialised()
 
-    const exception = toException(url)
+    const exception = toException(url, source)
     if (!exception || !isSameException(exception, confirmed)) return false
 
     if (remember)
       savedExceptions = await phishingExceptionsStore.mutate((saved) =>
         withException(saved, exception)
       )
-    await setSessionExceptions(withException(sessionExceptions, exception))
+    else await setSessionExceptions(withException(sessionExceptions, exception))
     return true
   })
 }

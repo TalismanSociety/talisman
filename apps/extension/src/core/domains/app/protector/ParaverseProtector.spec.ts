@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest"
 
 const mockBlobStores = vi.hoisted(() => new Map<string, unknown>())
 
@@ -82,8 +82,8 @@ import {
 } from "./ParaverseProtector"
 
 const trust = async (url: string, remember: boolean) => {
-  const exception = await getException(url)
-  return !!exception && addException(url, remember, exception)
+  const exception = await getException(url, "lists")
+  return !!exception && addException(url, "lists", remember, exception)
 }
 
 // Explicitly trigger a refresh so both lists are loaded before assertions.
@@ -320,9 +320,12 @@ describe("remembered exceptions", () => {
 
   it("keep a site the user trusts again while they are all being removed", async () => {
     await trust(site, true)
-    const exception = await getException(site)
+    const exception = await getException(site, "lists")
 
-    await Promise.all([removeAllExceptions(), exception && addException(site, true, exception)])
+    await Promise.all([
+      removeAllExceptions(),
+      exception && addException(site, "lists", true, exception),
+    ])
 
     expect(await phishingExceptionsStore.get()).toEqual({
       hosts: ["an.other-badsite.io"],
@@ -339,6 +342,54 @@ describe("remembered exceptions", () => {
     expect(await isPhishingSite(site)).toBe(true)
     await restartBrowser()
     expect(await isPhishingSite(site)).toBe(true)
+  })
+
+  it("are remembered without depending on session storage", async () => {
+    const sessionWrite = vi
+      .spyOn(sessionStorage, "set")
+      .mockRejectedValue(new Error("session write failed"))
+    onTestFinished(() => sessionWrite.mockRestore())
+
+    expect(await trust(site, true)).toBe(true)
+
+    expect(await isPhishingSite(site)).toBe(false)
+    await restartBrowser()
+    expect(await isPhishingSite(site)).toBe(false)
+  })
+
+  it("never widen to the host when the lists drop the page while the user decides", async () => {
+    const confirmed = await getException(blockedPath, "lists")
+    onTestFinished(async () => {
+      setDefaultFetchResponses()
+      await refreshPhishingLists()
+    })
+    mockFetch.mockImplementation(async (input) =>
+      fetchInputToString(input).includes("metamask")
+        ? Response.json(
+            {
+              data: {
+                ...mockMetamaskStalelist.data,
+                blocklistPaths: ["sites.google.com/view/1incha"],
+              },
+            },
+            { headers: { etag: "mm-etag-delisted" } }
+          )
+        : new Response(null, { status: 304 })
+    )
+    await refreshPhishingLists()
+
+    expect(confirmed && (await addException(blockedPath, "lists", true, confirmed))).toBe(false)
+    expect(await getException(blockedPath, "lists")).toBeNull()
+    expect(await isPhishingSite("https://sites.google.com/view/1incha")).toBe(true)
+    expect(await phishingExceptionsStore.get()).toEqual(EMPTY_PHISHING_EXCEPTIONS)
+  })
+
+  it("cover a whole host only when the lists or Blockaid flag it", async () => {
+    expect(await getException("https://example.com/", "lists")).toBeNull()
+    expect(await getException("https://example.com/", "blockaid")).toEqual({
+      host: "example.com",
+    })
+    expect(await getException("file:///tmp/page.html", "blockaid")).toBeNull()
   })
 
   it("leave the site flagged when remembering it fails to save", async () => {
@@ -364,14 +415,20 @@ describe("remembered exceptions", () => {
   })
 
   it("are described before they are added, as the page URL or the host", async () => {
-    expect(await getException(`${blockedPath}?ref=link#section`)).toEqual({ url: blockedPath })
-    expect(await getException("https://badsite.com/some/page")).toEqual({ host: "badsite.com" })
+    expect(await getException(`${blockedPath}?ref=link#section`, "lists")).toEqual({
+      url: blockedPath,
+    })
+    expect(await getException("https://badsite.com/some/page", "lists")).toEqual({
+      host: "badsite.com",
+    })
   })
 
   it("are refused when they would cover more than the user confirmed", async () => {
     const pageOfListedHost = "https://an.other-badsite.io/some/page"
 
-    expect(await addException(pageOfListedHost, true, { url: pageOfListedHost })).toBe(false)
+    expect(await addException(pageOfListedHost, "lists", true, { url: pageOfListedHost })).toBe(
+      false
+    )
 
     expect(await isPhishingSite(pageOfListedHost)).toBe(true)
     expect(await phishingExceptionsStore.get()).toEqual(EMPTY_PHISHING_EXCEPTIONS)
@@ -380,7 +437,7 @@ describe("remembered exceptions", () => {
   it("never keep credentials embedded in a page URL", async () => {
     const withCredentials = blockedPath.replace("https://", "https://user:secret@")
 
-    expect(await getException(withCredentials)).toEqual({ url: blockedPath })
+    expect(await getException(withCredentials, "lists")).toEqual({ url: blockedPath })
     await trust(withCredentials, true)
 
     expect(await phishingExceptionsStore.get()).toEqual({ hosts: [], urls: [blockedPath] })

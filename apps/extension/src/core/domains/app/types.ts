@@ -3,6 +3,7 @@ import type { TokenId } from "@talismn/chaindata-provider"
 
 import type { ValidRequests } from "../../libs/requests/types"
 import type { Address } from "../../types/base"
+import type { PhishingSource } from "./protector/phishingSource"
 import type { RemoteConfigData } from "./remote-config/fetchRemoteConfig"
 import type { PhishingException } from "./store.phishingExceptions"
 
@@ -81,12 +82,14 @@ export interface CheckPasswordRequest {
 
 export interface RequestAllowPhishingSite {
   url: string
+  source: PhishingSource
   remember: boolean
   exception: PhishingException
 }
 
 export interface RequestPhishingException {
   url: string
+  source: PhishingSource
 }
 
 export interface QuickUnlockEnrollRequest {

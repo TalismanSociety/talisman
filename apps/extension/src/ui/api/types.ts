@@ -19,6 +19,7 @@ import type {
   FlowAttributesReport,
   RequestRiskReport,
 } from "@core/domains/analytics/exports"
+import type { PhishingSource } from "@core/domains/app/protector/phishingSource"
 import type { PhishingException } from "@core/domains/app/store.phishingExceptions"
 import type {
   AuthenticateResult,
@@ -118,10 +119,11 @@ export default interface MessageTypes {
   promptLogin: () => Promise<boolean>
   allowPhishingSite: (
     url: string,
+    source: PhishingSource,
     remember: boolean,
     exception: PhishingException
   ) => Promise<boolean>
-  getPhishingException: (url: string) => Promise<PhishingException | null>
+  getPhishingException: (url: string, source: PhishingSource) => Promise<PhishingException | null>
   removePhishingException: (exception: PhishingException) => Promise<boolean>
   removeAllPhishingExceptions: () => Promise<boolean>
 

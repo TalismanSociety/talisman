@@ -78,7 +78,9 @@ describe("PhishingPage", () => {
     await trust(/Always trust this site/)
 
     await waitFor(() => expect(leaveTo).toHaveBeenCalledWith(site))
-    expect(allowPhishingSite).toHaveBeenCalledWith(site, true, { host: "my-preview.pages.dev" })
+    expect(allowPhishingSite).toHaveBeenCalledWith(site, "lists", true, {
+      host: "my-preview.pages.dev",
+    })
     expect(track).toHaveBeenCalledWith("phishing_site_trusted", {
       protection_source: "lists",
       remembered: true,
@@ -92,7 +94,9 @@ describe("PhishingPage", () => {
     await trust(/Just this session/)
 
     await waitFor(() => expect(leaveTo).toHaveBeenCalledWith(site))
-    expect(allowPhishingSite).toHaveBeenCalledWith(site, false, { host: "my-preview.pages.dev" })
+    expect(allowPhishingSite).toHaveBeenCalledWith(site, "lists", false, {
+      host: "my-preview.pages.dev",
+    })
   })
 
   test("trusts the site for this session unless the user picks otherwise", async () => {
@@ -104,7 +108,9 @@ describe("PhishingPage", () => {
       fireEvent.click(continueButton())
     })
 
-    expect(allowPhishingSite).toHaveBeenCalledWith(site, false, { host: "my-preview.pages.dev" })
+    expect(allowPhishingSite).toHaveBeenCalledWith(site, "lists", false, {
+      host: "my-preview.pages.dev",
+    })
   })
 
   test("sends one choice even when the user clicks twice", async () => {
@@ -170,7 +176,7 @@ describe("PhishingPage", () => {
       fireEvent.click(continueButton())
     })
 
-    expect(allowPhishingSite).toHaveBeenCalledWith(page, false, { url: page })
+    expect(allowPhishingSite).toHaveBeenCalledWith(page, "lists", false, { url: page })
   })
 
   test("asks about the page only, when only the page is listed", async () => {

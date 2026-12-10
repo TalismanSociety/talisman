@@ -47,8 +47,8 @@ let scans: typeof import("./blockaidSiteScan")
 let protector: typeof import("./ParaverseProtector")
 
 const trust = async (url: string, remember: boolean) => {
-  const exception = await protector.getException(url)
-  return !!exception && protector.addException(url, remember, exception)
+  const exception = await protector.getException(url, "blockaid")
+  return !!exception && protector.addException(url, "blockaid", remember, exception)
 }
 let getPhishingSource: typeof import("./phishingSource").getPhishingSource
 let redirect = vi.fn()

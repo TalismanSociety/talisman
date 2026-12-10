@@ -1,4 +1,5 @@
 import { TALISMAN_WEBSITE_URL } from "@common/constants"
+import type { PhishingSource } from "@core/domains/app/protector/phishingSource"
 import type { PhishingException } from "@core/domains/app/store.phishingExceptions"
 import { AlertTriangleIcon, ChevronLeftIcon, GlobeIcon, XIcon } from "@talismn/icons"
 import { useQuery } from "@tanstack/react-query"
@@ -266,10 +267,11 @@ const WarningStep: FC<WarningStepProps> = ({
 export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
   const { t } = useTranslation()
   const [searchParams] = useSearchParams()
-  const isBlockaid = searchParams.get("source") === "blockaid"
+  const source: PhishingSource = searchParams.get("source") === "blockaid" ? "blockaid" : "lists"
+  const isBlockaid = source === "blockaid"
   const { data: exception, refetch } = useQuery({
-    queryKey: ["phishingException", url],
-    queryFn: () => api.getPhishingException(url),
+    queryKey: ["phishingException", url, source],
+    queryFn: () => api.getPhishingException(url, source),
     staleTime: Number.POSITIVE_INFINITY,
   })
   const [shownScope, setShownScope] = useState<PhishingException | null>(null)
@@ -295,7 +297,7 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
     if (!shownScope || isSubmitting) return
     setIsSubmitting(true)
     try {
-      if (!(await api.allowPhishingSite(url, remember, shownScope))) {
+      if (!(await api.allowPhishingSite(url, source, remember, shownScope))) {
         setShownScope(null)
         setIsSubmitting(false)
         notify({
@@ -307,7 +309,7 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
         return
       }
       track("phishing_site_trusted", {
-        protection_source: isBlockaid ? "blockaid" : "lists",
+        protection_source: source,
         remembered: remember,
       })
       window.location.replace(url)
@@ -315,7 +317,7 @@ export const PhishingPage: FC<PhishingPageProps> = ({ url }) => {
       setIsSubmitting(false)
       notify({ type: "error", title: t("Failed to trust this site"), cause: err })
     }
-  }, [url, isBlockaid, shownScope, remember, isSubmitting, refetch, t])
+  }, [url, source, shownScope, remember, isSubmitting, refetch, t])
 
   const displayUrl = useMemo(() => {
     if (exception && "url" in exception) return exception.url
