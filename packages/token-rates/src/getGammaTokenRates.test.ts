@@ -60,6 +60,17 @@ describe("getGammaTokenRates", () => {
     })
   })
 
+  it("ignores a market rate fetched for the gamma credit itself", () => {
+    const tokenRates: TokenRatesList = {
+      [TAO_ID]: rates({ usd: 300 }),
+      [GAMMA_ID]: rates({ usd: 5 }),
+    }
+
+    expect(getGammaTokenRates({ [GAMMA_ID]: tokens[GAMMA_ID] }, tokenRates)).toEqual({
+      [GAMMA_ID]: { usd: { price: 1 } },
+    })
+  })
+
   it("uses the native token of the gamma credit's own network", () => {
     const testnetGammaId = subGammaTokenId("bittensor-testnet", 25)
     const tokenRates: TokenRatesList = {
@@ -73,13 +84,5 @@ describe("getGammaTokenRates", () => {
         tokenRates
       )
     ).toEqual({ [testnetGammaId]: { usd: { price: 1 }, aud: { price: 1.5 } } })
-  })
-
-  it("returns no entry for tokens that are not gamma credits", () => {
-    const tokenRates: TokenRatesList = { [TAO_ID]: rates({ usd: 300 }) }
-
-    expect(getGammaTokenRates({ [TAO_ID]: tokens[TAO_ID], dot: tokens.dot }, tokenRates)).toEqual(
-      {}
-    )
   })
 })

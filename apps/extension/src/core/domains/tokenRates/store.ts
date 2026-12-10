@@ -231,7 +231,7 @@ class TokenRatesStore {
     const generation = ++this.#updateGeneration
 
     try {
-      // force usd to be included, because hide small balances feature requires it
+      // force usd to be included: hide small balances needs it, and gamma credits are priced from it
       const allCurrencyIds: TokenRateCurrency[] = [...currencies, "usd", "tao"]
       const effectiveCurrencyIds = uniq(allCurrencyIds)
 
