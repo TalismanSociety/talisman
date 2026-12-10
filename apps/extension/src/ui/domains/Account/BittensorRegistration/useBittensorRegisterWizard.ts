@@ -79,7 +79,7 @@ const useBittensorRegisterWizardProvider = () => {
     queryFn: () => (sapi ? getRegistrationDeposit(sapi) : null),
     enabled: !!sapi,
   })
-  const { data: registrationFlag, isPending: isPendingRegistrationFlag } = useQuery({
+  const { data: registrationFlag, isFetched: isRegistrationFlagRead } = useQuery({
     queryKey: ["bittensorHashedAccountsEnabled", sapi?.id],
     queryFn: () => (sapi ? isHashedAccountsEnabled(sapi) : null),
     enabled: !!sapi,
@@ -99,12 +99,12 @@ const useBittensorRegisterWizardProvider = () => {
       payerAddress,
       descriptor,
       String(deposit),
-      isPendingRegistrationFlag,
+      isRegistrationFlagRead,
       isRegistrationClosed,
     ],
     queryFn: () => {
       if (!sapi || !payerAddress || !descriptor || typeof deposit !== "bigint") return null
-      if (isPendingRegistrationFlag || isRegistrationClosed) return null
+      if (!isRegistrationFlagRead || isRegistrationClosed) return null
       return getRegisterPayload({ sapi, payer: payerAddress, descriptor, deposit })
     },
     placeholderData: keepPreviousData,

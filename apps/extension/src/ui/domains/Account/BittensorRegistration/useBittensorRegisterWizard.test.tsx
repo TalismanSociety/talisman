@@ -47,7 +47,9 @@ const ACCOUNTS: Account[] = [
 ]
 
 const bobFee = vi.hoisted(() => ({ resolve: null as null | ((fee: bigint) => void) }))
-const network = vi.hoisted(() => ({ hashedAccountsEnabled: true as boolean | Error }))
+const network = vi.hoisted(() => ({
+  hashedAccountsEnabled: true as boolean | Error | Promise<boolean>,
+}))
 const registration = vi.hoisted(() => ({ value: "unregistered" as string, hasCheckFailed: false }))
 const nativeToken = vi.hoisted(() => ({ existentialDeposit: "0" }))
 
@@ -204,6 +206,18 @@ it("offers no registration to sign while the network has hashed accounts switche
   await waitFor(() => expect(result.current.isRegistrationClosed).toBe(true))
   await waitFor(() => expect(result.current.isLoadingPayload).toBe(false))
   expect(result.current.payload).toBeUndefined()
+})
+
+it("keeps register on while it reads again a flag it could never read", async () => {
+  network.hashedAccountsEnabled = new Error("rpc down")
+  const { result, client } = renderWizard()
+  await waitFor(() => expect(result.current.payload).toBeDefined())
+
+  network.hashedAccountsEnabled = new Promise<boolean>(() => {})
+  act(() => void client.refetchQueries({ queryKey: ["bittensorHashedAccountsEnabled"] }))
+  await waitFor(() => expect(client.isFetching()).toBe(1))
+
+  expect(result.current.payload).toBeDefined()
 })
 
 it("withdraws the registration once the network switches hashed accounts off", async () => {
