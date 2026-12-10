@@ -3,6 +3,7 @@ import { log } from "@common/log"
 import { isTokenIdOfType, type TokenId, type TokenList } from "@talismn/chaindata-provider"
 import {
   fetchTokenRates,
+  getGammaTokenRates,
   type TokenRateCurrency,
   type TokenRatesStorage,
 } from "@talismn/token-rates"
@@ -234,9 +235,10 @@ class TokenRatesStore {
       const allCurrencyIds: TokenRateCurrency[] = [...currencies, "usd", "tao"]
       const effectiveCurrencyIds = uniq(allCurrencyIds)
 
-      const tokenRates = await fetchTokenRates(tokens, effectiveCurrencyIds, {
+      const fetchedRates = await fetchTokenRates(tokens, effectiveCurrencyIds, {
         apiUrl: COINS_API_URL,
       })
+      const tokenRates = { ...fetchedRates, ...getGammaTokenRates(tokens, fetchedRates) }
 
       // publish the fresh rates immediately — the dtao fetch below (bittensor RPC + tao-data
       // api) must not delay rates for the rest of the wallet. previous dtao entries are
