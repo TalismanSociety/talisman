@@ -1,6 +1,6 @@
 import { signerOf } from "@common/analytics/transactions"
 import { isAccountCompatibleWithNetwork } from "@core/domains/accounts/helpers"
-import { BITTENSOR_NETWORK_ID } from "@core/domains/bittensor/constants"
+import { BITTENSOR_NETWORK_ID } from "@core/domains/bittensor/exports"
 import { type Account, isAccountBittensorPqRotating } from "@core/domains/keyring/exports"
 import { subNativeTokenId } from "@talismn/chaindata-provider"
 import { isAddressEqual } from "@talismn/crypto"
@@ -120,7 +120,8 @@ const useBittensorRegisterWizardProvider = () => {
   const hasEnoughFunds =
     typeof deposit !== "bigint" || typeof feeEstimate !== "bigint" || !payerBalance
       ? null
-      : payerBalance.transferable.planck >= deposit + feeEstimate
+      : payerBalance.transferable.planck >=
+        deposit + feeEstimate + BigInt(nativeToken?.existentialDeposit ?? "0")
 
   const changeNetwork = useCallback((newNetworkId: string) => {
     setNetworkId(newNetworkId)

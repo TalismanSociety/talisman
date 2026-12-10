@@ -1,4 +1,4 @@
-import { BITTENSOR_NETWORK_IDS } from "@core/domains/bittensor/constants"
+import { BITTENSOR_NETWORK_IDS } from "@core/domains/bittensor/exports"
 import { type Account, isAccountBittensorPqRotating } from "@core/domains/keyring/exports"
 import type { HexString } from "@talismn/util"
 import { queryOptions, useQueries, useQuery } from "@tanstack/react-query"

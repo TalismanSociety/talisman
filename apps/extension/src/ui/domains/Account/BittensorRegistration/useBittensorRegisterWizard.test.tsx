@@ -49,6 +49,7 @@ const ACCOUNTS: Account[] = [
 const bobFee = vi.hoisted(() => ({ resolve: null as null | ((fee: bigint) => void) }))
 const network = vi.hoisted(() => ({ hashedAccountsEnabled: true as boolean | Error }))
 const registration = vi.hoisted(() => ({ value: "unregistered" as string }))
+const nativeToken = vi.hoisted(() => ({ existentialDeposit: "0" }))
 
 const sapi = {
   id: "bittensor",
@@ -105,7 +106,12 @@ vi.mock("@ui/state/bittensor", () => ({
   sortBittensorNetworkIds: (ids: string[]) => ids,
 }))
 vi.mock("@ui/state/chaindata", () => ({
-  useToken: () => ({ id: "bittensor:substrate-native", networkId: "bittensor", symbol: "TAO" }),
+  useToken: () => ({
+    id: "bittensor:substrate-native",
+    networkId: "bittensor",
+    symbol: "TAO",
+    existentialDeposit: nativeToken.existentialDeposit,
+  }),
   useNetworkById: () => ({
     id: "bittensor",
     platform: "polkadot",
@@ -132,6 +138,7 @@ const renderWizard = () => {
 beforeEach(() => {
   network.hashedAccountsEnabled = true
   registration.value = "unregistered"
+  nativeToken.existentialDeposit = "0"
 })
 
 it("offers to register only once the account is known to be unregistered on the network", async () => {
@@ -183,6 +190,21 @@ it("withholds funds sufficiency until the new payer's fee estimate arrives", asy
   await act(async () => bobFee.resolve?.(BOB_FEE))
   await waitFor(() => expect(result.current.feeEstimate).toBe(BOB_FEE))
   expect(result.current.hasEnoughFunds).toBe(false)
+})
+
+it("keeps the existential deposit in the paying account after the deposit and the fee", async () => {
+  const spareAfterRegistration = BALANCES[ALICE] - DEPOSIT - ALICE_FEE
+
+  nativeToken.existentialDeposit = String(spareAfterRegistration + 1n)
+  const short = renderWizard()
+  await waitFor(() => expect(short.result.current.feeEstimate).toBe(ALICE_FEE))
+  expect(short.result.current.hasEnoughFunds).toBe(false)
+  short.unmount()
+
+  nativeToken.existentialDeposit = String(spareAfterRegistration)
+  const { result } = renderWizard()
+  await waitFor(() => expect(result.current.feeEstimate).toBe(ALICE_FEE))
+  expect(result.current.hasEnoughFunds).toBe(true)
 })
 
 it("offers as payers only accounts that can pay on the network", async () => {
