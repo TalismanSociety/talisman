@@ -177,21 +177,24 @@ it("turns register off while the account's registration check fails to refresh",
   expect(result.current.canRegister).toBe(true)
 })
 
-it("turns register off while the network's registration flag fails to refresh", async () => {
+it("keeps register on while the network's registration flag fails to refresh", async () => {
   const { result, client } = renderWizard()
   await waitFor(() => expect(result.current.payload).toBeDefined())
-  const refreshFlag = () =>
-    act(() => client.refetchQueries({ queryKey: ["bittensorHashedAccountsEnabled"] }))
 
   network.hashedAccountsEnabled = new Error("rpc down")
-  await refreshFlag()
-  await waitFor(() => expect(result.current.payload).toBeUndefined())
-  expect(result.current.isRegistrationStatusUnknown).toBe(true)
+  await act(() => client.refetchQueries({ queryKey: ["bittensorHashedAccountsEnabled"] }))
+  await waitFor(() => expect(client.isFetching()).toBe(0))
 
-  network.hashedAccountsEnabled = true
-  await refreshFlag()
+  expect(result.current.payload).toBeDefined()
+  expect(result.current.isRegistrationClosed).toBe(false)
+})
+
+it("treats registrations as open when it cannot read whether the network accepts them", async () => {
+  network.hashedAccountsEnabled = new Error("rpc down")
+  const { result } = renderWizard()
+
   await waitFor(() => expect(result.current.payload).toBeDefined())
-  expect(result.current.isRegistrationStatusUnknown).toBe(false)
+  expect(result.current.isRegistrationClosed).toBe(false)
 })
 
 it("offers no registration to sign while the network has hashed accounts switched off", async () => {
@@ -203,13 +206,15 @@ it("offers no registration to sign while the network has hashed accounts switche
   expect(result.current.payload).toBeUndefined()
 })
 
-it("says so when it cannot read whether the network accepts registrations", async () => {
-  network.hashedAccountsEnabled = new Error("rpc down")
-  const { result } = renderWizard()
+it("withdraws the registration once the network switches hashed accounts off", async () => {
+  const { result, client } = renderWizard()
+  await waitFor(() => expect(result.current.payload).toBeDefined())
 
-  await waitFor(() => expect(result.current.isRegistrationStatusUnknown).toBe(true))
-  expect(result.current.isRegistrationClosed).toBe(false)
-  expect(result.current.payload).toBeUndefined()
+  network.hashedAccountsEnabled = false
+  await act(() => client.refetchQueries({ queryKey: ["bittensorHashedAccountsEnabled"] }))
+
+  await waitFor(() => expect(result.current.payload).toBeUndefined())
+  expect(result.current.isRegistrationClosed).toBe(true)
 })
 
 it("withholds funds sufficiency until the new payer's fee estimate arrives", async () => {

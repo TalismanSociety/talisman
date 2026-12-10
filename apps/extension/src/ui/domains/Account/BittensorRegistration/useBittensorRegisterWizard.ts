@@ -79,13 +79,13 @@ const useBittensorRegisterWizardProvider = () => {
     queryFn: () => (sapi ? getRegistrationDeposit(sapi) : null),
     enabled: !!sapi,
   })
-  const { data: registrationFlag, isError: isRegistrationFlagError } = useQuery({
+  const { data: registrationFlag, isPending: isPendingRegistrationFlag } = useQuery({
     queryKey: ["bittensorHashedAccountsEnabled", sapi?.id],
     queryFn: () => (sapi ? isHashedAccountsEnabled(sapi) : null),
     enabled: !!sapi,
     refetchInterval: 12_000,
   })
-  const isRegistrationOpen = isRegistrationFlagError ? undefined : registrationFlag
+  const isRegistrationClosed = registrationFlag === false
 
   const {
     data: payloadData,
@@ -99,11 +99,12 @@ const useBittensorRegisterWizardProvider = () => {
       payerAddress,
       descriptor,
       String(deposit),
-      isRegistrationOpen,
+      isPendingRegistrationFlag,
+      isRegistrationClosed,
     ],
     queryFn: () => {
       if (!sapi || !payerAddress || !descriptor || typeof deposit !== "bigint") return null
-      if (isRegistrationOpen !== true) return null
+      if (isPendingRegistrationFlag || isRegistrationClosed) return null
       return getRegisterPayload({ sapi, payer: payerAddress, descriptor, deposit })
     },
     placeholderData: keepPreviousData,
@@ -167,8 +168,7 @@ const useBittensorRegisterWizardProvider = () => {
     hasEnoughFunds,
     canRegister: !!hasEnoughFunds && registration === "unregistered" && !hasRegistrationCheckFailed,
     isAlreadyRegistered: registration === "registered",
-    isRegistrationClosed: isRegistrationOpen === false,
-    isRegistrationStatusUnknown: isRegistrationOpen === undefined && isRegistrationFlagError,
+    isRegistrationClosed,
     changeNetwork,
     setPayer,
     onSubmitted,
