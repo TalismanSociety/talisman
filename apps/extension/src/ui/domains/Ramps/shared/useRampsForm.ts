@@ -7,6 +7,7 @@ import { getErrorMessage, isTruthy } from "@talismn/util"
 import { useForm, useStore } from "@tanstack/react-form"
 import type { UseQueryResult } from "@tanstack/react-query"
 import { notify } from "@ui/components/Notifications"
+import { useUnregisteredRotatingAddresses } from "@ui/domains/Account/BittensorRegistration/useBittensorRegistration"
 import { flows } from "@ui/hooks/analytics/flows"
 import { useDebounce } from "@ui/hooks/useDebounce"
 import { useSpecificTokenRates } from "@ui/hooks/useSpecificTokenRates"
@@ -121,12 +122,18 @@ export const useRampsForm = <
   const network = useNetworkById(token?.networkId)
   const allAccounts = useAccounts("portfolio")
 
-  const accounts = useMemo(
+  const compatibleAccounts = useMemo(
     () =>
       allAccounts.filter(
         (account) => !!network && isAccountCompatibleWithNetwork(network, account)
       ),
     [allAccounts, network]
+  )
+  const networkIds = useMemo(() => (network ? [network.id] : []), [network])
+  const unregisteredAddresses = useUnregisteredRotatingAddresses(compatibleAccounts, networkIds)
+  const accounts = useMemo(
+    () => compatibleAccounts.filter((account) => !unregisteredAddresses.has(account.address)),
+    [compatibleAccounts, unregisteredAddresses]
   )
 
   // clear provider choice if the token or currency change
