@@ -369,12 +369,9 @@ export async function removeException(exception: PhishingException): Promise<voi
 export async function removeAllExceptions(): Promise<void> {
   await ensureInitialised()
 
-  let removed = EMPTY_PHISHING_EXCEPTIONS
-  savedExceptions = await phishingExceptionsStore.mutate((saved) => {
-    removed = saved
-    return EMPTY_PHISHING_EXCEPTIONS
-  })
-  await setSessionExceptions(withoutAllOf(sessionExceptions, removed))
+  const remembered = await phishingExceptionsStore.get()
+  await setSessionExceptions(withoutAllOf(sessionExceptions, remembered))
+  savedExceptions = await phishingExceptionsStore.mutate((saved) => withoutAllOf(saved, remembered))
 }
 
 /** Tear down timers and abort in-flight fetches. Useful for clean shutdown and testing. */

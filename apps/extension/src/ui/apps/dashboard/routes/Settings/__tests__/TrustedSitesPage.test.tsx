@@ -157,6 +157,23 @@ describe("TrustedSitesPage", () => {
     expect(removePhishingException).not.toHaveBeenCalled()
   })
 
+  test("cannot start Remove all again while one is in progress", async () => {
+    removeAllPhishingExceptions.mockReturnValue(new Promise(() => {}))
+    render(<TrustedSitesPage />)
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove all" }))
+    const dialog = (await screen.findByText("Remove all trusted sites")).closest("header")
+      ?.parentElement?.parentElement as HTMLElement
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove all" }))
+
+    await waitFor(() =>
+      expect(screen.getAllByRole("button", { name: "Remove all" })[0]).toHaveProperty(
+        "disabled",
+        true
+      )
+    )
+  })
+
   test("explains the empty list, with no search field", () => {
     const { hosts, urls } = exceptions
     exceptions.hosts = []

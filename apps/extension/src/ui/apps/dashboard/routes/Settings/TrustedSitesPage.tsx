@@ -104,6 +104,7 @@ const Content = () => {
   const [search, setSearch] = useState("")
   const { total, matches } = useTrustedSites(search)
   const [removal, setRemoval] = useState<Removal | null>(null)
+  const [isRemoving, setIsRemoving] = useState(false)
   const { isOpen: isConfirmOpen, open: openConfirm, close: closeConfirm } = useOpenClose()
 
   const askToRemove = useCallback(
@@ -117,6 +118,7 @@ const Content = () => {
   const confirmRemoval = useCallback(async () => {
     if (!removal || !isConfirmOpen) return
     closeConfirm()
+    setIsRemoving(true)
     try {
       await remove(removal)
     } catch (err) {
@@ -126,6 +128,8 @@ const Content = () => {
           "site" in removal ? t("Failed to remove this site") : t("Failed to remove all sites"),
         cause: err,
       })
+    } finally {
+      setIsRemoving(false)
     }
   }, [removal, isConfirmOpen, closeConfirm, t])
 
@@ -144,7 +148,8 @@ const Content = () => {
           <div className="flex justify-end py-4">
             <button
               type="button"
-              className="text-grey-500 text-xs hover:text-body"
+              className="text-grey-500 text-xs enabled:hover:text-body disabled:text-body-disabled"
+              disabled={isRemoving}
               onClick={() => askToRemove({ all: true })}
             >
               {t("Remove all")}

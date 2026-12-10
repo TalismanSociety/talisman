@@ -69,6 +69,7 @@ function setHangingFetchResponses() {
 
 setDefaultFetchResponses()
 
+import { sessionStorage } from "../../../util/sessionStorageCompat"
 import { EMPTY_PHISHING_EXCEPTIONS, phishingExceptionsStore } from "../store.phishingExceptions"
 import {
   addException,
@@ -300,6 +301,21 @@ describe("remembered exceptions", () => {
     expect(await isPhishingSite(site)).toBe(true)
     expect(await isPhishingSite(blockedPath)).toBe(true)
     expect(await isPhishingSite(sessionOnly)).toBe(false)
+  })
+
+  it("are all kept when removing them all fails, so a retry removes them", async () => {
+    await trust(site, true)
+    vi.spyOn(sessionStorage, "set").mockRejectedValueOnce(new Error("session write failed"))
+
+    await expect(removeAllExceptions()).rejects.toThrow("session write failed")
+    expect(await phishingExceptionsStore.get()).toEqual({
+      hosts: ["an.other-badsite.io"],
+      urls: [],
+    })
+
+    await removeAllExceptions()
+    await restartBrowser()
+    expect(await isPhishingSite(site)).toBe(true)
   })
 
   it("save a path-level exception as its URL, which removes it", async () => {
