@@ -4,7 +4,12 @@ import {
   subGammaTokenId,
   subNativeTokenId,
 } from "@talismn/chaindata-provider"
-import { fetchTokenRates, type TokenRates, type TokenRatesList } from "@talismn/token-rates"
+import {
+  fetchTokenRates,
+  getGammaTokenRates,
+  type TokenRates,
+  type TokenRatesList,
+} from "@talismn/token-rates"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { Balance } from "../../classes/Balance"
@@ -48,7 +53,8 @@ describe("gamma credits in fiat totals", () => {
       vi.fn().mockResolvedValue({ json: () => Promise.resolve([[[300, null, null]]]) })
     )
     const tokens = { [tao.id]: tao, [gamma.id]: gamma }
-    const tokenRates = await fetchTokenRates(tokens, ["usd"], { apiUrl: "https://rates.test" })
+    const fetchedRates = await fetchTokenRates(tokens, ["usd"], { apiUrl: "https://rates.test" })
+    const tokenRates = { ...fetchedRates, ...getGammaTokenRates(tokens, fetchedRates) }
 
     const gammaJson = toGammaBalance({
       address: COLDKEY,
