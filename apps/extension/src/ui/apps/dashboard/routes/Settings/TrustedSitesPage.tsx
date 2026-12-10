@@ -59,7 +59,7 @@ const ConfirmRemoveModal: FC<ConfirmRemoveModalProps> = ({ site, isOpen, onCance
           <p className="mt-4">{t("Talisman will warn you about it again.")}</p>
           <div className="mt-8 grid grid-cols-2 gap-8">
             <Button onClick={onCancel}>{t("Cancel")}</Button>
-            <Button primary onClick={onConfirm}>
+            <Button primary disabled={!isOpen} onClick={onConfirm}>
               {t("Remove")}
             </Button>
           </div>
@@ -85,7 +85,7 @@ const Content = () => {
   )
 
   const removeSite = useCallback(async () => {
-    if (!siteToRemove) return
+    if (!siteToRemove || !isConfirmOpen) return
     closeConfirm()
     try {
       await api.removePhishingException(siteToRemove.exception)
@@ -93,7 +93,7 @@ const Content = () => {
     } catch (err) {
       notify({ type: "error", title: t("Failed to remove this site"), cause: err })
     }
-  }, [siteToRemove, closeConfirm, t])
+  }, [siteToRemove, isConfirmOpen, closeConfirm, t])
 
   return (
     <>

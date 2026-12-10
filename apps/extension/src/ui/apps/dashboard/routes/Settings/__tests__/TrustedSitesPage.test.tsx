@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { beforeEach, describe, expect, test, vi } from "vitest"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
 const removePhishingException = vi.hoisted(() => vi.fn())
 const track = vi.hoisted(() => vi.fn())
@@ -20,10 +20,36 @@ import { TrustedSitesPage } from "../TrustedSitesPage"
 const siteNames = () =>
   screen.queryAllByRole("button", { name: /^Remove / }).map((button) => button.ariaLabel)
 
+const holdClosingAnimation = () => {
+  const closing = Promise.withResolvers<void>()
+  class RunningTransition {
+    playState = "running"
+    finished = closing.promise
+  }
+  vi.stubGlobal("CSSTransition", RunningTransition)
+  vi.spyOn(Element.prototype, "getAnimations").mockImplementation(function (this: Element) {
+    return this.hasAttribute("data-leave") ? [new RunningTransition() as unknown as Animation] : []
+  })
+  return () => act(async () => closing.resolve())
+}
+
+const openConfirm = async (label: string) => {
+  fireEvent.click(screen.getByRole("button", { name: `Remove ${label}` }))
+  const dialog = (await screen.findByText("Remove trusted site")).closest("header")?.parentElement
+    ?.parentElement as HTMLElement
+  await waitFor(() => expect(dialog.hasAttribute("data-transition")).toBe(false))
+  return { dialog, confirm: within(dialog).getByRole("button", { name: "Remove" }) }
+}
+
 describe("TrustedSitesPage", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     removePhishingException.mockResolvedValue(true)
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   test("lists every remembered host and URL alphabetically", () => {
@@ -81,6 +107,33 @@ describe("TrustedSitesPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
 
     await waitFor(() => expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull())
+    expect(removePhishingException).not.toHaveBeenCalled()
+  })
+
+  test("removes once when Remove is clicked again while the dialog closes", async () => {
+    const finishClosing = holdClosingAnimation()
+    render(<TrustedSitesPage />)
+    const { dialog, confirm } = await openConfirm("my-preview.pages.dev")
+
+    fireEvent.click(confirm)
+    await waitFor(() => expect(dialog.hasAttribute("data-leave")).toBe(true))
+    fireEvent.click(confirm)
+    await finishClosing()
+
+    expect(removePhishingException.mock.calls).toEqual([[{ host: "my-preview.pages.dev" }]])
+  })
+
+  test("removes nothing when Remove is pressed after Escape", async () => {
+    const finishClosing = holdClosingAnimation()
+    render(<TrustedSitesPage />)
+    const { dialog, confirm } = await openConfirm("my-preview.pages.dev")
+
+    confirm.focus()
+    fireEvent.keyDown(confirm, { key: "Escape" })
+    await waitFor(() => expect(dialog.hasAttribute("data-leave")).toBe(true))
+    fireEvent.click(confirm)
+    await finishClosing()
+
     expect(removePhishingException).not.toHaveBeenCalled()
   })
 
