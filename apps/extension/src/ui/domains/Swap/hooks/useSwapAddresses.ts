@@ -11,7 +11,10 @@ import {
   isAccountPlatformSolana,
 } from "@core/domains/keyring/exports"
 import { isAddressEqual } from "@talismn/crypto"
-import { useUnregisteredRotatingAddresses } from "@ui/domains/Account/BittensorRegistration/useBittensorRegistration"
+import {
+  useBittensorRegistrationCheck,
+  useUnregisteredRotatingAddresses,
+} from "@ui/domains/Account/BittensorRegistration/useBittensorRegistration"
 import { useAccounts } from "@ui/state/accounts"
 import { useBalances } from "@ui/state/balances"
 import { useNetworkById, useToken } from "@ui/state/chaindata"
@@ -63,6 +66,15 @@ export function useSwapAddresses({
       [...unregisteredOnToNetwork].some((unregistered) => isAddressEqual(unregistered, address)),
     [unregisteredOnToNetwork]
   )
+  const toAccount = useMemo(
+    () =>
+      toAddress
+        ? toNetworkAccounts.find((account) => isAddressEqual(account.address, toAddress))
+        : null,
+    [toNetworkAccounts, toAddress]
+  )
+  const toRegistrationCheck = useBittensorRegistrationCheck(toAccount, toNetwork?.id)
+  const toRegistration = toRegistrationCheck.registration
 
   // Track whether the user has explicitly picked an account via the account picker.
   // When true, auto-selection is suppressed to respect the user's choice.
@@ -162,7 +174,7 @@ export function useSwapAddresses({
         if (
           toAddress &&
           (!toNetwork || isKnownAddressCompatibleWithNetwork(toNetwork, toAddress, allAccounts)) &&
-          !isUnregisteredOnToNetwork(toAddress)
+          toRegistration !== "unregistered"
         )
           return
 
@@ -199,6 +211,7 @@ export function useSwapAddresses({
     toPlatform,
     toAddress,
     toNetwork,
+    toRegistration,
     isUnregisteredOnToNetwork,
   ])
 
@@ -230,6 +243,7 @@ export function useSwapAddresses({
     fromSubstrateAccount,
     fromSolanaAccount,
     fromAccount,
+    toRegistrationCheck,
     resetFromAddressManuallySet,
     setFromAddressManuallySet: setFromAddressManuallySetCb,
   }

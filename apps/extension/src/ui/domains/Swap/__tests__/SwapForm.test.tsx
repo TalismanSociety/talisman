@@ -121,6 +121,7 @@ const createSwapState = (overrides: Record<string, unknown> = {}) => ({
   erc20Approval: { loading: false },
   setFromAddress: vi.fn(),
   setToAddress: vi.fn(),
+  toRegistrationCheck: { registration: "not-needed", hasCheckFailed: false },
   ...overrides,
 })
 
@@ -203,5 +204,41 @@ describe("SwapForm", () => {
     const reviewButton = getByRole("button", { name: "Review" })
 
     expect(reviewButton.getAttribute("disabled")).toBeNull()
+  })
+
+  it("holds Review while the recipient's registration is checked", () => {
+    useSwapMock.mockReturnValue(
+      createSwapState({ toRegistrationCheck: { registration: "unknown", hasCheckFailed: false } })
+    )
+
+    const { getByRole, getByText } = render(<SwapForm />)
+
+    expect(getByRole("button", { name: "Review" }).getAttribute("disabled")).not.toBeNull()
+    expect(getByText("Checking registration…")).toBeTruthy()
+  })
+
+  it("holds Review and says so when the recipient's registration can't be checked", () => {
+    useSwapMock.mockReturnValue(
+      createSwapState({ toRegistrationCheck: { registration: "unknown", hasCheckFailed: true } })
+    )
+
+    const { getByRole, getByText } = render(<SwapForm />)
+
+    expect(getByRole("button", { name: "Review" }).getAttribute("disabled")).not.toBeNull()
+    expect(getByText("Couldn't check registration")).toBeTruthy()
+  })
+
+  it("opens Review once the recipient is known to be registered", () => {
+    useSwapMock.mockReturnValue(
+      createSwapState({
+        toRegistrationCheck: { registration: "registered", hasCheckFailed: false },
+      })
+    )
+
+    const { getByRole, queryByText } = render(<SwapForm />)
+
+    expect(getByRole("button", { name: "Review" }).getAttribute("disabled")).toBeNull()
+    expect(queryByText("Checking registration…")).toBeNull()
+    expect(queryByText("Couldn't check registration")).toBeNull()
   })
 })
