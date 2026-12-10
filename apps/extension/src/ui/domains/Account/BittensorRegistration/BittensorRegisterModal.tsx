@@ -4,8 +4,8 @@ import { PillButton } from "@ui/components/PillButton"
 import { SuspenseTracker } from "@ui/components/SuspenseTracker"
 import { TokensAndFiat } from "@ui/domains/Asset/TokensAndFiat"
 import { NetworkLogo } from "@ui/domains/Networks/NetworkLogo"
+import { NetworkOptionsModal } from "@ui/domains/Portfolio/NetworkOptionsModal"
 import { BittensorModalLayout } from "@ui/domains/Staking/Bittensor/components/BittensorModalLayout"
-import { BittensorNetworkPicker } from "@ui/domains/Staking/Bittensor/components/BittensorNetworkPicker"
 import { BittensorStakingModalHeader } from "@ui/domains/Staking/Bittensor/components/BittensorStakingModalHeader"
 import { BondAccountPicker } from "@ui/domains/Staking/Bond/BondAccountPicker"
 import { BondAccountPillButton } from "@ui/domains/Staking/Bond/BondAccountPillButton"
@@ -15,10 +15,11 @@ import { TxProgress } from "@ui/domains/Transactions"
 import { SapiSendButton } from "@ui/domains/Transactions/SapiSendButton"
 import { flows } from "@ui/hooks/analytics/flows"
 import { useOpenClose } from "@ui/hooks/useOpenClose"
-import { useNetworkById } from "@ui/state/chaindata"
+import { useNetworkById, useNetworksMapById } from "@ui/state/chaindata"
+import type { NetworkOption } from "@ui/state/portfolio"
 import { cn } from "@ui/util/cn"
 import { IS_POPUP } from "@ui/util/constants"
-import { type FC, type ReactNode, Suspense, useCallback } from "react"
+import { type FC, type ReactNode, Suspense, useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useBittensorRegisterModal } from "./useBittensorRegisterModal"
@@ -175,13 +176,12 @@ const RegisterForm = () => {
         />
       </div>
 
-      <BittensorNetworkPicker
-        containerId={CONTAINER_ID}
+      <RegisterNetworkPicker
         isOpen={networkPicker.isOpen}
         networkIds={networkIds}
-        value={networkId}
+        networkId={networkId}
         onSelect={changeNetwork}
-        onDismiss={networkPicker.close}
+        onClose={networkPicker.close}
       />
 
       <BondAccountPicker
@@ -195,6 +195,45 @@ const RegisterForm = () => {
         onAddressSelected={handleSelectPayer}
       />
     </BittensorModalLayout>
+  )
+}
+
+const RegisterNetworkPicker: FC<{
+  isOpen: boolean
+  networkIds: string[]
+  networkId: string | undefined
+  onSelect: (networkId: string) => void
+  onClose: () => void
+}> = ({ isOpen, networkIds, networkId, onSelect, onClose }) => {
+  const { t } = useTranslation()
+  const networksById = useNetworksMapById()
+  const options = useMemo(
+    () =>
+      networkIds.map(
+        (id): NetworkOption => ({ id, name: networksById[id]?.name ?? id, networkIds: [id] })
+      ),
+    [networkIds, networksById]
+  )
+
+  const handleChange = useCallback(
+    (option: NetworkOption | null) => {
+      if (option) onSelect(option.id)
+      onClose()
+    },
+    [onSelect, onClose]
+  )
+
+  return (
+    <NetworkOptionsModal
+      containerId={CONTAINER_ID}
+      isOpen={isOpen}
+      title={t("Select Network")}
+      withAllNetworks={false}
+      options={options}
+      selected={options.find((option) => option.id === networkId) ?? null}
+      onChange={handleChange}
+      onClose={onClose}
+    />
   )
 }
 
