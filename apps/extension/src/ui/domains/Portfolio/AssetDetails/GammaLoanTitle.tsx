@@ -37,7 +37,8 @@ const Counterparty = ({ loan: { direction, counterparty } }: { loan: GammaLoan }
   const account = useAccountByAddress(counterparty)
 
   return (
-    <div className="flex flex-col gap-2">
+    // narrower than the window, so in the popup the address wraps instead of running off the edge
+    <div className="flex max-w-[calc(100vw-3rem)] flex-col gap-2">
       <div>
         {direction === "lent" ? (
           <Trans t={t}>
@@ -55,8 +56,8 @@ const Counterparty = ({ loan: { direction, counterparty } }: { loan: GammaLoan }
           genesisHash={getAccountGenesisHash(account)}
           className="shrink-0 text-[1.2em]"
         />
-        <span>{counterparty}</span>
-        <CopyAddressIconButton address={counterparty} className="text-[1.2em]" />
+        <span className="min-w-0 break-all">{counterparty}</span>
+        <CopyAddressIconButton address={counterparty} className="shrink-0 text-[1.2em]" />
       </div>
     </div>
   )
