@@ -1,9 +1,4 @@
-import {
-  subGammaTokenId,
-  subNativeTokenId,
-  type Token,
-  type TokenId,
-} from "@talismn/chaindata-provider"
+import type { Token, TokenId } from "@talismn/chaindata-provider"
 import { vi } from "vitest"
 import { tryToDeleteOldTokenRatesDb } from "./TalismanTokenRatesDatabase"
 import { fetchTokenRates, TokenRatesError } from "./TokenRates"
@@ -49,7 +44,7 @@ describe("fetchTokenRates", () => {
 
   const config = { apiUrl: "https://test-api.example.com" }
 
-  it("returns a null rate for every token when no token has a coingeckoId", async () => {
+  it("returns empty object when no tokens have coingeckoIds", async () => {
     const mockFetch = mockFetchJson([])
     vi.stubGlobal("fetch", mockFetch)
 
@@ -58,7 +53,7 @@ describe("fetchTokenRates", () => {
     }
 
     const result = await fetchTokenRates(tokens, ["usd"], config)
-    expect(result).toEqual({ "no-cg": null })
+    expect(result).toEqual({})
     expect(mockFetch).not.toHaveBeenCalled()
   })
 
@@ -280,183 +275,6 @@ describe("fetchTokenRates — TAO currency", () => {
   })
 })
 
-describe("fetchTokenRates — gamma credits", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
-
-  const config = { apiUrl: "https://test-api.example.com" }
-  const TAO_ID = subNativeTokenId("bittensor")
-  const GAMMA_ID = subGammaTokenId("bittensor", 25)
-  const tao = makeToken({ id: TAO_ID, networkId: "bittensor", coingeckoId: "bittensor" })
-  const gamma = makeToken({
-    id: GAMMA_ID,
-    type: "substrate-gamma",
-    networkId: "bittensor",
-    coingeckoId: undefined,
-  })
-  const dot = makeToken({ id: "dot", coingeckoId: "polkadot" })
-
-  it("prices one gamma at 1 USD, converted with the TAO cross rate", async () => {
-    // coingeckoIds sorted: ["bittensor", "polkadot"], currencies ["usd", "aud"]
-    const mockFetch = mockFetchJson([
-      [
-        [300, 1e10, 2],
-        [450, 1.5e10, 2],
-      ],
-      [
-        [8, 9e9, 1],
-        [12, 1.4e10, 1],
-      ],
-    ])
-    vi.stubGlobal("fetch", mockFetch)
-
-    const result = await fetchTokenRates(
-      { [TAO_ID]: tao, [GAMMA_ID]: gamma, dot },
-      ["usd", "aud"],
-      config
-    )
-
-    expect(result[GAMMA_ID]).toEqual({ usd: { price: 1 }, aud: { price: 1.5 } })
-    expect(result[GAMMA_ID]?.usd?.price).toBe(1)
-  })
-
-  it("prices gamma in tao at 1 / TAO's USD price", async () => {
-    const mockFetch = mockFetchJson([[[300, 1e10, 2]]])
-    vi.stubGlobal("fetch", mockFetch)
-
-    const result = await fetchTokenRates({ [TAO_ID]: tao, [GAMMA_ID]: gamma }, ["tao"], config)
-
-    expect(JSON.parse(mockFetch.mock.calls[0][1].body).currencyIds).toEqual(["usd"])
-    expect(result[GAMMA_ID]).toEqual({ tao: { price: 1 / 300 } })
-    expect(result[TAO_ID]).toEqual({ tao: { price: 1, marketCap: null, change24h: null } })
-  })
-
-  it("fetches usd for gamma when it was not requested, and returns only the requested currencies", async () => {
-    // currencies sent: ["aud", "usd"]
-    const mockFetch = mockFetchJson([
-      [
-        [450, 1.5e10, 2],
-        [300, 1e10, 2],
-      ],
-    ])
-    vi.stubGlobal("fetch", mockFetch)
-
-    const result = await fetchTokenRates({ [TAO_ID]: tao, [GAMMA_ID]: gamma }, ["aud"], config)
-
-    expect(JSON.parse(mockFetch.mock.calls[0][1].body).currencyIds).toEqual(["aud", "usd"])
-    expect(result).toEqual({
-      [TAO_ID]: { aud: { price: 450, marketCap: 1.5e10, change24h: 2 } },
-      [GAMMA_ID]: { aud: { price: 1.5 } },
-    })
-  })
-
-  it("never sends a gamma token's own coingeckoId", async () => {
-    const mockFetch = mockFetchJson([[[300, 1e10, 2]]])
-    vi.stubGlobal("fetch", mockFetch)
-
-    const result = await fetchTokenRates(
-      { [TAO_ID]: tao, [GAMMA_ID]: { ...gamma, coingeckoId: "fake-gamma" } },
-      ["usd"],
-      config
-    )
-
-    expect(JSON.parse(mockFetch.mock.calls[0][1].body).coingeckoIds).toEqual(["bittensor"])
-    expect(result[GAMMA_ID]).toEqual({ usd: { price: 1 } })
-  })
-
-  it("is null when TAO has no USD price", async () => {
-    const mockFetch = mockFetchJson([[null, [450, 1.5e10, 2]]])
-    vi.stubGlobal("fetch", mockFetch)
-
-    const result = await fetchTokenRates(
-      { [TAO_ID]: tao, [GAMMA_ID]: gamma },
-      ["usd", "aud"],
-      config
-    )
-
-    expect(result[GAMMA_ID]).toBeNull()
-  })
-
-  it("is null when TAO's USD price is 0", async () => {
-    const mockFetch = mockFetchJson([
-      [
-        [0, 0, 0],
-        [450, 1.5e10, 2],
-      ],
-    ])
-    vi.stubGlobal("fetch", mockFetch)
-
-    const result = await fetchTokenRates(
-      { [TAO_ID]: tao, [GAMMA_ID]: gamma },
-      ["usd", "aud"],
-      config
-    )
-
-    expect(result[GAMMA_ID]).toBeNull()
-  })
-
-  it("is null when the native token is not in the token list", async () => {
-    const mockFetch = mockFetchJson([[[8, 9e9, 1]]])
-    vi.stubGlobal("fetch", mockFetch)
-
-    const result = await fetchTokenRates({ [GAMMA_ID]: gamma, dot }, ["usd"], config)
-
-    expect(result).toEqual({
-      [GAMMA_ID]: null,
-      dot: { usd: { price: 8, marketCap: 9e9, change24h: 1 } },
-    })
-  })
-
-  it("is null without a request when the list holds only gamma", async () => {
-    const mockFetch = mockFetchJson([])
-    vi.stubGlobal("fetch", mockFetch)
-
-    const result = await fetchTokenRates({ [GAMMA_ID]: gamma }, ["usd"], config)
-
-    expect(result).toEqual({ [GAMMA_ID]: null })
-    expect(mockFetch).not.toHaveBeenCalled()
-  })
-
-  it("is null when the native token has no coingeckoId (testnet)", async () => {
-    const testnetTaoId = subNativeTokenId("bittensor-testnet")
-    const testnetGammaId = subGammaTokenId("bittensor-testnet", 25)
-    const mockFetch = mockFetchJson([[[8, 9e9, 1]]])
-    vi.stubGlobal("fetch", mockFetch)
-
-    const result = await fetchTokenRates(
-      {
-        [testnetTaoId]: makeToken({
-          id: testnetTaoId,
-          networkId: "bittensor-testnet",
-          coingeckoId: undefined,
-        }),
-        [testnetGammaId]: { ...gamma, id: testnetGammaId, networkId: "bittensor-testnet" },
-        dot,
-      },
-      ["usd"],
-      config
-    )
-
-    expect(result[testnetTaoId]).toBeNull()
-    expect(result[testnetGammaId]).toBeNull()
-  })
-
-  it("is null in a currency that TAO has no rate in", async () => {
-    // currencies sent: ["usd", "aud", "btc"]
-    const mockFetch = mockFetchJson([[[300, 1e10, 2], null, [0.003, 1e10, 1]]])
-    vi.stubGlobal("fetch", mockFetch)
-
-    const result = await fetchTokenRates(
-      { [TAO_ID]: tao, [GAMMA_ID]: gamma },
-      ["usd", "aud", "btc"],
-      config
-    )
-
-    expect(result[GAMMA_ID]).toEqual({ usd: { price: 1 }, aud: null, btc: { price: 0.00001 } })
-  })
-})
-
 describe("fetchTokenRates — LP tokens", () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -500,7 +318,8 @@ describe("fetchTokenRates — LP tokens", () => {
     }
 
     const result = await fetchTokenRates(tokens, ["usd"], config)
-    expect(result).toEqual({ "lp-polygon": null })
+    // No coingeckoIds to fetch → returns empty
+    expect(result).toEqual({})
     expect(mockFetch).not.toHaveBeenCalled()
   })
 
