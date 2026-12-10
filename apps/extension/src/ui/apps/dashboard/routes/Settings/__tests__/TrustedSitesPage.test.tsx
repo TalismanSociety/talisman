@@ -48,20 +48,40 @@ describe("TrustedSitesPage", () => {
     expect(siteNames()).toEqual([])
   })
 
-  test("removes a host or a URL with the exception it was saved as", async () => {
+  const removeAfterConfirming = async (label: string) => {
+    fireEvent.click(screen.getByRole("button", { name: `Remove ${label}` }))
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }))
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Remove" })).toBeNull())
+  }
+
+  test("removes a host or a URL with the exception it was saved as, once confirmed", async () => {
     render(<TrustedSitesPage />)
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove my-preview.pages.dev" }))
-    fireEvent.click(
-      screen.getByRole("button", { name: "Remove https://sites.google.com/view/my-dapp" })
-    )
+    await removeAfterConfirming("my-preview.pages.dev")
+    await removeAfterConfirming("https://sites.google.com/view/my-dapp")
 
-    await waitFor(() => expect(track).toHaveBeenCalledTimes(2))
+    await waitFor(() =>
+      expect(
+        track.mock.calls.filter(([event]) => event === "phishing_site_untrusted")
+      ).toHaveLength(2)
+    )
     expect(removePhishingException.mock.calls).toEqual([
       [{ host: "my-preview.pages.dev" }],
       [{ url: "https://sites.google.com/view/my-dapp" }],
     ])
-    expect(track).toHaveBeenCalledWith("phishing_site_untrusted")
+  })
+
+  test("asks before removing, and keeps the site when the user cancels", async () => {
+    render(<TrustedSitesPage />)
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove my-preview.pages.dev" }))
+    expect(await screen.findByText("Remove trusted site")).toBeTruthy()
+    expect(removePhishingException).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull())
+    expect(removePhishingException).not.toHaveBeenCalled()
   })
 
   test("explains the empty list, with no search field", () => {
