@@ -8,6 +8,7 @@ import {
   GlobeIcon,
   InfoIcon,
   LockIcon,
+  ShieldOkIcon,
   ShieldZapIcon,
 } from "@talismn/icons"
 import { DashboardLayout } from "@ui/apps/dashboard/layout"
@@ -125,6 +126,13 @@ const Content = () => {
             <Toggle checked={autoDappScan} onChange={(e) => setAutoDappScan(e.target.checked)} />
           </Setting>
         )}
+        <CtaButton
+          iconLeft={ShieldOkIcon}
+          iconRight={ChevronRightIcon}
+          title={t("Trusted sites")}
+          subtitle={t("Sites you chose not to be warned about again")}
+          to={`/settings/security-privacy-settings/trusted-sites`}
+        />
         {withTokenScan && (
           <Setting
             iconLeft={CoinsIcon}
