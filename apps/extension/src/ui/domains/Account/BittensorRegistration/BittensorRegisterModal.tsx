@@ -217,10 +217,10 @@ const RegisterNetworkPicker: FC<{
 
   const handleChange = useCallback(
     (option: NetworkOption | null) => {
-      if (option) onSelect(option.id)
+      if (option && networkIds.includes(option.id)) onSelect(option.id)
       onClose()
     },
-    [onSelect, onClose]
+    [networkIds, onSelect, onClose]
   )
 
   return (
