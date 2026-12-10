@@ -19,7 +19,10 @@ import type { Hex } from "viem"
 
 import { getRegisterPayload, getRegistrationDeposit, isHashedAccountsEnabled } from "./registerTx"
 import { useBittensorRegisterModal } from "./useBittensorRegisterModal"
-import { useBittensorRegistrationCheck } from "./useBittensorRegistration"
+import {
+  useBittensorRegistrationCheck,
+  useUnregisteredRotatingAddresses,
+} from "./useBittensorRegistration"
 
 type Step = "form" | "follow-up"
 
@@ -41,19 +44,28 @@ const useBittensorRegisterWizardProvider = () => {
       (networkIds.includes(BITTENSOR_NETWORK_ID) ? BITTENSOR_NETWORK_ID : networkIds[0])
   )
   const nativeToken = useToken(networkId ? subNativeTokenId(networkId) : null, "substrate-native")
-  const { registration, hasCheckFailed: hasRegistrationCheckFailed } =
-    useBittensorRegistrationCheck(account, networkId)
+  const {
+    registration,
+    hasCheckFailed: hasRegistrationCheckFailed,
+    isCachedAnswer: isCachedRegistration,
+  } = useBittensorRegistrationCheck(account, networkId)
 
   const network = useNetworkById(networkId)
+  const ownedAccounts = useAccounts("owned")
+  const payerNetworkIds = useMemo(() => (networkId ? [networkId] : []), [networkId])
+  const unregisteredOwnedAddresses = useUnregisteredRotatingAddresses(
+    ownedAccounts,
+    payerNetworkIds
+  )
   const isPayer = useCallback(
     (candidate: Account) =>
       !!network &&
       isAccountCompatibleWithNetwork(network, candidate) &&
+      !unregisteredOwnedAddresses.has(candidate.address) &&
       !!account &&
       !isAddressEqual(candidate.address, account.address),
-    [account, network]
+    [account, network, unregisteredOwnedAddresses]
   )
-  const ownedAccounts = useAccounts("owned")
   const payers = useMemo(() => ownedAccounts.filter(isPayer), [ownedAccounts, isPayer])
 
   const ownedBalances = useBalances("owned")
@@ -166,7 +178,11 @@ const useBittensorRegisterWizardProvider = () => {
     isLoadingFeeEstimate,
     errorFeeEstimate,
     hasEnoughFunds,
-    canRegister: !!hasEnoughFunds && registration === "unregistered" && !hasRegistrationCheckFailed,
+    canRegister:
+      !!hasEnoughFunds &&
+      registration === "unregistered" &&
+      !hasRegistrationCheckFailed &&
+      !isCachedRegistration,
     isAlreadyRegistered: registration === "registered",
     isRegistrationClosed,
     changeNetwork,

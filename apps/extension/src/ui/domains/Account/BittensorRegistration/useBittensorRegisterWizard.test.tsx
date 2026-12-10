@@ -10,6 +10,7 @@ import {
 } from "./useBittensorRegisterWizard"
 
 const ROTATING = "5FNcHeq5GzzTVq8Ht2Q7wBXqxoXQ6DHSgLR5BPURGEmttHps"
+const OTHER_ROTATING = "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy"
 const ALICE = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY"
 const BOB = "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty"
 const ETHEREUM = "0x0000000000000000000000000000000000000001"
@@ -23,6 +24,7 @@ const BALANCES: Record<string, bigint> = {
   [BOB]: DEPOSIT + ALICE_FEE + 50n,
   [ETHEREUM]: 1_000_000n,
   [POLKADOT_VAULT]: 1_000_000n,
+  [OTHER_ROTATING]: 1_000_000n,
 }
 
 const ACCOUNTS: Account[] = [
@@ -44,13 +46,26 @@ const ACCOUNTS: Account[] = [
     createdAt: 4,
     genesisHash: "0x91b171bb158e2d3848fa23a9f1c25182fb8e20313b2c1eb49219da7a70ce90c3",
   },
+  {
+    type: "keypair",
+    curve: "bittensor-mldsa65-rotating",
+    address: OTHER_ROTATING,
+    name: "Other rotating",
+    createdAt: 5,
+    pqDescriptor: `0x0204${"22".repeat(64)}`,
+  },
 ]
 
 const bobFee = vi.hoisted(() => ({ resolve: null as null | ((fee: bigint) => void) }))
 const network = vi.hoisted(() => ({
   hashedAccountsEnabled: true as boolean | Error | Promise<boolean>,
 }))
-const registration = vi.hoisted(() => ({ value: "unregistered" as string, hasCheckFailed: false }))
+const registration = vi.hoisted(() => ({
+  value: "unregistered" as string,
+  hasCheckFailed: false,
+  isCachedAnswer: false,
+  unregisteredAddresses: new Set<string>(),
+}))
 const nativeToken = vi.hoisted(() => ({ existentialDeposit: "0" }))
 
 const sapi = {
@@ -90,7 +105,9 @@ vi.mock("./useBittensorRegistration", () => ({
   useBittensorRegistrationCheck: () => ({
     registration: registration.value,
     hasCheckFailed: registration.hasCheckFailed,
+    isCachedAnswer: registration.isCachedAnswer,
   }),
+  useUnregisteredRotatingAddresses: () => registration.unregisteredAddresses,
 }))
 vi.mock("@ui/state/accounts", () => ({
   useAccounts: () => ACCOUNTS,
@@ -147,6 +164,8 @@ beforeEach(() => {
   network.hashedAccountsEnabled = true
   registration.value = "unregistered"
   registration.hasCheckFailed = false
+  registration.isCachedAnswer = false
+  registration.unregisteredAddresses = new Set([OTHER_ROTATING])
   nativeToken.existentialDeposit = "0"
 })
 
@@ -175,6 +194,18 @@ it("turns register off while the account's registration check fails to refresh",
   expect(result.current.canRegister).toBe(false)
 
   registration.hasCheckFailed = false
+  rerender()
+  expect(result.current.canRegister).toBe(true)
+})
+
+it("keeps register off while it checks again a registration answer remembered from earlier", async () => {
+  registration.isCachedAnswer = true
+  const { result, rerender } = renderWizard()
+  await waitFor(() => expect(result.current.hasEnoughFunds).toBe(true))
+
+  expect(result.current.canRegister).toBe(false)
+
+  registration.isCachedAnswer = false
   rerender()
   expect(result.current.canRegister).toBe(true)
 })
@@ -268,4 +299,12 @@ it("offers as payers only accounts that can pay on the network", async () => {
 
   expect(result.current.payers.map((payer) => payer.address)).toEqual([ALICE, BOB])
   await waitFor(() => expect(result.current.payer?.address).toBe(ALICE))
+})
+
+it("offers another rotating account as payer once it is registered on the network", async () => {
+  registration.unregisteredAddresses = new Set()
+  const { result } = renderWizard()
+
+  expect(result.current.payers.map((payer) => payer.address)).toEqual([ALICE, BOB, OTHER_ROTATING])
+  await waitFor(() => expect(result.current.payer?.address).toBe(OTHER_ROTATING))
 })
