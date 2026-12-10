@@ -333,45 +333,62 @@ export async function getException(url: string): Promise<PhishingException | nul
   return toException(url)
 }
 
+let exceptionWrites: Promise<unknown> = Promise.resolve()
+
+/** Run exception writes one at a time, so each reads both storage areas as the previous one left them. */
+function inTurn<T>(write: () => Promise<T>): Promise<T> {
+  const result = exceptionWrites.then(write)
+  exceptionWrites = result.catch(() => undefined)
+  return result
+}
+
 /**
  * Allow a URL until the browser restarts, or until the user removes it when `remember` is set.
  * Refuses when the lists changed since the user saw `confirmed`, so a trust never covers more than they agreed to.
  */
-export async function addException(
+export function addException(
   url: string,
   remember: boolean,
   confirmed: PhishingException
 ): Promise<boolean> {
-  await ensureInitialised()
+  return inTurn(async () => {
+    await ensureInitialised()
 
-  const exception = toException(url)
-  if (!exception || !isSameException(exception, confirmed)) return false
+    const exception = toException(url)
+    if (!exception || !isSameException(exception, confirmed)) return false
 
-  await setSessionExceptions(withException(sessionExceptions, exception))
-  if (remember)
-    savedExceptions = await phishingExceptionsStore.mutate((saved) =>
-      withException(saved, exception)
-    )
-  return true
+    await setSessionExceptions(withException(sessionExceptions, exception))
+    if (remember)
+      savedExceptions = await phishingExceptionsStore.mutate((saved) =>
+        withException(saved, exception)
+      )
+    return true
+  })
 }
 
 /** Forget an exception, remembered or not, so the site is flagged again. */
-export async function removeException(exception: PhishingException): Promise<void> {
-  await ensureInitialised()
+export function removeException(exception: PhishingException): Promise<void> {
+  return inTurn(async () => {
+    await ensureInitialised()
 
-  await setSessionExceptions(withoutException(sessionExceptions, exception))
-  savedExceptions = await phishingExceptionsStore.mutate((saved) =>
-    withoutException(saved, exception)
-  )
+    await setSessionExceptions(withoutException(sessionExceptions, exception))
+    savedExceptions = await phishingExceptionsStore.mutate((saved) =>
+      withoutException(saved, exception)
+    )
+  })
 }
 
 /** Forget every remembered exception, so each of those sites is flagged again. */
-export async function removeAllExceptions(): Promise<void> {
-  await ensureInitialised()
+export function removeAllExceptions(): Promise<void> {
+  return inTurn(async () => {
+    await ensureInitialised()
 
-  const remembered = await phishingExceptionsStore.get()
-  await setSessionExceptions(withoutAllOf(sessionExceptions, remembered))
-  savedExceptions = await phishingExceptionsStore.mutate((saved) => withoutAllOf(saved, remembered))
+    const remembered = await phishingExceptionsStore.get()
+    await setSessionExceptions(withoutAllOf(sessionExceptions, remembered))
+    savedExceptions = await phishingExceptionsStore.mutate((saved) =>
+      withoutAllOf(saved, remembered)
+    )
+  })
 }
 
 /** Tear down timers and abort in-flight fetches. Useful for clean shutdown and testing. */

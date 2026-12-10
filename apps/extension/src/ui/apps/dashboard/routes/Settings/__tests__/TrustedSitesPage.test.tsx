@@ -172,6 +172,13 @@ describe("TrustedSitesPage", () => {
         true
       )
     )
+
+    await removeAfterConfirming("my-preview.pages.dev")
+
+    expect(screen.getAllByRole("button", { name: "Remove all" })[0]).toHaveProperty(
+      "disabled",
+      true
+    )
   })
 
   test("explains the empty list, with no search field", () => {

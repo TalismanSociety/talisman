@@ -104,7 +104,7 @@ const Content = () => {
   const [search, setSearch] = useState("")
   const { total, matches } = useTrustedSites(search)
   const [removal, setRemoval] = useState<Removal | null>(null)
-  const [isRemoving, setIsRemoving] = useState(false)
+  const [isRemovingAll, setIsRemovingAll] = useState(false)
   const { isOpen: isConfirmOpen, open: openConfirm, close: closeConfirm } = useOpenClose()
 
   const askToRemove = useCallback(
@@ -118,7 +118,8 @@ const Content = () => {
   const confirmRemoval = useCallback(async () => {
     if (!removal || !isConfirmOpen) return
     closeConfirm()
-    setIsRemoving(true)
+    const isAll = !("site" in removal)
+    if (isAll) setIsRemovingAll(true)
     try {
       await remove(removal)
     } catch (err) {
@@ -129,7 +130,7 @@ const Content = () => {
         cause: err,
       })
     } finally {
-      setIsRemoving(false)
+      if (isAll) setIsRemovingAll(false)
     }
   }, [removal, isConfirmOpen, closeConfirm, t])
 
@@ -149,7 +150,7 @@ const Content = () => {
             <button
               type="button"
               className="text-grey-500 text-xs enabled:hover:text-body disabled:text-body-disabled"
-              disabled={isRemoving}
+              disabled={isRemovingAll}
               onClick={() => askToRemove({ all: true })}
             >
               {t("Remove all")}

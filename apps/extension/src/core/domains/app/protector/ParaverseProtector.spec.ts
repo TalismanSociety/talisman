@@ -318,6 +318,18 @@ describe("remembered exceptions", () => {
     expect(await isPhishingSite(site)).toBe(true)
   })
 
+  it("keep a site the user trusts again while they are all being removed", async () => {
+    await trust(site, true)
+    const exception = await getException(site)
+
+    await Promise.all([removeAllExceptions(), exception && addException(site, true, exception)])
+
+    expect(await phishingExceptionsStore.get()).toEqual({
+      hosts: ["an.other-badsite.io"],
+      urls: [],
+    })
+  })
+
   it("save a path-level exception as its URL, which removes it", async () => {
     await trust(`${blockedPath}?ref=link#section`, true)
 
