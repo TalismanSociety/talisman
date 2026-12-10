@@ -120,6 +120,22 @@ describe("BittensorRegisterModal network picker", () => {
     expect(screen.queryByText("Select Network")).toBeNull()
   })
 
+  it("lets the user switch away from a network that is switched off", async () => {
+    setWizard(["bittensor"], "bittensor-testnet")
+    render(<BittensorRegisterModal />)
+    await settle()
+
+    expect(networkButton("Bittensor Testnet")).not.toHaveProperty("disabled", true)
+  })
+
+  it("has nothing to switch to when the current network is the only one", async () => {
+    setWizard(["bittensor"], "bittensor")
+    render(<BittensorRegisterModal />)
+    await settle()
+
+    expect(networkButton("Bittensor")).toHaveProperty("disabled", true)
+  })
+
   it("keeps the current network when the picked one was switched off while the list was open", async () => {
     setWizard(["bittensor", "bittensor-testnet"], "bittensor")
     const view = render(<BittensorRegisterModal />)

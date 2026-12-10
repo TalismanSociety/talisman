@@ -67,7 +67,9 @@ export const CopyAddressUnregistered: FC<{
             <TooltipTrigger>
               <div className="text-body leading-none">{shortenAddress(receivingAddress, 8, 6)}</div>
             </TooltipTrigger>
-            <TooltipContent className="max-w-100 break-all">{receivingAddress}</TooltipContent>
+            <TooltipContent>
+              <div className="max-w-xs break-all">{receivingAddress}</div>
+            </TooltipContent>
           </Tooltip>
         </div>
         <p className="text-center text-body-secondary text-xs leading-paragraph">

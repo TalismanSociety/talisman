@@ -121,7 +121,11 @@ const ChainFormatButton = ({ format }: { format: ChainFormat }) => {
             </TooltipTrigger>
             {!isCheckingRegistration && (
               <TooltipContent>
-                {isUnregistered && receivingAddress ? receivingAddress : format.address}
+                {isUnregistered && receivingAddress ? (
+                  <div className="max-w-xs break-all">{receivingAddress}</div>
+                ) : (
+                  format.address
+                )}
               </TooltipContent>
             )}
           </Tooltip>

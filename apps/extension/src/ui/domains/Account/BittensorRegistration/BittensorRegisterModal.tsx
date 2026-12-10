@@ -94,7 +94,7 @@ const RegisterForm = () => {
           <PillButton
             className="h-16 max-w-full rounded px-4"
             onClick={networkPicker.open}
-            disabled={networkIds.length < 2}
+            disabled={!networkIds.some((id) => id !== networkId)}
           >
             <div className="flex h-16 max-w-full items-center gap-4 text-base text-body">
               <NetworkLogo networkId={networkId} className="size-12 shrink-0" />
