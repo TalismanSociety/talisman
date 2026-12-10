@@ -57,6 +57,20 @@ describe("PhishingPage", () => {
     })
   }
 
+  test("leaves for the Talisman website", async () => {
+    getPhishingException.mockResolvedValue({ host: "my-preview.pages.dev" })
+    renderWarning(site)
+
+    const exits = screen
+      .getAllByRole("link", { name: "Get me out of here" })
+      .filter((link) => !link.closest("[inert]"))
+
+    expect(exits.map((link) => link.getAttribute("href"))).toEqual([
+      "https://talisman.xyz",
+      "https://talisman.xyz",
+    ])
+  })
+
   test("adds the site to trusted sites when the user chooses to", async () => {
     getPhishingException.mockResolvedValue({ host: "my-preview.pages.dev" })
     renderWarning(site)

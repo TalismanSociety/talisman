@@ -7,8 +7,8 @@ A user opens a site that a phishing list reports. Talisman replaces the tab with
 - `phishing-block-host` redirects a tab whose host is on the Polkadot deny list or the MetaMask blocklist.
 - `phishing-block-fuzzy` redirects a lookalike of a MetaMask fuzzylist host, such as `etherscan.net` for `etherscan.io`.
 - `phishing-block-path` redirects a path that the MetaMask `blocklistPaths` list names, and the paths under it, but not the rest of its host. From source, not driven: see the gotchas.
-- `phishing-leave` sends the tab to `https://app.talisman.xyz`.
-- `phishing-trust` adds an exception and loads the site again. The exception is the host, or only the URL when a path entry matched: the dialog then reads "Trust this page?" and the headline shows that URL.
+- `phishing-leave` sends the tab to `https://talisman.xyz`, from "Get me out of here" or the close button.
+- `phishing-trust` adds an exception and loads the site again. The exception is the host, or only the URL when a path entry matched: the choice then reads "Trust this page?" and the headline shows that URL.
 - `phishing-remember` keeps the exception in `chrome.storage.local` (`phishingExceptions`) as well as in session storage, so it survives a browser restart.
 - `trusted-sites` lists the remembered exceptions at `#/settings/security-privacy-settings/trusted-sites`, with a search field and a remove button per entry. Removing one drops the session exception too, so the site warns again at once.
 
@@ -30,7 +30,7 @@ Preconditions:
 - **Survive a browser restart.** Clear the session copy and restart the background: `.claude/skills/verify/bin/sw-eval.mjs 'chrome.storage.session.remove("phishingExceptions")'`, then `.claude/skills/verify/bin/sw-restart.mjs`. `ab tab new "https://mmpns.pages.dev/"`: after a few seconds `ab eval 'location.href'` is still `https://mmpns.pages.dev/`.
 - **Trusted sites.** `ab tab new "chrome-extension://akcdepjilgckjbngkhjghfnmnnkdnmno/dashboard.html#/settings/security-privacy-settings/trusted-sites"`, `ab wait --text "mmpns.pages.dev"`. Type a word that matches nothing in `ab find placeholder "Search sites"`: the page reads "No sites match your search.". Clear it, then `ab find role button click --name "Remove mmpns.pages.dev"`: the page reads "No trusted sites yet." and both storage areas list no `mmpns.pages.dev`. `ab tab new "https://mmpns.pages.dev/"` moves to the warning page again. Screenshot each state.
 - **Prove the events.** `.claude/skills/verify/bin/sw-eval.mjs "globalThis.talismanAnalytics.log().then((log) => log.filter((e) => e.capturedAt > $(cat "$RUN/phishing-t0") && /^phishing_site_/.test(e.name)).map((e) => ({ name: e.name, disposition: e.disposition })))"` lists `phishing_site_blocked`, `phishing_site_trusted`, then `phishing_site_untrusted` after a removal. With usage analytics off, all of them read `dropped_consent`.
-- **A lookalike.** `ab tab new "https://etherscan.net/"`, `ab wait --text "has been reported as a"`. Then `ab find role button click --name "Get me out of here"`: `ab eval 'location.origin'` is `https://app.talisman.xyz`.
+- **A lookalike.** `ab tab new "https://etherscan.net/"`, `ab wait --text "has been reported as a"`. Then `ab find role button click --name "Get me out of here"`: `ab eval 'location.origin'` is `https://talisman.xyz`.
 - **A site that is not reported.** `ab tab new "https://example.com/"`. After a few seconds, `ab eval 'location.href'` is still `https://example.com/`.
 - **Undo.** Remove `mmpns.pages.dev` in Trusted sites, as above. It clears both storage areas and the background's memory. Do not clear all of `chrome.storage.session`: it holds the wallet's session.
 

@@ -1,4 +1,4 @@
-import { TALISMAN_WEB_APP_URL } from "@common/constants"
+import { TALISMAN_WEBSITE_URL } from "@common/constants"
 import type { PhishingException } from "@core/domains/app/store.phishingExceptions"
 import { AlertTriangleIcon, ChevronLeftIcon, GlobeIcon, XIcon } from "@talismn/icons"
 import { useQuery } from "@tanstack/react-query"
@@ -34,7 +34,7 @@ const CloseLink: FC = () => {
   const { t } = useTranslation()
   return (
     <a
-      href={TALISMAN_WEB_APP_URL}
+      href={TALISMAN_WEBSITE_URL}
       aria-label={t("Get me out of here")}
       className={cn(HEADER_BUTTON, "right-12")}
     >
@@ -244,7 +244,7 @@ const WarningStep: FC<WarningStepProps> = ({
         </div>
       </div>
       <div className="flex w-full shrink-0 flex-col items-center gap-10">
-        <a href={TALISMAN_WEB_APP_URL} className="w-full">
+        <a href={TALISMAN_WEBSITE_URL} className="w-full">
           <Button className="w-full" primary>
             {t("Get me out of here")}
           </Button>
