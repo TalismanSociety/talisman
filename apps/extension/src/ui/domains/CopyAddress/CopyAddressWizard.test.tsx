@@ -208,6 +208,22 @@ describe("CopyAddressWizard", () => {
     })
   })
 
+  it("explains registration and opens it on a preset network where a rotating account isn't registered", async () => {
+    rotatingRegistration.value = "unregistered"
+    await renderWizard({ address: ROTATING, networkId: "bittensor" })
+
+    screen.getByText("Register this account on Bittensor before it can receive funds.")
+    screen.getByRole("button", { name: "Ask someone else to register this account" })
+    await click(screen.getByRole("button", { name: "Register" }))
+
+    expect(closeCopyAddress).toHaveBeenCalledOnce()
+    expect(openRegister).toHaveBeenCalledWith({
+      address: ROTATING,
+      networkId: "bittensor",
+      entry: "receive",
+    })
+  })
+
   it("offers no action on the network row while registration is being checked", async () => {
     await renderWizard({ address: ROTATING })
 
