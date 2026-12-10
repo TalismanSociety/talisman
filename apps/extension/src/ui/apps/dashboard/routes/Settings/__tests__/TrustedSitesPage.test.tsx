@@ -165,20 +165,13 @@ describe("TrustedSitesPage", () => {
     const dialog = (await screen.findByText("Remove all trusted sites")).closest("header")
       ?.parentElement?.parentElement as HTMLElement
     fireEvent.click(within(dialog).getByRole("button", { name: "Remove all" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
 
-    await waitFor(() =>
-      expect(screen.getAllByRole("button", { name: "Remove all" })[0]).toHaveProperty(
-        "disabled",
-        true
-      )
-    )
+    expect(screen.getByRole("button", { name: "Remove all" })).toHaveProperty("disabled", true)
 
     await removeAfterConfirming("my-preview.pages.dev")
 
-    expect(screen.getAllByRole("button", { name: "Remove all" })[0]).toHaveProperty(
-      "disabled",
-      true
-    )
+    expect(screen.getByRole("button", { name: "Remove all" })).toHaveProperty("disabled", true)
   })
 
   test("explains the empty list, with no search field", () => {
