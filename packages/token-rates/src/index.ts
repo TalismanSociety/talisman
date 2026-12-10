@@ -1,5 +1,6 @@
 export * from "./fetchDTaoTokenRates"
 export * from "./getDTaoTokenRates"
+export * from "./getGammaTokenRates"
 export * from "./TalismanTokenRatesDatabase"
 export * from "./TokenRates"
 export * from "./types"
