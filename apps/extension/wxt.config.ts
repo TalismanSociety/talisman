@@ -276,6 +276,7 @@ async function normalizeZipTimestamps(zipPath: string): Promise<void> {
         dir: true,
         date: FIXED_DATE,
         unixPermissions: "755",
+        createFolders: false,
       })
     } else {
       // Add file with fixed timestamp and explicit permissions
@@ -283,6 +284,7 @@ async function normalizeZipTimestamps(zipPath: string): Promise<void> {
       newZip.file(relativePath, content, {
         date: FIXED_DATE,
         unixPermissions: "644",
+        createFolders: false,
       })
     }
   }
