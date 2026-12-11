@@ -7,9 +7,15 @@ import {
   getMetadata,
   getMlDsaTransactionFixture,
   getTestChain,
+  TOKENS,
 } from "../__fixtures__/chains"
 import { CUSTOM_SIGNED_EXTENSIONS } from "../customSignedExtensions"
-import { createBittensorPqTx, getBittensorPqFeeEstimateProof } from "./bittensorPq"
+import { getScaleApi } from "../sapi"
+import {
+  type BittensorPqProfile,
+  createBittensorPqTx,
+  getBittensorPqFeeEstimateProof,
+} from "./bittensorPq"
 import { getFeeEstimate } from "./getFeeEstimate"
 
 const fixture = getMlDsaTransactionFixture()
@@ -61,13 +67,14 @@ describe("post-quantum transactions", () => {
 
   describe("key generation of the stand-in proof", () => {
     const GENERATION_START = 6 + 34
-    const registrationCodec = getTestChain("bittensor-testnet").builder.buildStorage(
+    const registrations = getTestChain("bittensor-testnet").builder.buildStorage(
       "HashedAccounts",
       "MlDsaAccounts"
-    ).value
+    )
+    const registrationKey = registrations.keys.enc(fixture.payload.address)
     const registration = (generation: bigint) =>
       toHex(
-        registrationCodec.enc({
+        registrations.value.enc({
           descriptor: {
             version: 2,
             algorithm: 4,
@@ -79,12 +86,14 @@ describe("post-quantum transactions", () => {
       )
 
     const estimateGeneration = async (
-      profile: 4 | 5 | 6 | 8,
+      profile: BittensorPqProfile,
       storedRegistration: string | null
     ) => {
-      const rpc = createRpcStub((method) =>
-        method === "state_getStorage" ? storedRegistration : FEE_338602
-      )
+      const rpc = createRpcStub((method, params) => {
+        if (method !== "state_getStorage") return FEE_338602
+        expect(params[0]).toBe(registrationKey)
+        return storedRegistration
+      })
       const chain = getTestChain("bittensor-testnet", {
         send: rpc.send,
         getBittensorPqProfile: () => profile,
@@ -115,11 +124,30 @@ describe("post-quantum transactions", () => {
       expect(await estimateGeneration(4, null)).toEqual({ generation: 0n, storageReads: 1 })
     })
 
-    it("does not read a registration for a fixed-key account", async () => {
-      expect(await estimateGeneration(5, registration(12n))).toEqual({
-        generation: 0n,
-        storageReads: 0,
+    it.each([5, 7, 9] as const)(
+      "does not read a registration for a fixed-key profile %i account",
+      async (profile) => {
+        expect(await estimateGeneration(profile, registration(12n))).toEqual({
+          generation: 0n,
+          storageReads: 0,
+        })
+      }
+    )
+
+    it("measures a rotating account's transaction length without calling the chain", async () => {
+      const rpc = createRpcStub(() => {
+        throw new Error("Unexpected rpc call")
       })
+      const sapi = getScaleApi(
+        { chainId: "bittensor-testnet", send: rpc.send, getBittensorPqProfile: () => 4 },
+        getMetadata("bittensor-testnet"),
+        TOKENS["bittensor-testnet"]
+      )
+
+      expect(await sapi.getSignedTransactionLength(fixture.payload)).toBe(
+        fromHex(fixture.signedTransaction).length
+      )
+      expect(rpc.calls).toEqual([])
     })
   })
 

@@ -33,17 +33,21 @@ const getRotatingKeyGeneration = async (chain: Chain, address: string) => {
 
 /**
  * The payload signed with a stand-in signature of the real size. Fees and MEV Shield ciphertext
- * sizes depend on the encoded length and the signer's scheme, not on the signature content.
+ * sizes depend on the encoded length and the signer's scheme, not on the signature content. A
+ * rotating quantum-resistant account's fee also depends on its key generation, which never
+ * changes the length.
  */
-export const getFakeSignedTransaction = async (chain: Chain, payload: SignerPayloadJSON) => {
+export const getFakeSignedTransaction = async (
+  chain: Chain,
+  payload: SignerPayloadJSON,
+  rotatingKeyGeneration = 0n
+) => {
   const { callData, extra } = getPjsTxHelper(chain.hexMetadata, CUSTOM_SIGNED_EXTENSIONS)(payload)
   const accountBytes = getAddressBytes(payload.address)
 
   const pqProfile = await chain.connector.getBittensorPqProfile(payload.address)
   if (pqProfile) {
-    const generation = isBittensorPqRotatingProfile(pqProfile)
-      ? await getRotatingKeyGeneration(chain, payload.address)
-      : 0n
+    const generation = isBittensorPqRotatingProfile(pqProfile) ? rotatingKeyGeneration : 0n
     return createBittensorPqTx(
       getBittensorPqFeeEstimateProof(accountBytes, pqProfile, generation),
       extra,
@@ -59,7 +63,12 @@ export const getFakeSignedTransaction = async (chain: Chain, payload: SignerPayl
 }
 
 export const getFeeEstimate = async (chain: Chain, payload: SignerPayloadJSON) => {
-  const signedTx = await getFakeSignedTransaction(chain, payload)
+  const pqProfile = await chain.connector.getBittensorPqProfile(payload.address)
+  const rotatingKeyGeneration =
+    pqProfile && isBittensorPqRotatingProfile(pqProfile)
+      ? await getRotatingKeyGeneration(chain, payload.address)
+      : 0n
+  const signedTx = await getFakeSignedTransaction(chain, payload, rotatingKeyGeneration)
 
   const bytes = stripLengthPrefix(signedTx)
 

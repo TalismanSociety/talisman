@@ -52,8 +52,8 @@ export const isBittensorPqRotatingProfile = (profile: BittensorPqProfile) =>
   ROTATING_PROFILES.has(profile)
 
 /**
- * Bittensor charges registration weight for every generation 0 proof, so the stand-in proof of a
- * rotating account carries the generation its next transaction signs with.
+ * Bittensor charges registration weight for a rotating account's generation 0 proof, so the
+ * stand-in proof of a rotating account carries the generation its next transaction signs with.
  */
 export const getBittensorPqFeeEstimateProof = (
   accountId: Uint8Array,
