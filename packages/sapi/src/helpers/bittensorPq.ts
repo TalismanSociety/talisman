@@ -1,4 +1,4 @@
-import { compact } from "@polkadot-api/substrate-bindings"
+import { compact, u64 } from "@polkadot-api/substrate-bindings"
 import { mergeUint8 } from "@polkadot-api/utils"
 
 const PROOF_LENGTHS = {
@@ -13,7 +13,10 @@ const PROOF_LENGTHS = {
 /** The wire profile of a Bittensor post-quantum account, at byte 33 of its proof */
 export type BittensorPqProfile = keyof typeof PROOF_LENGTHS
 
+const ROTATING_PROFILES: ReadonlySet<BittensorPqProfile> = new Set([4, 6, 8])
+
 const PROFILE_OFFSET = 33
+const GENERATION_OFFSET = 34
 const EXTRINSIC_V4_SIGNED = 0x84
 const MULTI_ADDRESS_RAW = 0x02
 const DESCRIPTOR_VERSION = 2
@@ -45,13 +48,22 @@ export const createBittensorPqTx = (proof: Uint8Array, extra: Uint8Array, callDa
   return mergeUint8([compact.enc(body.length), body])
 }
 
+export const isBittensorPqRotatingProfile = (profile: BittensorPqProfile) =>
+  ROTATING_PROFILES.has(profile)
+
+/**
+ * Bittensor charges registration weight for every generation 0 proof, so the stand-in proof of a
+ * rotating account carries the generation its next transaction signs with.
+ */
 export const getBittensorPqFeeEstimateProof = (
   accountId: Uint8Array,
-  profile: BittensorPqProfile
+  profile: BittensorPqProfile,
+  generation = 0n
 ) => {
   const proof = new Uint8Array(getBittensorPqProofLength(profile))
   proof.set(accountId)
   proof[32] = DESCRIPTOR_VERSION
   proof[PROFILE_OFFSET] = profile
+  proof.set(u64.enc(generation), GENERATION_OFFSET)
   return proof
 }

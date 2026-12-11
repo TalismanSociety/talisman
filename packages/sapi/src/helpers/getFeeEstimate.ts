@@ -3,9 +3,14 @@ import { getPjsTxHelper } from "@polkadot-api/tx-utils"
 import { CUSTOM_SIGNED_EXTENSIONS } from "../customSignedExtensions"
 import log from "../log"
 import type { SignerPayloadJSON } from "../pjsInterop"
-import { createBittensorPqTx, getBittensorPqFeeEstimateProof } from "./bittensorPq"
+import {
+  createBittensorPqTx,
+  getBittensorPqFeeEstimateProof,
+  isBittensorPqRotatingProfile,
+} from "./bittensorPq"
 import { getExtrinsicDispatchInfo } from "./getExtrinsicDispatchInfo"
 import { getRuntimeCallResult } from "./getRuntimeCallResult"
+import { getStorageValue } from "./getStorageValue"
 import { getAddressBytes, isEthereumAddress } from "./papi"
 import type { Chain } from "./types"
 
@@ -14,6 +19,16 @@ const stripLengthPrefix = (tx: Uint8Array): Uint8Array => {
   const mode = tx[0] & 3
   const prefixLen = mode === 0 ? 1 : mode === 1 ? 2 : mode === 2 ? 4 : 1 + (tx[0] >> 2) + 4
   return tx.subarray(prefixLen)
+}
+
+const getRotatingKeyGeneration = async (chain: Chain, address: string) => {
+  const registration = await getStorageValue<{ generation: bigint } | null>(
+    chain,
+    "HashedAccounts",
+    "MlDsaAccounts",
+    [address]
+  )
+  return registration?.generation ?? 0n
 }
 
 /**
@@ -25,12 +40,16 @@ export const getFakeSignedTransaction = async (chain: Chain, payload: SignerPayl
   const accountBytes = getAddressBytes(payload.address)
 
   const pqProfile = await chain.connector.getBittensorPqProfile(payload.address)
-  if (pqProfile)
+  if (pqProfile) {
+    const generation = isBittensorPqRotatingProfile(pqProfile)
+      ? await getRotatingKeyGeneration(chain, payload.address)
+      : 0n
     return createBittensorPqTx(
-      getBittensorPqFeeEstimateProof(accountBytes, pqProfile),
+      getBittensorPqFeeEstimateProof(accountBytes, pqProfile, generation),
       extra,
       callData
     )
+  }
 
   const fakeSignature = isEthereumAddress(payload.address)
     ? new Uint8Array(65) // AccountId20 chains: raw 65-byte signature, no MultiSignature prefix
