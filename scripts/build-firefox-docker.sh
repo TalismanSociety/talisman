@@ -42,6 +42,16 @@ fi
 
 log_info "Docker context: $(docker context show 2>/dev/null || echo "default")"
 
+if git rev-parse --is-inside-work-tree &> /dev/null; then
+  UNCOMMITTED=$(git status --porcelain)
+  if [[ -n "$UNCOMMITTED" ]]; then
+    log_error "The working tree differs from HEAD, so sources.zip would not match the commit it is named after:"
+    echo "$UNCOMMITTED"
+    log_info "Commit or revert these changes. A pnpm-lock.yaml that changes on its own comes from a global pnpm older than 11.20: run 'pnpm self-update'."
+    exit 1
+  fi
+fi
+
 IMAGE_NAME="talisman-firefox-builder"
 TEMP_DIR="$PROJECT_ROOT/.firefox-build-temp"
 
