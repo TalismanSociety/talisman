@@ -1,4 +1,4 @@
-import { compact, u128 } from "@polkadot-api/substrate-bindings"
+import { compact, u64, u128 } from "@polkadot-api/substrate-bindings"
 import { getPjsTxHelper } from "@polkadot-api/tx-utils"
 import { fromHex, mergeUint8, toHex } from "@polkadot-api/utils"
 import { describe, expect, it } from "vitest"
@@ -7,9 +7,15 @@ import {
   getMetadata,
   getMlDsaTransactionFixture,
   getTestChain,
+  TOKENS,
 } from "../__fixtures__/chains"
 import { CUSTOM_SIGNED_EXTENSIONS } from "../customSignedExtensions"
-import { createBittensorPqTx, getBittensorPqFeeEstimateProof } from "./bittensorPq"
+import { getScaleApi } from "../sapi"
+import {
+  type BittensorPqProfile,
+  createBittensorPqTx,
+  getBittensorPqFeeEstimateProof,
+} from "./bittensorPq"
 import { getFeeEstimate } from "./getFeeEstimate"
 
 const fixture = getMlDsaTransactionFixture()
@@ -57,6 +63,92 @@ describe("post-quantum transactions", () => {
     expect(estimated.length).toBe(accepted.length)
     expect(estimated.subarray(0, keyStart)).toEqual(accepted.subarray(0, keyStart))
     expect(estimated.subarray(signatureEnd)).toEqual(accepted.subarray(signatureEnd))
+  })
+
+  describe("key generation of the stand-in proof", () => {
+    const GENERATION_START = 6 + 34
+    const registrations = getTestChain("bittensor-testnet").builder.buildStorage(
+      "HashedAccounts",
+      "MlDsaAccounts"
+    )
+    const registrationKey = registrations.keys.enc(fixture.payload.address)
+    const registration = (generation: bigint) =>
+      toHex(
+        registrations.value.enc({
+          descriptor: {
+            version: 2,
+            algorithm: 4,
+            initial_commitment: toHex(new Uint8Array(64).fill(1)),
+          },
+          generation,
+          commitment: toHex(new Uint8Array(64).fill(2)),
+        })
+      )
+
+    const estimateGeneration = async (
+      profile: BittensorPqProfile,
+      storedRegistration: string | null
+    ) => {
+      const rpc = createRpcStub((method, params) => {
+        if (method !== "state_getStorage") return FEE_338602
+        expect(params[0]).toBe(registrationKey)
+        return storedRegistration
+      })
+      const chain = getTestChain("bittensor-testnet", {
+        send: rpc.send,
+        getBittensorPqProfile: () => profile,
+      })
+
+      await getFeeEstimate(chain, fixture.payload)
+
+      const queryInfo = rpc.calls.find((call) => call.method === "state_call")!
+      const [, args] = queryInfo.params as [string, string]
+      const estimated = fromHex(args.slice(0, -8))
+      return {
+        generation: u64.dec(estimated.slice(GENERATION_START, GENERATION_START + 8)),
+        storageReads: rpc.calls.filter((call) => call.method === "state_getStorage").length,
+      }
+    }
+
+    it.each([4, 6, 8] as const)(
+      "uses the generation a registered profile %i account signs with next",
+      async (profile) => {
+        expect(await estimateGeneration(profile, registration(12n))).toEqual({
+          generation: 12n,
+          storageReads: 1,
+        })
+      }
+    )
+
+    it("uses generation 0 for a rotating account that is not registered yet", async () => {
+      expect(await estimateGeneration(4, null)).toEqual({ generation: 0n, storageReads: 1 })
+    })
+
+    it.each([5, 7, 9] as const)(
+      "does not read a registration for a fixed-key profile %i account",
+      async (profile) => {
+        expect(await estimateGeneration(profile, registration(12n))).toEqual({
+          generation: 0n,
+          storageReads: 0,
+        })
+      }
+    )
+
+    it("measures a rotating account's transaction length without calling the chain", async () => {
+      const rpc = createRpcStub(() => {
+        throw new Error("Unexpected rpc call")
+      })
+      const sapi = getScaleApi(
+        { chainId: "bittensor-testnet", send: rpc.send, getBittensorPqProfile: () => 4 },
+        getMetadata("bittensor-testnet"),
+        TOKENS["bittensor-testnet"]
+      )
+
+      expect(await sapi.getSignedTransactionLength(fixture.payload)).toBe(
+        fromHex(fixture.signedTransaction).length
+      )
+      expect(rpc.calls).toEqual([])
+    })
   })
 
   it("puts the account, version and profile at the head of the stand-in proof", () => {
