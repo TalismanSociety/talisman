@@ -528,6 +528,10 @@ export class RemoteConfigApi<
             SUBNET_PNL: boolean;
             /** Shows swap routes that take more than one transaction */
             SWAPS_MULTI_HOP: boolean;
+            /** Enables the ForeverMoney TAO bridge in the mobile wallet's swaps */
+            SWAPS_FOREVERMONEY_TAO_BRIDGE_V2: boolean;
+            /** Reads QR codes in the mobile wallet's iOS scanner with iOS's built-in detector (AVCaptureMetadataOutput) instead of Google MLKit. Off falls back to MLKit. Android always uses MLKit */
+            IOS_NATIVE_QR_SCANNER: boolean;
           };
           /** Anonymous product analytics configuration for the mobile wallet. The app queues events until this section is fetched and drops everything when the user opts out in Settings. */
           analytics: {
