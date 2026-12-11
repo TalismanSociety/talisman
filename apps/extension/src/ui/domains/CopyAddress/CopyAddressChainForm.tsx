@@ -22,6 +22,7 @@ import { shortenAddress } from "@ui/util/shortenAddress"
 import { useCallback, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { AccountIcon } from "../Account/AccountIcon"
+import { QuantumResistantFundsWarning } from "../Account/QuantumResistantFundsWarning"
 import { NetworkLogo } from "../Networks/NetworkLogo"
 import { CopyAddressExchangeWarning } from "./CopyAddressExchangeWarning"
 import {
@@ -285,6 +286,9 @@ export const CopyAddressChainForm = () => {
         <ScrollContainer className="scrollable h-full w-full grow overflow-x-hidden border-grey-700 border-t bg-black-secondary">
           <ChainFormatsList formats={filteredFormats} />
         </ScrollContainer>
+        {isAccountBittensorPq(account) && (
+          <QuantumResistantFundsWarning className="mx-12 mt-8 shrink-0" />
+        )}
       </div>
     </CopyAddressLayout>
   )

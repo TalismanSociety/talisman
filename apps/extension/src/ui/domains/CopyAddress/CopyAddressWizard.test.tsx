@@ -186,6 +186,17 @@ describe("CopyAddressWizard", () => {
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull()
   })
 
+  it("warns under the network list that funds sent to a quantum-resistant account on other networks are lost", async () => {
+    const WARNING = /Funds sent to them on any other network will be lost forever/
+
+    await renderWizard({ address: ALICE })
+    expect(screen.queryByText(WARNING)).toBeNull()
+    cleanup()
+
+    await renderWizard({ address: ROTATING })
+    screen.getByText(WARNING)
+  })
+
   it("sends a quantum-resistant account picked from the generic format back to the network list", async () => {
     await renderWizard({})
     await pickAccount("Alice")
