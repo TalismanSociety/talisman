@@ -100,11 +100,12 @@ describe("ConnectedAccountsPolkadot", () => {
     expect(connectedAddresses()).toEqual([ALICE])
   })
 
-  it("warns once for every quantum-resistant account that Connect All adds", async () => {
+  it("connects classic accounts at once and warns for the quantum-resistant ones Connect All adds", async () => {
     renderSite()
 
     await click(screen.getByRole("button", { name: "Connect All" }))
 
+    expect(connectedAddresses()).toEqual([ALICE])
     const drawer = screen.getByTestId("drawer")
     expect(drawer.textContent).toContain("MLDSA")
     expect(drawer.textContent).toContain("Falcon")
@@ -113,6 +114,25 @@ describe("ConnectedAccountsPolkadot", () => {
     await click(screen.getByRole("button", { name: "I understand" }))
 
     expect(connectedAddresses()).toEqual([ALICE, MLDSA, FALCON])
+  })
+
+  it("keeps classic accounts from Connect All when the user cancels the warning", async () => {
+    renderSite()
+
+    await click(screen.getByRole("button", { name: "Connect All" }))
+    await click(screen.getByRole("button", { name: "Cancel" }))
+
+    expect(connectedAddresses()).toEqual([ALICE])
+  })
+
+  it("keeps changes made while the warning is open when the user accepts it", async () => {
+    renderSite([ALICE])
+
+    await clickAccount("MLDSA")
+    await click(screen.getByRole("button", { name: "Disconnect All" }))
+    await click(screen.getByRole("button", { name: "I understand" }))
+
+    expect(connectedAddresses()).toEqual([MLDSA])
   })
 
   it("does not warn again on a site that already has a quantum-resistant account connected", async () => {

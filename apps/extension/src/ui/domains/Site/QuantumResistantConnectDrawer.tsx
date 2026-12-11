@@ -47,7 +47,7 @@ export const QuantumResistantConnectDrawer: FC<{
           <AlertTriangleIcon className="inline-block size-12 text-alert-warn" />
         </div>
         <div className="mt-6 font-bold text-md">{t("Only works on Bittensor")}</div>
-        <div className="mt-6 flex flex-wrap justify-center gap-4">
+        <div className="mt-6 flex max-h-48 flex-wrap justify-center gap-4 overflow-y-auto">
           {accounts.map((account) => (
             <div
               key={account.address}

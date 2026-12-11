@@ -33,19 +33,26 @@ export const ConnectedAccountsPolkadot: FC<{
     useMemo(() => activeAccounts.map(([acc]) => acc), [activeAccounts])
   )
 
-  const [pendingAddresses, setPendingAddresses] = useState<string[] | null>(null)
+  const connectedAddresses = useMemo(
+    () => activeAccounts.filter(([, isConnected]) => isConnected).map(([acc]) => acc.address),
+    [activeAccounts]
+  )
+
+  const [pendingQuantumResistantAddresses, setPendingQuantumResistantAddresses] = useState<
+    string[]
+  >([])
 
   const pendingQuantumResistantAccounts = useMemo(
     () =>
-      pendingAddresses
-        ? activeAccounts
-            .filter(
-              ([acc, isConnected]) =>
-                !isConnected && isAccountBittensorPq(acc) && pendingAddresses.includes(acc.address)
-            )
-            .map(([acc]) => acc)
-        : [],
-    [activeAccounts, pendingAddresses]
+      activeAccounts
+        .filter(
+          ([acc, isConnected]) =>
+            !isConnected &&
+            !unregisteredAddresses.has(acc.address) &&
+            pendingQuantumResistantAddresses.includes(acc.address)
+        )
+        .map(([acc]) => acc),
+    [activeAccounts, pendingQuantumResistantAddresses, unregisteredAddresses]
   )
 
   const updateAccounts = useCallback(
@@ -53,22 +60,37 @@ export const ConnectedAccountsPolkadot: FC<{
       const isQuantumResistantAcknowledged = activeAccounts.some(
         ([acc, isConnected]) => isConnected && isAccountBittensorPq(acc)
       )
-      const addsQuantumResistant = activeAccounts.some(
-        ([acc, isConnected]) =>
-          !isConnected && isAccountBittensorPq(acc) && addresses.includes(acc.address)
-      )
-      if (addsQuantumResistant && !isQuantumResistantAcknowledged) setPendingAddresses(addresses)
-      else onUpdateAccounts(addresses)
+      const addedQuantumResistantAddresses = isQuantumResistantAcknowledged
+        ? []
+        : activeAccounts
+            .filter(
+              ([acc, isConnected]) =>
+                !isConnected && isAccountBittensorPq(acc) && addresses.includes(acc.address)
+            )
+            .map(([acc]) => acc.address)
+      const otherAddresses = addresses.filter((a) => !addedQuantumResistantAddresses.includes(a))
+      const changesOtherAccounts =
+        otherAddresses.length !== connectedAddresses.length ||
+        otherAddresses.some((a) => !connectedAddresses.includes(a))
+
+      if (changesOtherAccounts) onUpdateAccounts(otherAddresses)
+      setPendingQuantumResistantAddresses(addedQuantumResistantAddresses)
     },
-    [activeAccounts, onUpdateAccounts]
+    [activeAccounts, connectedAddresses, onUpdateAccounts]
   )
 
-  const cancelPendingAddresses = useCallback(() => setPendingAddresses(null), [])
+  const cancelPendingQuantumResistant = useCallback(
+    () => setPendingQuantumResistantAddresses([]),
+    []
+  )
 
-  const confirmPendingAddresses = useCallback(() => {
-    if (pendingAddresses) onUpdateAccounts(pendingAddresses)
-    setPendingAddresses(null)
-  }, [onUpdateAccounts, pendingAddresses])
+  const confirmPendingQuantumResistant = useCallback(() => {
+    onUpdateAccounts([
+      ...connectedAddresses,
+      ...pendingQuantumResistantAccounts.map((acc) => acc.address),
+    ])
+    setPendingQuantumResistantAddresses([])
+  }, [connectedAddresses, onUpdateAccounts, pendingQuantumResistantAccounts])
 
   const handleAccountToggle = useCallback(
     (address: string) => {
@@ -162,8 +184,8 @@ export const ConnectedAccountsPolkadot: FC<{
       ))}
       <QuantumResistantConnectDrawer
         accounts={pendingQuantumResistantAccounts}
-        onCancel={cancelPendingAddresses}
-        onConfirm={confirmPendingAddresses}
+        onCancel={cancelPendingQuantumResistant}
+        onConfirm={confirmPendingQuantumResistant}
       />
     </>
   )
