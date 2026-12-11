@@ -13,6 +13,7 @@ import { Address } from "../../Account/Address"
 type AddressPillButtonProps = {
   address?: string | null
   genesisHash?: `0x${string}` | null
+  bittensorOnly?: boolean
   className?: string
   onClick?: () => void
 }
@@ -20,6 +21,7 @@ type AddressPillButtonProps = {
 export const AddressPillButton: FC<AddressPillButtonProps> = ({
   address,
   genesisHash: tokenGenesisHash,
+  bittensorOnly,
   className,
   onClick,
 }) => {
@@ -44,7 +46,12 @@ export const AddressPillButton: FC<AddressPillButtonProps> = ({
   return (
     <PillButton className={cn("h-16 max-w-full px-4!", className)} onClick={onClick}>
       <div className="flex h-16 max-w-full flex-nowrap items-center gap-4 overflow-x-hidden text-base text-body">
-        <AccountIcon className="text-lg!" address={address} genesisHash={accountGenesisHash} />
+        <AccountIcon
+          className="text-lg!"
+          address={address}
+          genesisHash={accountGenesisHash}
+          bittensorOnly={bittensorOnly}
+        />
         <div className="grow truncate leading-base">
           {name ? (
             <WithTooltip tooltip={displayAddress}>{name}</WithTooltip>
