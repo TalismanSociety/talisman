@@ -980,9 +980,12 @@ importers:
 
   packages/orb:
     dependencies:
-      '@talismn/crypto':
-        specifier: workspace:*
-        version: link:../crypto
+      '@noble/hashes':
+        specifier: 2.4.0
+        version: 2.4.0
+      '@scure/base':
+        specifier: 2.4.0
+        version: 2.4.0
       blueimp-md5:
         specifier: 2.19.0
         version: 2.19.0

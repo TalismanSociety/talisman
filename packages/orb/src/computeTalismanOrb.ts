@@ -1,7 +1,8 @@
-import type { AccountPlatform } from "@talismn/crypto"
-import { getAccountPlatformFromAddress, normalizeAddress } from "@talismn/crypto"
 import md5 from "blueimp-md5"
 import Color from "color"
+
+import type { TalismanOrbLogo } from "./logos"
+import { readSeed } from "./readSeed"
 
 const djb2 = (str: string) => {
   let hash = 5381
@@ -27,21 +28,12 @@ export type TalismanOrbData = {
   transform: string
   cx: number
   cy: number
-  platform: AccountPlatform
+  logo: TalismanOrbLogo | null
 }
 
 /** Pure computation of orb visual data from a seed (address). No React dependency. */
-export const computeTalismanOrb = (seed: string): TalismanOrbData => {
-  let platform: AccountPlatform
-  let address: string
-
-  try {
-    platform = getAccountPlatformFromAddress(seed)
-    address = normalizeAddress(seed)
-  } catch {
-    platform = "polkadot"
-    address = seed
-  }
+export const computeTalismanOrb = (seed: string, logo?: TalismanOrbLogo): TalismanOrbData => {
+  const { address, logo: addressLogo } = readSeed(seed)
 
   // derive 3 hashes from the seed, used to generate the 3 colors
   const hash1 = md5(address)
@@ -68,6 +60,6 @@ export const computeTalismanOrb = (seed: string): TalismanOrbData => {
     transform: `rotate(${rotation} 32 32)`,
     cx: dotX,
     cy: dotY,
-    platform,
+    logo: logo ?? addressLogo,
   }
 }

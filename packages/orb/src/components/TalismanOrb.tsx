@@ -1,16 +1,20 @@
 import type { FC } from "react"
 
-import { TalismanOrbLogo } from "./TalismanOrbLogo"
+import { ORB_LOGO_SVG } from "../logos"
 import type { TalismanOrbProps } from "./types"
 import { useTalismanOrb } from "./useTalismanOrb"
 
 export const TalismanOrb: FC<TalismanOrbProps> = ({
   seed,
+  logo: logoOverride,
   width = "1em",
   height = "1em",
   className,
 }) => {
-  const { id, bgColor1, bgColor2, transform, glowColor, cx, cy, platform } = useTalismanOrb(seed)
+  const { id, bgColor1, bgColor2, transform, glowColor, cx, cy, logo } = useTalismanOrb(
+    seed,
+    logoOverride
+  )
 
   return (
     <svg
@@ -39,7 +43,10 @@ export const TalismanOrb: FC<TalismanOrbProps> = ({
           <rect fill={`url(#${id}-bg)`} x={0} y={0} width={64} height={64} />
           <circle fill={`url(#${id}-circle)`} cx={cx} cy={cy} r={45} opacity={0.7} />
         </g>
-        <TalismanOrbLogo platform={platform} />
+        {logo ? (
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: constant markup from ORB_LOGO_SVG, shared with getTalismanOrbDataUrl so both renderings draw the same logo
+          <g dangerouslySetInnerHTML={{ __html: ORB_LOGO_SVG[logo] }} />
+        ) : null}
       </g>
     </svg>
   )

@@ -1,15 +1,16 @@
 import type { Trees } from "@core/domains/accounts/helpers.catalog"
 import type { Account } from "@core/domains/keyring/exports"
 import {
+  isAccountBittensorPq,
   isAccountNotContact,
   isAccountOfType,
   isAccountOwned,
   isAccountPortfolio,
 } from "@core/domains/keyring/exports"
 import { bind } from "@react-rxjs/core"
-import { normalizeAddress } from "@talismn/crypto"
+import { isAddressEqual, normalizeAddress } from "@talismn/crypto"
 import { api } from "@ui/api"
-import { map, Observable, shareReplay } from "rxjs"
+import { distinctUntilChanged, map, Observable, shareReplay } from "rxjs"
 
 import { debugObservable } from "./util/debugObservable"
 
@@ -45,6 +46,15 @@ const [useAccountByAddress, _getAccountByAddress$] = bind((address: string | nul
       const normalizedAddress = normalizeAddress(address)
       return accountsMap[normalizedAddress] ?? null
     })
+  )
+)
+
+export const [useIsBittensorPqAccount] = bind((address: string) =>
+  accounts$.pipe(
+    map((accounts) =>
+      accounts.some((acc) => isAccountBittensorPq(acc) && isAddressEqual(acc.address, address))
+    ),
+    distinctUntilChanged()
   )
 )
 

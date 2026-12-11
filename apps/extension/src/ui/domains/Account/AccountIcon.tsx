@@ -1,6 +1,7 @@
 import type { IdenticonType } from "@core/domains/accounts/types"
 import type { Address } from "@core/types/base"
 import { TalismanOrb } from "@talismn/orb"
+import { useIsBittensorPqAccount } from "@ui/state/accounts"
 import { useNetworkByGenesisHash } from "@ui/state/chaindata"
 import { useSetting } from "@ui/state/settings"
 import { cn } from "@ui/util/cn"
@@ -25,6 +26,12 @@ const ChainBadge = ({ genesisHash }: { genesisHash: `0x${string}` }) => {
       className="absolute! top-[-0.2em] right-[-0.2em] z-10 rounded-full bg-grey-800 text-[0.5em]"
     />
   ) : null
+}
+
+const AccountOrb = ({ address }: { address: Address }) => {
+  const isBittensorPq = useIsBittensorPqAccount(address)
+
+  return <TalismanOrb seed={address} logo={isBittensorPq ? "bittensor" : undefined} />
 }
 
 const AccountIconWithSettings = memo(
@@ -54,7 +61,7 @@ const AccountIconBase = memo(
         {displayType === "polkadot-identicon" ? (
           <PolkadotAvatar address={address} className="block! h-[1em] w-[1em]" />
         ) : (
-          <TalismanOrb seed={address} />
+          <AccountOrb address={address} />
         )}
         {genesisHash ? <ChainBadge genesisHash={genesisHash} /> : null}
       </div>
