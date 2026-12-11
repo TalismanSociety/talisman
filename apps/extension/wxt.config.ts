@@ -951,6 +951,7 @@ if (typeof document === "undefined") {
       "apps/**/dist/**",
       "packages/**/dist/**",
       "config/**/dist/**",
+      "packages/**/target/**",
       "**/coverage/**",
       "**/node_modules/**",
       // dotSources=false stops `**` from matching the hidden `.papi` segment,
