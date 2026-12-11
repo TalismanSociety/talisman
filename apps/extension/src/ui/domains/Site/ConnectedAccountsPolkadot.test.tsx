@@ -38,13 +38,18 @@ vi.mock("../Account/AccountIcon", () => ({ AccountIcon: () => null }))
 vi.mock("../Account/AccountTypeIcon", () => ({ AccountTypeIcon: () => null }))
 vi.mock("../Account/Address", () => ({ Address: () => null }))
 
+const updates = vi.hoisted(() => ({ count: 0 }))
+
 const SiteAccounts = ({ initiallyConnected }: { initiallyConnected: string[] }) => {
   const [connected, setConnected] = useState(initiallyConnected)
   return (
     <>
       <ConnectedAccountsPolkadot
         activeAccounts={ACCOUNTS.map((acc) => [acc, connected.includes(acc.address)])}
-        onUpdateAccounts={setConnected}
+        onUpdateAccounts={(addresses) => {
+          updates.count++
+          setConnected(addresses)
+        }}
       />
       <output data-testid="connected">{connected.join(",")}</output>
     </>
@@ -65,7 +70,10 @@ const clickAccount = (name: string) =>
 const connectedAddresses = () => screen.getByTestId("connected").textContent?.split(",")
 
 describe("ConnectedAccountsPolkadot", () => {
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    updates.count = 0
+  })
 
   it("connects a classic account without warning", async () => {
     renderSite()
@@ -133,6 +141,15 @@ describe("ConnectedAccountsPolkadot", () => {
     await click(screen.getByRole("button", { name: "I understand" }))
 
     expect(connectedAddresses()).toEqual([MLDSA])
+  })
+
+  it("saves Connect All even when every account is already connected", async () => {
+    renderSite([ALICE, MLDSA, FALCON])
+
+    await click(screen.getByRole("button", { name: "Connect All" }))
+
+    expect(updates.count).toBe(1)
+    expect(connectedAddresses()).toEqual([ALICE, MLDSA, FALCON])
   })
 
   it("does not warn again on a site that already has a quantum-resistant account connected", async () => {

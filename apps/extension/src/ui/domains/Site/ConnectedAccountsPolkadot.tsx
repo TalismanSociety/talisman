@@ -68,6 +68,8 @@ export const ConnectedAccountsPolkadot: FC<{
                 !isConnected && isAccountBittensorPq(acc) && addresses.includes(acc.address)
             )
             .map(([acc]) => acc.address)
+      if (!addedQuantumResistantAddresses.length) return onUpdateAccounts(addresses)
+
       const otherAddresses = addresses.filter((a) => !addedQuantumResistantAddresses.includes(a))
       const changesOtherAccounts =
         otherAddresses.length !== connectedAddresses.length ||
