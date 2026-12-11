@@ -13,6 +13,7 @@ export type SendFundsAccount = {
   balance?: Balance
   disabledReason?: string
   subtitle?: string
+  bittensorOnly?: boolean
 }
 
 type SendFundsAccountsListProps = {

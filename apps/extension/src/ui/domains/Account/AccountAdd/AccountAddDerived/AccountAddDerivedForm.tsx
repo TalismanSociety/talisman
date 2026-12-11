@@ -394,7 +394,11 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <div className="size-16">
-                        <AccountIcon address={address} className="text-xl" />
+                        <AccountIcon
+                          address={address}
+                          bittensorOnly={isQuantumResistantKind(kind)}
+                          className="text-xl"
+                        />
                       </div>
                     </TooltipTrigger>
                     <TooltipContent>{address}</TooltipContent>

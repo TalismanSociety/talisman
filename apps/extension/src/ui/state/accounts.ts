@@ -8,7 +8,7 @@ import {
   isAccountPortfolio,
 } from "@core/domains/keyring/exports"
 import { bind } from "@react-rxjs/core"
-import { isAddressEqual, normalizeAddress } from "@talismn/crypto"
+import { normalizeAddress } from "@talismn/crypto"
 import { api } from "@ui/api"
 import { distinctUntilChanged, map, Observable, shareReplay } from "rxjs"
 
@@ -49,11 +49,25 @@ const [useAccountByAddress, _getAccountByAddress$] = bind((address: string | nul
   )
 )
 
+const bittensorPqAddresses$ = accounts$.pipe(
+  map(
+    (accounts) =>
+      new Set(accounts.filter(isAccountBittensorPq).map((acc) => normalizeAddress(acc.address)))
+  ),
+  shareReplay({ bufferSize: 1, refCount: true })
+)
+
+const hasAddress = (addresses: Set<string>, address: string) => {
+  try {
+    return addresses.has(normalizeAddress(address))
+  } catch {
+    return false
+  }
+}
+
 export const [useIsBittensorPqAccount] = bind((address: string) =>
-  accounts$.pipe(
-    map((accounts) =>
-      accounts.some((acc) => isAccountBittensorPq(acc) && isAddressEqual(acc.address, address))
-    ),
+  bittensorPqAddresses$.pipe(
+    map((addresses) => hasAddress(addresses, address)),
     distinctUntilChanged()
   )
 )

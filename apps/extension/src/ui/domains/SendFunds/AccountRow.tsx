@@ -21,6 +21,7 @@ type AccountRowAccount = {
   total?: number
   disabledReason?: string
   subtitle?: string
+  bittensorOnly?: boolean
 }
 
 type AccountRowProps = {
@@ -74,6 +75,7 @@ export const AccountRow = ({
       <AccountIcon
         address={account.address}
         genesisHash={account.genesisHash}
+        bittensorOnly={account.bittensorOnly}
         className="text-xl!"
       />
       <div className="flex grow items-center justify-between overflow-hidden">

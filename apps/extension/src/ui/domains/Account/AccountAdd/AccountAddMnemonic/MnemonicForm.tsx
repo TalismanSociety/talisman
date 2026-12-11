@@ -280,7 +280,11 @@ export const AccountAddMnemonicForm = () => {
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <div className="size-16">
-                        <AccountIcon address={targetAddress} className="text-xl" />
+                        <AccountIcon
+                          address={targetAddress}
+                          bittensorOnly={isQuantumResistantKind(kind)}
+                          className="text-xl"
+                        />
                       </div>
                     </TooltipTrigger>
                     <TooltipContent>{targetAddress}</TooltipContent>

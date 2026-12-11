@@ -258,6 +258,7 @@ export const SendFundsRecipientPicker = () => {
         subtitle: t("Receiving address for {{address}}", {
           address: shortenAddress(recipient.address),
         }),
+        bittensorOnly: true,
       },
     }
   }, [token?.type, network?.id, search, allAccounts, t])
