@@ -1,5 +1,21 @@
 # @talismn/crypto
 
+## 1.4.0
+
+### Minor Changes
+
+- 7f30ec4: Bittensor Falcon-512 and Falcon-1024 accounts, fixed and rotating, next to ML-DSA-65: one registry of post-quantum curves (`BITTENSOR_PQ_CURVES`), and helpers that work for every scheme (`isBittensorPqCurve`, `signBittensorPqTransaction`, `encodeBittensorPqReceivingAddress`…)
+- 7f30ec4: Bittensor quantum-resistant accounts with a fixed ML-DSA-65 key: derivation from a 24-word phrase, transaction proofs, extrinsic framing and fee estimates
+- 7f30ec4: Rotating ML-DSA-65 accounts and their `tao_` receiving addresses
+- 7f30ec4: `decodeReceivingAddress` reads Bittensor `tao_` receiving addresses of hashed and rotating quantum-resistant accounts
+
+### Patch Changes
+
+- c3e35be: bump dependencies
+- e56e834: bump dependencies
+- Updated dependencies [7f30ec4]
+  - @talismn/seeded-falcon@0.1.0
+
 ## 1.3.0
 
 ### Minor Changes

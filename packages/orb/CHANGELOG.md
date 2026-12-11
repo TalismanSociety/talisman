@@ -1,5 +1,16 @@
 # @talismn/orb
 
+## 2.0.0
+
+### Major Changes
+
+- 7f30ec4: Draw a Bittensor logo on request, and drop the dependency on `@talismn/crypto` so the package only depends on MIT-licensed code. `TalismanOrbData.platform` is replaced by `logo`, and seeds that are not an Ethereum, Substrate or Solana address no longer get a Polkadot logo.
+
+### Patch Changes
+
+- e56e834: bump dependencies
+- 7f30ec4: Tests resolve `@talismn/seeded-falcon` from source
+
 ## 1.0.5
 
 ### Patch Changes
