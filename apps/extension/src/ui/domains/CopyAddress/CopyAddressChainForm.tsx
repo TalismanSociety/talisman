@@ -287,7 +287,7 @@ export const CopyAddressChainForm = () => {
           <ChainFormatsList formats={filteredFormats} />
         </ScrollContainer>
         {isAccountBittensorPq(account) && (
-          <QuantumResistantFundsWarning className="mx-12 mt-8 shrink-0" />
+          <QuantumResistantFundsWarning className="mx-12 my-8 shrink-0" />
         )}
       </div>
     </CopyAddressLayout>
