@@ -13,6 +13,7 @@ import { BittensorStakeToolbarButton } from "@ui/domains/Portfolio/AssetDetails/
 import { BittensorUnstakeToolbarButton } from "@ui/domains/Portfolio/AssetDetails/BittensorUnstakeToolbarButton"
 import { useAssetDetails } from "@ui/domains/Portfolio/AssetDetails/useAssetDetails"
 import { DashboardPortfolioHeader } from "@ui/domains/Portfolio/DashboardPortfolioHeader"
+import { holdsGammaBorrowed } from "@ui/domains/Portfolio/holdsGammaBorrowed"
 import { PortfolioToolbarButton } from "@ui/domains/Portfolio/PortfolioToolbarButton"
 import { Statistics } from "@ui/domains/Portfolio/Statistics"
 import { useDisplayBalances } from "@ui/domains/Portfolio/useDisplayBalances"
@@ -33,11 +34,13 @@ import { useParams } from "react-router-dom"
 const HeaderRow: FC<{
   token: Token | undefined
   summary: BalanceSummary
-}> = ({ token, summary }) => {
+  balances: Balances | undefined
+}> = ({ token, summary, balances }) => {
   const { t } = useTranslation()
   const canHaveLockedState = Boolean(token?.networkId)
 
-  if (summary.totalTokens.isZero()) return null
+  // a borrower's page keeps the header, as the lender's does, though borrowed gamma totals zero
+  if (summary.totalTokens.isZero() && !balances?.each.some(holdsGammaBorrowed)) return null
 
   return (
     <div className="rounded bg-grey-850 p-8 text-left text-base text-body-secondary">
@@ -172,7 +175,7 @@ export const PortfolioAsset = () => {
   return (
     <>
       <TokenBreadcrumb symbol={symbol} balances={balancesToDisplay} />
-      <HeaderRow token={token} summary={summary} />
+      <HeaderRow token={token} summary={summary} balances={balancesToDisplay} />
       <DashboardAssetDetails balances={balancesToDisplay} symbol={symbol} />
     </>
   )

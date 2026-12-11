@@ -1,8 +1,13 @@
 import { describe, expect, it, vi } from "vitest"
 
-import { BalancesProvider, type BalancesResult, getSweepStaleVariant } from "./BalancesProvider"
+import {
+  BalancesProvider,
+  type BalancesResult,
+  getSweepStaleVariant,
+  isNonEmptyDotBalance,
+} from "./BalancesProvider"
 import { getBalanceId } from "./classes"
-import type { IBalance } from "./types"
+import type { AmountWithLabel, IBalance } from "./types"
 
 const makeBalance = (partial: Partial<IBalance> & Record<string, unknown> = {}): IBalance =>
   ({
@@ -165,5 +170,51 @@ describe("BalancesProvider restart seeds", () => {
 
     // a balance emitted live by a module passes through untouched
     expect(getSweepStaleVariant(balance)).toBe(balance)
+  })
+})
+
+describe("isNonEmptyDotBalance", () => {
+  const gamma = (values: IBalance["values"]) =>
+    makeBalance({ source: "substrate-gamma", tokenId: "bittensor:substrate-gamma:51", values })
+  const borrowed = (amount: string): AmountWithLabel<string> => ({
+    type: "extra",
+    label: "gamma-borrowed:5CcU6DRpocLUWYJHuNLjB4gGyHJrkWuruQD5XFbRYffCfSAP",
+    amount,
+    meta: {
+      type: "gamma-borrowed",
+      lender: "5CcU6DRpocLUWYJHuNLjB4gGyHJrkWuruQD5XFbRYffCfSAP",
+      spendable: amount,
+      dailySpendCap: null,
+    },
+  })
+
+  it.each([
+    ["a funded balance", makeBalance(), true],
+    [
+      "a zero balance",
+      makeBalance({ values: [{ type: "free", label: "free", amount: "0" }] }),
+      false,
+    ],
+    ["a gamma balance that holds only borrowed gamma", gamma([borrowed("198130878")]), true],
+    [
+      "an extra amount that is not borrowed gamma",
+      makeBalance({ values: [{ type: "extra", label: "totalSupply", amount: "5" }] }),
+      false,
+    ],
+  ] as const)("filters %s: kept %s", (_, balance, kept) => {
+    expect(isNonEmptyDotBalance(balance)).toBe(kept)
+  })
+
+  it("removes a borrowed-only balance from storage once the lender takes it back", () => {
+    const provider = makeProvider()
+    const balance = gamma([borrowed("198130878")])
+    const balanceId = getBalanceId(balance)
+    const addresses = { [balance.tokenId]: [balance.address] }
+
+    internals(provider).updateStorage$([balanceId], makeResult({ balances: [balance] }))
+    expect(internals(provider).getStoredBalances(addresses)).toHaveLength(1)
+
+    internals(provider).updateStorage$([balanceId], makeResult({ balances: [] }))
+    expect(internals(provider).getStoredBalances(addresses)).toEqual([])
   })
 })
