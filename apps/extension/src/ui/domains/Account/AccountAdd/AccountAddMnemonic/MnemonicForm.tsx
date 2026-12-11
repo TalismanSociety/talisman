@@ -150,24 +150,24 @@ export const AccountAddMnemonicForm = () => {
 
   const words = useMemo(() => countWords(mnemonic), [mnemonic])
 
-  const [targetAddress, setTargetAddress] = useState<string>()
+  const [target, setTarget] = useState<{ address: string; curve: KeypairCurve }>()
+  const targetAddress = target?.address
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: legacy
   useEffect(() => {
     const refreshTargetAddress = async () => {
       try {
-        if (!curve) return setTargetAddress(undefined)
+        if (!curve) return setTarget(undefined)
 
-        setTargetAddress(
-          await api.addressLookup({
-            type: "mnemonic",
-            mnemonic: cleanupMnemonic(mnemonic),
-            derivationPath,
-            curve,
-          })
-        )
+        const address = await api.addressLookup({
+          type: "mnemonic",
+          mnemonic: cleanupMnemonic(mnemonic),
+          derivationPath,
+          curve,
+        })
+        setTarget({ address, curve })
       } catch {
-        setTargetAddress(undefined)
+        setTarget(undefined)
       }
     }
 
@@ -282,7 +282,9 @@ export const AccountAddMnemonicForm = () => {
                       <div className="size-16">
                         <AccountIcon
                           address={targetAddress}
-                          bittensorOnly={isQuantumResistantKind(kind)}
+                          bittensorOnly={isQuantumResistantKind(
+                            getAccountKindFromCurve(target?.curve)
+                          )}
                           className="text-xl"
                         />
                       </div>
