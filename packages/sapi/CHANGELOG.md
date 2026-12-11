@@ -1,5 +1,16 @@
 # @talismn/sapi
 
+## 3.1.0
+
+### Minor Changes
+
+- 7f30ec4: Bittensor Falcon-512 and Falcon-1024 accounts: the keyring stores the descriptor of rotating ones, and fee estimates size the proof by profile. New helpers for every scheme: `isAccountBittensorPq`, `isAccountBittensorPqRotating`, `getAccountBittensorPqProfile`, `createBittensorPqTx`, and the `getBittensorPqProfile` connector option
+- 7f30ec4: Bittensor quantum-resistant accounts with a fixed ML-DSA-65 key: derivation from a 24-word phrase, transaction proofs, extrinsic framing and fee estimates
+
+### Patch Changes
+
+- f90f4a1: Estimate fees of rotating quantum-resistant accounts with their current key generation
+
 ## 3.0.0
 
 ### Major Changes

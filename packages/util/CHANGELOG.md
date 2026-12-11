@@ -1,5 +1,11 @@
 # @talismn/util
 
+## 2.3.2
+
+### Patch Changes
+
+- e56e834: bump dependencies
+
 ## 2.3.1
 
 ### Patch Changes

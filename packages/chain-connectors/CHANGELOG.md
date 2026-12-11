@@ -1,5 +1,15 @@
 # @talismn/chain-connectors
 
+## 1.1.6
+
+### Patch Changes
+
+- c3e35be: bump dependencies
+- e56e834: bump dependencies
+- Updated dependencies [e56e834]
+  - @talismn/chaindata-provider@2.5.2
+  - @talismn/util@2.3.2
+
 ## 1.1.5
 
 ### Patch Changes

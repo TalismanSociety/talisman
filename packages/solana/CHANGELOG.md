@@ -1,5 +1,19 @@
 # @talismn/solana
 
+## 1.0.7
+
+### Patch Changes
+
+- e56e834: bump dependencies
+- 7f30ec4: Tests resolve `@talismn/seeded-falcon` from source
+- Updated dependencies [7f30ec4]
+- Updated dependencies [7f30ec4]
+- Updated dependencies [7f30ec4]
+- Updated dependencies [7f30ec4]
+- Updated dependencies [c3e35be]
+- Updated dependencies [e56e834]
+  - @talismn/crypto@1.4.0
+
 ## 1.0.6
 
 ### Patch Changes

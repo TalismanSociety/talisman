@@ -1,5 +1,20 @@
 # @talismn/on-chain-id
 
+## 1.0.13
+
+### Patch Changes
+
+- 7f30ec4: Tests resolve `@talismn/seeded-falcon` from source
+- Updated dependencies [7f30ec4]
+- Updated dependencies [7f30ec4]
+- Updated dependencies [7f30ec4]
+- Updated dependencies [7f30ec4]
+- Updated dependencies [c3e35be]
+- Updated dependencies [e56e834]
+  - @talismn/crypto@1.4.0
+  - @talismn/chain-connectors@1.1.6
+  - @talismn/util@2.3.2
+
 ## 1.0.12
 
 ### Patch Changes

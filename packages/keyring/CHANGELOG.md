@@ -1,5 +1,23 @@
 # @talismn/keyring
 
+## 2.2.0
+
+### Minor Changes
+
+- 7f30ec4: Bittensor Falcon-512 and Falcon-1024 accounts: the keyring stores the descriptor of rotating ones, and fee estimates size the proof by profile. New helpers for every scheme: `isAccountBittensorPq`, `isAccountBittensorPqRotating`, `getAccountBittensorPqProfile`, `createBittensorPqTx`, and the `getBittensorPqProfile` connector option
+- 7f30ec4: Bittensor quantum-resistant accounts with a fixed ML-DSA-65 key: derivation from a 24-word phrase, transaction proofs, extrinsic framing and fee estimates
+- 7f30ec4: Rotating Bittensor quantum-resistant accounts: `pqDescriptor` on the account
+
+### Patch Changes
+
+- Updated dependencies [7f30ec4]
+- Updated dependencies [7f30ec4]
+- Updated dependencies [7f30ec4]
+- Updated dependencies [7f30ec4]
+- Updated dependencies [c3e35be]
+- Updated dependencies [e56e834]
+  - @talismn/crypto@1.4.0
+
 ## 2.1.0
 
 ### Minor Changes
