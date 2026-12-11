@@ -3,6 +3,7 @@ import { isNetworkDot, isNetworkEth } from "@talismn/chaindata-provider"
 import { api } from "@ui/api"
 import { Button } from "@ui/components/Button"
 import { SuspenseTracker } from "@ui/components/SuspenseTracker"
+import { BittensorRegisterBanner } from "@ui/domains/Account/BittensorRegistration/BittensorRegisterBanner"
 import { PopupAssetsTable } from "@ui/domains/Portfolio/AssetsTable"
 import { PopupNfts } from "@ui/domains/Portfolio/Nfts/PopupNfts"
 import { PortfolioTabs } from "@ui/domains/Portfolio/PortfolioTabs"
@@ -68,9 +69,12 @@ const MainContent: FC = () => {
 }
 
 export const PortfolioAssets = () => {
+  const { selectedAccount } = usePortfolioNavigation()
+
   return (
     <>
       <PortfolioAssetsHeader />
+      <BittensorRegisterBanner account={selectedAccount} entry="portfolio" className="mt-6" />
       <PortfolioTabs className="mt-4" />
       <Suspense fallback={<SuspenseTracker name="PortfolioAssets.TabContent" />}>
         <PortfolioAssetsToolbar />

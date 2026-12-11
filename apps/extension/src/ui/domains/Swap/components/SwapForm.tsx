@@ -4,6 +4,7 @@ import { Drawer } from "@ui/components/Drawer"
 import { ModalDialog } from "@ui/components/ModalDialog"
 import { useAccountsMap } from "@ui/state/accounts"
 import { useNetworkById, useToken } from "@ui/state/chaindata"
+import { cn } from "@ui/util/cn"
 import { useCallback, useEffect, useMemo } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { useSwapModal } from "../hooks/useSwapModal"
@@ -45,6 +46,7 @@ export const SwapForm = () => {
     reverse,
     setFromAddress,
     setToAddress,
+    toRegistrationCheck,
     stateInit,
   } = useSwap()
 
@@ -55,6 +57,8 @@ export const SwapForm = () => {
   const toAccount = toAddress ? accountsMap[toAddress] : null
   const toIsWatched = toAccount?.type === "watch-only"
   const toIsExternal = !toAccount || toAccount.type === "contact"
+
+  const isToRegistrationUnknown = toRegistrationCheck.registration === "unknown"
 
   const isApproveRecipient = swapView === "approve-recipient"
 
@@ -158,12 +162,28 @@ export const SwapForm = () => {
                 subtitle={t("To")}
                 allowInput
                 allowZeroBalance
+                isRecipient
                 tokenId={toTokenId}
                 value={toAddress}
                 onAccountChange={setToAddress}
               />
             }
-            accountBalance={<AvailableBalance balance={toBalance} tokenId={toTokenId} />}
+            accountBalance={
+              isToRegistrationUnknown ? (
+                <div
+                  className={cn(
+                    "truncate text-right text-xs",
+                    toRegistrationCheck.hasCheckFailed ? "text-alert-warn" : "text-body-disabled"
+                  )}
+                >
+                  {toRegistrationCheck.hasCheckFailed
+                    ? t("Couldn't check registration")
+                    : t("Checking registration…")}
+                </div>
+              ) : (
+                <AvailableBalance balance={toBalance} tokenId={toTokenId} />
+              )
+            }
             isError={false}
           />
 
@@ -182,6 +202,7 @@ export const SwapForm = () => {
               !fromAddress ||
               !toAddress ||
               insufficientBalance !== false ||
+              isToRegistrationUnknown ||
               isLoadingQuotes ||
               !isQuoteDataCurrent
             }

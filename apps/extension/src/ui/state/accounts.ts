@@ -1,6 +1,7 @@
 import type { Trees } from "@core/domains/accounts/helpers.catalog"
 import type { Account } from "@core/domains/keyring/exports"
 import {
+  isAccountBittensorPq,
   isAccountNotContact,
   isAccountOfType,
   isAccountOwned,
@@ -9,7 +10,7 @@ import {
 import { bind } from "@react-rxjs/core"
 import { normalizeAddress } from "@talismn/crypto"
 import { api } from "@ui/api"
-import { map, Observable, shareReplay } from "rxjs"
+import { distinctUntilChanged, map, Observable, shareReplay } from "rxjs"
 
 import { debugObservable } from "./util/debugObservable"
 
@@ -32,7 +33,8 @@ export const [useAccountsCatalog] = bind(accountsCatalog$)
 export const accountsMap$ = accounts$.pipe(
   map((accounts) =>
     Object.fromEntries(accounts.map((account) => [normalizeAddress(account.address), account]))
-  )
+  ),
+  shareReplay({ bufferSize: 1, refCount: true })
 )
 
 export const [useAccountsMap] = bind(accountsMap$)
@@ -44,6 +46,29 @@ const [useAccountByAddress, _getAccountByAddress$] = bind((address: string | nul
       const normalizedAddress = normalizeAddress(address)
       return accountsMap[normalizedAddress] ?? null
     })
+  )
+)
+
+const bittensorPqAddresses$ = accounts$.pipe(
+  map(
+    (accounts) =>
+      new Set(accounts.filter(isAccountBittensorPq).map((acc) => normalizeAddress(acc.address)))
+  ),
+  shareReplay({ bufferSize: 1, refCount: true })
+)
+
+const hasAddress = (addresses: Set<string>, address: string) => {
+  try {
+    return addresses.has(normalizeAddress(address))
+  } catch {
+    return false
+  }
+}
+
+export const [useIsBittensorPqAccount] = bind((address: string) =>
+  bittensorPqAddresses$.pipe(
+    map((addresses) => hasAddress(addresses, address)),
+    distinctUntilChanged()
   )
 )
 

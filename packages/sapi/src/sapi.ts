@@ -5,7 +5,7 @@ import { getConstantValue } from "./helpers/getConstantValue"
 import { getDecodedCall, getDecodedCallFromPayload } from "./helpers/getDecodedCall"
 import { getDecodedCallFromExtrinsic } from "./helpers/getDecodedCallFromExtrinsic"
 import { getDryRunCall } from "./helpers/getDryRunCall"
-import { getFeeEstimate } from "./helpers/getFeeEstimate"
+import { getFakeSignedTransaction, getFeeEstimate } from "./helpers/getFeeEstimate"
 import { getRuntimeCallResult } from "./helpers/getRuntimeCallResult"
 import { getSapiConnector } from "./helpers/getSapiConnector"
 import { getSignerPayloadJSON } from "./helpers/getSignerPayloadJSON"
@@ -92,6 +92,9 @@ export const getScaleApi = (
     ) => getSignerPayloadJSON(chain, pallet, method, args, config, chainInfo),
 
     getFeeEstimate: (payload: SignerPayloadJSON) => getFeeEstimate(chain, payload),
+
+    getSignedTransactionLength: async (payload: SignerPayloadJSON) =>
+      (await getFakeSignedTransaction(chain, payload)).length,
 
     getRuntimeCallValue: <T>(apiName: string, method: string, args: unknown[], at?: string) =>
       getRuntimeCallResult<T>(chain, apiName, method, args, at),

@@ -1,5 +1,5 @@
 import type { Account } from "@core/domains/keyring/exports"
-import { getAccountGenesisHash, getAccountSignetUrl } from "@core/domains/keyring/exports"
+import { getAccountGenesisHash } from "@core/domains/keyring/exports"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/components/Tooltip"
 import { cn } from "@ui/util/cn"
 import type { FC } from "react"
@@ -54,15 +54,18 @@ export const ConnectAccountToggleButtonRow: FC<{
   showAddress?: boolean
   checked?: boolean
   isPrimary?: boolean
+  disabledReason?: string
   onSetPrimaryClick?: () => void
   onClick?: () => void
-}> = ({ account, checked: isConnected, isPrimary, onSetPrimaryClick, onClick }) => (
+}> = ({ account, checked: isConnected, isPrimary, disabledReason, onSetPrimaryClick, onClick }) => (
   <button
     type="button"
     onClick={onClick}
+    disabled={!!disabledReason}
     className={cn(
       "flex h-24 w-full shrink-0 items-center gap-6 px-6 hover:bg-field",
-      !isConnected && "text-body-secondary"
+      !isConnected && "text-body-secondary",
+      disabledReason && "cursor-not-allowed opacity-50 hover:bg-transparent"
     )}
   >
     <AccountIcon
@@ -90,12 +93,11 @@ export const ConnectAccountToggleButtonRow: FC<{
         </TooltipContent>
       </Tooltip>
     </div>
-    <AccountTypeIcon
-      type={account.type}
-      className="text-primary"
-      signetUrl={getAccountSignetUrl(account)}
-    />
+    <AccountTypeIcon account={account} className="text-primary" />
     <div className="grow"></div>
+    {disabledReason && (
+      <span className="shrink-0 text-body-secondary text-tiny">{disabledReason}</span>
+    )}
     {isPrimary && <PrimaryBadge />}
     {!isPrimary && onSetPrimaryClick && <SetPrimaryButton onClick={onSetPrimaryClick} />}
     <div

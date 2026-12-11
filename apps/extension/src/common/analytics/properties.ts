@@ -375,7 +375,7 @@ export const properties = {
   provider: p.enum(RAMP_PROVIDERS, "The ramp provider the user went on to."),
   fiat_currency: p.slug("The fiat currency code the user picked, such as USD."),
   address_format: p.slug(
-    "<encoding>:<format> of the copied address, as mobile. encoding: ss58, ethereum or base58solana. format: standard, or legacy for an old network prefix."
+    "<encoding>:<format> of the copied address, as mobile. encoding: ss58, ethereum, base58solana, or tao for a Bittensor receiving address. format: standard, or legacy for an old network prefix."
   ),
   has_network: p.bool("The contact is limited to one network."),
   name_service: p.bool("The address came from a name service lookup."),

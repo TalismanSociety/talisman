@@ -1,6 +1,10 @@
 import { isAccountCompatibleWithNetwork } from "@core/domains/accounts/helpers"
 import type { Account } from "@core/domains/keyring/exports"
-import { getAccountGenesisHash, isAccountAddressSs58 } from "@core/domains/keyring/exports"
+import {
+  getAccountGenesisHash,
+  isAccountAddressSs58,
+  isAccountBittensorPqRotating,
+} from "@core/domains/keyring/exports"
 import { encodeAnyAddress, normalizeAddress } from "@talismn/crypto"
 import { CheckCircleIcon, ChevronRightIcon, CopyIcon, QrIcon } from "@talismn/icons"
 import { IconButton } from "@ui/components/IconButton"
@@ -90,7 +94,7 @@ const AccountRow: FC<AccountRowProps> = ({ account, selected }) => {
           <div className="truncate text-body">
             {account.name ?? shortenAddress(formatted, 6, 6)}
           </div>
-          <AccountTypeIcon className="inline-block text-primary" type={account.type} />
+          <AccountTypeIcon className="inline-block text-primary" account={account} />
           {selected && <CheckCircleIcon />}
         </div>
         <Tooltip>
@@ -99,7 +103,7 @@ const AccountRow: FC<AccountRowProps> = ({ account, selected }) => {
               {shortenAddress(formatted, 10, 10)}
             </div>
           </TooltipTrigger>
-          <TooltipContent>{formatted}</TooltipContent>
+          {!isAccountBittensorPqRotating(account) && <TooltipContent>{formatted}</TooltipContent>}
         </Tooltip>
       </div>
       <div className="flex gap-6">

@@ -32,6 +32,16 @@ vi.mock("@core/domains/accounts/helpers", () => ({
   isAccountCompatibleWithNetwork: (network: { platform: string }, account: { address: string }) =>
     mockIsAccountCompatibleWithNetwork(network, account),
   isAddressCompatibleWithNetwork: vi.fn(() => true),
+  isKnownAddressCompatibleWithNetwork: (
+    network: { platform: string },
+    address: string,
+    accounts: { address: string }[]
+  ) => {
+    const account = accounts.find(
+      (candidate) => candidate.address.toLowerCase() === address.toLowerCase()
+    )
+    return account ? mockIsAccountCompatibleWithNetwork(network, account) : true
+  },
 }))
 
 vi.mock("@core/domains/keyring/exports", () => ({
@@ -51,6 +61,21 @@ vi.mock("@talismn/crypto", () => ({
     (a: string | undefined, b: string | undefined) => a?.toLowerCase() === b?.toLowerCase()
   ),
   isSolanaAddress: vi.fn(() => false),
+}))
+
+const mockUnregisteredRotatingAddresses = vi.fn(
+  (_accounts: { address: string }[]): Set<string> => new Set()
+)
+const mockRegistrationCheck = vi.fn((_account?: { address: string } | null) => ({
+  registration: "not-needed",
+  hasCheckFailed: false,
+  isCachedAnswer: false,
+}))
+vi.mock("@ui/domains/Account/BittensorRegistration/useBittensorRegistration", () => ({
+  useBittensorRegistrationCheck: (account?: { address: string } | null) =>
+    mockRegistrationCheck(account),
+  useUnregisteredRotatingAddresses: (accounts: { address: string }[]) =>
+    mockUnregisteredRotatingAddresses(accounts),
 }))
 
 // ── Import after mocks ────────────────────────────────────────────
@@ -288,5 +313,175 @@ describe("useSwapAddresses — auto-select from address", () => {
 
     // Should auto-select 0xBBB (highest balance for evm-token-2)
     expect(setFromAddress).toHaveBeenCalledWith("0xBBB")
+  })
+})
+
+describe("useSwapAddresses — recipients that must register first", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUseAccounts.mockImplementation(() => ALL_ACCOUNTS)
+    mockUseBalances.mockReturnValue(createMockBalances({}))
+    mockUseToken.mockImplementation(mockTokenForId)
+    mockUseNetworkById.mockImplementation(mockNetworkForId)
+    mockUnregisteredRotatingAddresses.mockImplementation(() => new Set([SUB_ACCOUNT_A.address]))
+    mockRegistrationCheck.mockImplementation((account) => ({
+      registration: account?.address === SUB_ACCOUNT_A.address ? "unregistered" : "not-needed",
+      hasCheckFailed: false,
+      isCachedAnswer: false,
+    }))
+  })
+
+  it("asks about registration only for accounts that can use the destination network", () => {
+    renderHook(() =>
+      useSwapAddresses(
+        defaultProps({
+          fromAddress: ETH_ACCOUNT_A.address,
+          fromTokenId: "evm-token",
+          toTokenId: "evm-token",
+        })
+      )
+    )
+    const asked = mockUnregisteredRotatingAddresses.mock.calls.flatMap(([accounts]) =>
+      accounts.map((account) => account.address)
+    )
+    expect(asked).not.toContain(SUB_ACCOUNT_A.address)
+    expect(asked).not.toContain(SUB_ACCOUNT_B.address)
+  })
+
+  it("does not fill in a sender that is unregistered on the destination network", () => {
+    const setToAddress = vi.fn()
+    renderHook(() =>
+      useSwapAddresses(
+        defaultProps({
+          fromAddress: SUB_ACCOUNT_A.address,
+          fromTokenId: "sub-token",
+          toTokenId: "sub-token",
+          setToAddress,
+        })
+      )
+    )
+    expect(setToAddress).toHaveBeenLastCalledWith(null)
+  })
+
+  it("drops a recipient that is unregistered on the destination network", () => {
+    const setToAddress = vi.fn()
+    renderHook(() =>
+      useSwapAddresses(
+        defaultProps({
+          fromAddress: SUB_ACCOUNT_B.address,
+          toAddress: SUB_ACCOUNT_A.address,
+          fromTokenId: "sub-token",
+          toTokenId: "sub-token",
+          setToAddress,
+        })
+      )
+    )
+    expect(setToAddress).toHaveBeenLastCalledWith(SUB_ACCOUNT_B.address)
+  })
+
+  it("keeps a recipient while a remembered unregistered answer is checked again", () => {
+    mockRegistrationCheck.mockImplementation(() => ({
+      registration: "unregistered",
+      hasCheckFailed: false,
+      isCachedAnswer: true,
+    }))
+    const setToAddress = vi.fn()
+    const { result } = renderHook(() =>
+      useSwapAddresses(
+        defaultProps({
+          fromAddress: SUB_ACCOUNT_B.address,
+          toAddress: SUB_ACCOUNT_A.address,
+          fromTokenId: "sub-token",
+          toTokenId: "sub-token",
+          setToAddress,
+        })
+      )
+    )
+    expect(setToAddress).not.toHaveBeenCalled()
+    expect(result.current.toRegistrationCheck.registration).toBe("unknown")
+  })
+
+  it("keeps a recipient while its registration on the destination network is unknown", () => {
+    mockRegistrationCheck.mockImplementation(() => ({
+      registration: "unknown",
+      hasCheckFailed: false,
+      isCachedAnswer: false,
+    }))
+    const setToAddress = vi.fn()
+    const { result } = renderHook(() =>
+      useSwapAddresses(
+        defaultProps({
+          fromAddress: SUB_ACCOUNT_B.address,
+          toAddress: SUB_ACCOUNT_A.address,
+          fromTokenId: "sub-token",
+          toTokenId: "sub-token",
+          setToAddress,
+        })
+      )
+    )
+    expect(setToAddress).not.toHaveBeenCalled()
+    expect(result.current.toRegistrationCheck.registration).toBe("unknown")
+  })
+})
+
+describe("useSwapAddresses — wallet accounts the network can't use", () => {
+  const BITTENSOR_ONLY_ACCOUNT = {
+    type: "keypair" as const,
+    address: "5FNcHeq5GzzTVq8Ht2Q7wBXqxoXQ6DHSgLR5BPURGEmttHps",
+    name: "Bittensor only",
+    createdAt: 0,
+    isPortfolio: false,
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUseAccounts.mockImplementation(() => [...ALL_ACCOUNTS, BITTENSOR_ONLY_ACCOUNT])
+    mockUseBalances.mockReturnValue(createMockBalances({}))
+    mockUseToken.mockImplementation(mockTokenForId)
+    mockUseNetworkById.mockImplementation(mockNetworkForId)
+    mockUnregisteredRotatingAddresses.mockImplementation(() => new Set())
+    mockRegistrationCheck.mockImplementation(() => ({
+      registration: "not-needed",
+      hasCheckFailed: false,
+      isCachedAnswer: false,
+    }))
+    mockIsAccountCompatibleWithNetwork.mockImplementation(
+      (network: { platform: string }, account: { address: string }) => {
+        if (account.address === BITTENSOR_ONLY_ACCOUNT.address) return false
+        if (network.platform === "ethereum") return account.address.startsWith("0x")
+        if (network.platform === "polkadot") return !account.address.startsWith("0x")
+        return false
+      }
+    )
+  })
+
+  it("replaces a recipient the destination network can't use", () => {
+    const setToAddress = vi.fn()
+    renderHook(() =>
+      useSwapAddresses(
+        defaultProps({
+          fromAddress: SUB_ACCOUNT_B.address,
+          toAddress: BITTENSOR_ONLY_ACCOUNT.address,
+          fromTokenId: "sub-token",
+          toTokenId: "sub-token",
+          setToAddress,
+        })
+      )
+    )
+    expect(setToAddress).toHaveBeenLastCalledWith(SUB_ACCOUNT_B.address)
+  })
+
+  it("clears a sender the source network can't use", () => {
+    const setFromAddress = vi.fn()
+    renderHook(() =>
+      useSwapAddresses(
+        defaultProps({
+          fromAddress: BITTENSOR_ONLY_ACCOUNT.address,
+          fromTokenId: "sub-token",
+          setFromAddress,
+        })
+      )
+    )
+    expect(setFromAddress).toHaveBeenCalledWith(null)
   })
 })

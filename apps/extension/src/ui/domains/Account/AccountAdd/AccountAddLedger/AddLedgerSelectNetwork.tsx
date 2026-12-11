@@ -7,7 +7,8 @@ import { Dropdown } from "@ui/components/Dropdown"
 import { HeaderBlock } from "@ui/components/HeaderBlock"
 import { Spacer } from "@ui/components/Spacer"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/components/Tooltip"
-import { AccountPlatformSelector } from "@ui/domains/Account/AccountPlatformSelector"
+import { AccountKindSelector } from "@ui/domains/Account/AccountKindSelector"
+import { type AccountKind, getDefaultAccountKind } from "@ui/domains/Account/accountKinds"
 import { NetworkLogo } from "@ui/domains/Networks/NetworkLogo"
 import {
   type ChainWithLedgerApp,
@@ -171,8 +172,8 @@ export const AddLedgerSelectNetwork = () => {
     [reset, trigger]
   )
 
-  const handlePlatformChange = useCallback(
-    (platform: AccountPlatform) => {
+  const handleKindChange = useCallback(
+    ({ platform }: AccountKind) => {
       reset({ platform })
       // reset() doesn't re-run validation; without this, isValid stays false for
       // ethereum/solana (which have no other field to trigger validation) and the
@@ -207,7 +208,10 @@ export const AddLedgerSelectNetwork = () => {
           text={t("What type of account would you like to connect?")}
         />
         <Spacer small />
-        <AccountPlatformSelector defaultValue={platform} onChange={handlePlatformChange} />
+        <AccountKindSelector
+          defaultValue={getDefaultAccountKind(platform)}
+          onChange={handleKindChange}
+        />
         {platform === "polkadot" && (
           <>
             <div className="mt-12 rounded bg-black-secondary p-12">

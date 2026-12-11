@@ -1,4 +1,5 @@
 export * from "./address"
+export * from "./bittensorPq"
 export * from "./derivation"
 export * from "./encryption"
 export * from "./hashing"

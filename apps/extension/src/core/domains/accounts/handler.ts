@@ -5,6 +5,7 @@ import {
   encryptPjsKeystore,
   getPublicKeySolana,
   hex,
+  isBittensorPqCurve,
   type KeypairCurve,
 } from "@talismn/crypto"
 import type { Account, AddAccountKeypairOptions } from "@talismn/keyring"
@@ -56,6 +57,15 @@ const assertRenameAllowed = async (account: Account, name: string) => {
     throw new Error("Name already in use")
 }
 
+const JSON_KEYSTORE_CURVES: readonly string[] = ["sr25519", "ed25519", "ecdsa", "ethereum"]
+
+const getJsonKeystoreCurve = (json: PjsKeyringPairJson) => {
+  const curve = json.encoding.content[1]
+  if (!curve || !JSON_KEYSTORE_CURVES.includes(curve))
+    throw new Error(`JSON files cannot import ${curve ?? "this type of"} accounts`)
+  return curve as KeypairCurve
+}
+
 export default class AccountsHandler extends ExtensionHandler {
   private async accountCreateJson({
     unlockedPairs,
@@ -66,7 +76,7 @@ export default class AccountsHandler extends ExtensionHandler {
     const options: AddAccountKeypairOptions[] = unlockedPairs.map((json) => {
       return {
         name: (json.meta?.name as string) || "Json Import",
-        curve: json.encoding.content[1] as KeypairCurve,
+        curve: getJsonKeystoreCurve(json),
         secretKey: getSecretKeyFromPjsJson(json, ""),
       }
     })
@@ -100,6 +110,10 @@ export default class AccountsHandler extends ExtensionHandler {
 
     const account = await keyringStore.getAccount(address)
     assert(account && account.type === "keypair", "Account not found")
+    assert(
+      !isBittensorPqCurve(account.curve),
+      "Quantum-resistant accounts are backed up with their recovery phrase only"
+    )
 
     const { err, val } = await withSecretKey(address, (secretKey, curve) => {
       return {

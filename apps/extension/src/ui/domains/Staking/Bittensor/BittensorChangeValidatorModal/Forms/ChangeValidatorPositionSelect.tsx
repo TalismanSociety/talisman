@@ -1,4 +1,4 @@
-import { getAccountGenesisHash, getAccountSignetUrl } from "@core/domains/keyring/exports"
+import { getAccountGenesisHash } from "@core/domains/keyring/exports"
 import { ScrollContainer } from "@ui/components/ScrollContainer"
 import { SearchInputControlled } from "@ui/components/SearchInputControlled"
 import { AccountIcon } from "@ui/domains/Account/AccountIcon"
@@ -130,11 +130,7 @@ const Position: FC<{
               genesisHash={getAccountGenesisHash(account)}
             />
             <div>{account.name}</div>
-            <AccountTypeIcon
-              type={account?.type}
-              className="text-primary"
-              signetUrl={getAccountSignetUrl(account)}
-            />
+            <AccountTypeIcon account={account} className="text-primary" />
           </div>
           <div>
             <Tokens

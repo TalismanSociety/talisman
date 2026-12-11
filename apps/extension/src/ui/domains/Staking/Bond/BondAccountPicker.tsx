@@ -1,3 +1,4 @@
+import { isAccountCompatibleWithNetwork } from "@core/domains/accounts/helpers"
 import type { Account } from "@core/domains/keyring/exports"
 import { getAccountGenesisHash, isAccountOfType } from "@core/domains/keyring/exports"
 import type { Address } from "@core/types/base"
@@ -24,6 +25,7 @@ type BondAccountPickerProps = {
   onCloseClick?: () => void
   onAddressSelected: (address: Address) => void
   containerId: string
+  filter?: (account: Account) => boolean
 }
 
 export const BondAccountPicker = ({
@@ -34,6 +36,7 @@ export const BondAccountPicker = ({
   onAddressSelected,
   onBackClick,
   onCloseClick,
+  filter,
 }: BondAccountPickerProps) => {
   const { t } = useTranslation()
   const [search, setSearch] = useState("")
@@ -59,8 +62,10 @@ export const BondAccountPicker = ({
         .filter((account) => {
           const genesisHash = getAccountGenesisHash(account)
           return !genesisHash || genesisHash === chain?.genesisHash
-        }),
-    [allAccounts, chain, search, token]
+        })
+        .filter((account) => !chain || isAccountCompatibleWithNetwork(chain, account))
+        .filter((account) => !filter || filter(account)),
+    [allAccounts, chain, search, token, filter]
   )
 
   const handleSelect = useCallback(

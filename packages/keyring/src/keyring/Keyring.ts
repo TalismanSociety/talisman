@@ -6,7 +6,10 @@ import {
   deriveKeypair,
   entropyToMnemonic,
   entropyToSeed,
+  getBittensorPqCurve,
   getPublicKeyFromSecret,
+  getRotatingBittensorPqDescriptor,
+  hex,
   isAddressEqual,
   isValidMnemonic,
   type KeypairCurve,
@@ -390,6 +393,7 @@ export class Keyring {
         mnemonicId,
         derivationPath,
         createdAt: Date.now(),
+        ...getRotatingDescriptorField(curve, secretKey),
       }
 
       // a concurrent call on this instance may have added the same account during the awaits
@@ -425,6 +429,7 @@ export class Keyring {
       address: normalizeAddress(address),
       secretKey: await encryptData(secretKey, password),
       createdAt: Date.now(),
+      ...getRotatingDescriptorField(curve, secretKey),
     }
 
     // a concurrent call on this instance may have added the same account during the await
@@ -476,6 +481,13 @@ export class Keyring {
       secretKey?.fill(0)
     }
   }
+}
+
+const getRotatingDescriptorField = (curve: KeypairCurve, secretKey: Uint8Array) => {
+  const definition = getBittensorPqCurve(curve)
+  if (definition?.mode !== "rotating") return {}
+  const descriptor = getRotatingBittensorPqDescriptor(definition.profile, secretKey)
+  return { pqDescriptor: `0x${hex.encode(descriptor)}` as const }
 }
 
 const oneWayHash = (bytes: Uint8Array | string) => {

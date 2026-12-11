@@ -42,7 +42,7 @@ export const AccountDisplay: FC<{
           <span className={cn("max-w-full truncate", textClassName)}>
             {account?.name ?? <Address address={formattedAddress} noTooltip />}
           </span>
-          <AccountTypeIcon type={account?.type} className="shrink-0 text-primary-500" />
+          <AccountTypeIcon account={account} className="shrink-0 text-primary-500" />
         </span>
       </TooltipTrigger>
       <TooltipContent>{formattedAddress}</TooltipContent>

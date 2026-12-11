@@ -1,8 +1,11 @@
 import type { EthNetworkId } from "@talismn/chaindata-provider"
-import type { Account } from "@talismn/keyring"
+import { type Account, isAccountBittensorPq } from "@talismn/keyring"
 import type { RpcTransactionRequest } from "viem"
 import { requestStore } from "../../libs/requests/store"
+import { chaindataProvider } from "../../rpcs/chaindata"
 import type { Port } from "../../types/base"
+import { isRawPayload } from "../../util/isJsonPayload"
+import { isBittensorNetworkId } from "../bittensor/constants"
 import type { EthRequestSignArguments } from "../ethereum/types"
 import type {
   EthSignRequest,
@@ -60,12 +63,28 @@ export const requestEthSign = (
   )
 }
 
-export const requestSubstrateSign = (
+const assertQuantumResistantRequestSupported = async ({
+  payload,
+  method,
+}: SubstrateSigningRequest["request"]) => {
+  if (isRawPayload(payload)) throw new Error("Quantum-resistant accounts cannot sign messages")
+
+  const network = await chaindataProvider.getNetworkByGenesisHash(payload.genesisHash)
+  if (!network || !isBittensorNetworkId(network.id))
+    throw new Error("Quantum-resistant accounts work on Bittensor only")
+
+  if (method !== "createTransaction" && payload.withSignedTransaction !== true)
+    throw new Error("Quantum-resistant accounts need a dapp that accepts a signed transaction")
+}
+
+export const requestSubstrateSign = async (
   url: string,
   request: SubstrateSigningRequest["request"],
   account: Account,
   port: Port
 ) => {
+  if (isAccountBittensorPq(account)) await assertQuantumResistantRequestSupported(request)
+
   return requestStore.createRequest(
     {
       type: "substrate-sign",

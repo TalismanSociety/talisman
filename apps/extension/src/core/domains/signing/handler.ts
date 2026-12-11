@@ -1,6 +1,6 @@
 import { TEST } from "@common/constants"
 import { log } from "@common/log"
-import { encodeAnyAddress, signSubstrate } from "@talismn/crypto"
+import { encodeAnyAddress, isBittensorPqCurve, signSubstrate } from "@talismn/crypto"
 import { sr25519SignVrf } from "@talismn/substrate-vrf"
 import type { HexString } from "@talismn/util"
 import { addTrailingSlash, assert, u8aToHex, u8aWrapBytes, validateHexString } from "@talismn/util"
@@ -91,15 +91,17 @@ export default class SigningHandler extends ExtensionHandler {
               : undefined,
         })
         signature = signed.signature
+        // a quantum-resistant extrinsic cannot be rebuilt from its placeholder signature
         if (
           request.method === "createTransaction" ||
+          isBittensorPqCurve(curve) ||
           (payload.withSignedTransaction && isPayloadModified(originalPayload, modifiedPayload))
         )
           signedTransaction = signed.signedTransaction
 
         // notify user about transaction progress
         if (chain) {
-          await watchSubstrateTransaction(chain, payload, signature, {
+          await watchSubstrateTransaction(chain, payload, signed.signedTransactionBytes, {
             siteUrl: queued.url,
             notifications: true,
           })
@@ -177,22 +179,28 @@ export default class SigningHandler extends ExtensionHandler {
       const genesisHash = validateHexString(payload.genesisHash)
       const chain = await chaindataProvider.getNetworkByGenesisHash(genesisHash)
 
-      if (
+      const returnsSignedTransaction =
         request.method === "createTransaction" ||
         (chain &&
           payload.withSignedTransaction &&
           isPayloadModified(originalPayload, modifiedPayload))
-      ) {
-        const assembled = await assembleSubstrateTransaction(payload, signature)
-        signedTransaction = assembled.signedTransaction
-      }
 
-      if (chain) {
-        await watchSubstrateTransaction(chain, payload, signature, {
+      const assembled =
+        returnsSignedTransaction || chain
+          ? await assembleSubstrateTransaction(payload, signature).catch((cause) => {
+              if (returnsSignedTransaction) throw cause
+              log.warn("Unable to assemble the signed transaction to watch it", { cause })
+              return null
+            })
+          : null
+      if (returnsSignedTransaction) signedTransaction = assembled?.signedTransaction
+
+      if (chain && assembled) {
+        await watchSubstrateTransaction(chain, payload, assembled.signedTransactionBytes, {
           siteUrl: url,
           notifications: true,
         })
-      } else if (!TEST) {
+      } else if (!chain && !TEST) {
         log.warn(
           "Unable to find chain for genesis hash, transaction will not be watched",
           payload.genesisHash

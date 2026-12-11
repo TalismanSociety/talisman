@@ -1,5 +1,7 @@
+import { isAccountCompatibleWithNetwork } from "@core/domains/accounts/helpers"
 import {
   getAccountGenesisHash,
+  isAccountBittensorPq,
   isAccountLedgerPolkadotGeneric,
 } from "@core/domains/keyring/exports"
 import { encodeAnyAddress, isEthereumAddress, normalizeAddress } from "@talismn/crypto"
@@ -8,6 +10,8 @@ import { IconButton } from "@ui/components/IconButton"
 import { ScrollContainer } from "@ui/components/ScrollContainer"
 import { SearchInput } from "@ui/components/SearchInput"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/components/Tooltip"
+import { getBittensorReceivingAddress } from "@ui/domains/Account/BittensorRegistration/getBittensorReceivingAddress"
+import { useBittensorRegistration } from "@ui/domains/Account/BittensorRegistration/useBittensorRegistration"
 import { useBalancesFiatTotalPerNetwork } from "@ui/hooks/useBalancesFiatTotalPerNetwork"
 import { useOpenClose } from "@ui/hooks/useOpenClose"
 import { useAccountByAddress } from "@ui/state/accounts"
@@ -18,6 +22,7 @@ import { shortenAddress } from "@ui/util/shortenAddress"
 import { useCallback, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { AccountIcon } from "../Account/AccountIcon"
+import { QuantumResistantFundsWarning } from "../Account/QuantumResistantFundsWarning"
 import { NetworkLogo } from "../Networks/NetworkLogo"
 import { CopyAddressExchangeWarning } from "./CopyAddressExchangeWarning"
 import {
@@ -34,7 +39,12 @@ const POLKADOT_NETWORK_ID = "polkadot"
 
 const ChainFormatButton = ({ format }: { format: ChainFormat }) => {
   const { t } = useTranslation()
-  const { setChainId, copySpecific } = useCopyAddressWizard()
+  const { address, setChainId, copySpecific, copyReceivingAddress } = useCopyAddressWizard()
+  const account = useAccountByAddress(address)
+  const registration = useBittensorRegistration(account, format.chainId)
+  const receivingAddress = useMemo(() => getBittensorReceivingAddress(account), [account])
+  const isUnregistered = registration === "unregistered"
+  const isCheckingRegistration = registration === "unknown"
   const { open: openWarning, isOpen: isWarningOpen, close: closeWarning } = useOpenClose()
 
   const [migratedFormatPicker, setMigratedFormatPicker] = useState<{
@@ -48,14 +58,16 @@ const ChainFormatButton = ({ format }: { format: ChainFormat }) => {
   }, [format, setChainId])
 
   const handleCopyClick = useCallback(() => {
-    if (format.chainId === null && !isEthereumAddress(format.address)) {
+    if (isUnregistered && receivingAddress && format.chainId) {
+      copyReceivingAddress(receivingAddress, format.chainId)
+    } else if (format.chainId === null && !isEthereumAddress(format.address)) {
       openWarning()
     } else if (isMigratedFormat(format)) {
       setMigratedFormatPicker({ format, mode: "copy" })
     } else {
       copySpecific(format.address, format.chainId)
     }
-  }, [copySpecific, format, openWarning])
+  }, [copyReceivingAddress, copySpecific, format, isUnregistered, openWarning, receivingAddress])
 
   const handleWarningContinueClick = useCallback(() => {
     copySpecific(format.address, format.chainId)
@@ -98,30 +110,48 @@ const ChainFormatButton = ({ format }: { format: ChainFormat }) => {
         <div className="truncate text-body-secondary text-xs">
           <Tooltip>
             <TooltipTrigger asChild>
-              <div>{shortenAddress(format.address, 10, 10)}</div>
+              <div>
+                {isUnregistered && receivingAddress
+                  ? t("{{address}} · Not registered", {
+                      address: shortenAddress(receivingAddress, 8, 4),
+                    })
+                  : isCheckingRegistration
+                    ? t("Checking registration…")
+                    : shortenAddress(format.address, 10, 10)}
+              </div>
             </TooltipTrigger>
-            <TooltipContent>{format.address}</TooltipContent>
+            {!isCheckingRegistration && (
+              <TooltipContent>
+                {isUnregistered && receivingAddress ? (
+                  <div className="max-w-xs break-all">{receivingAddress}</div>
+                ) : (
+                  format.address
+                )}
+              </TooltipContent>
+            )}
           </Tooltip>
         </div>
       </div>
-      <div className="flex gap-6">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <IconButton className="text-md" onClick={handleQrClick}>
-              <QrIcon />
-            </IconButton>
-          </TooltipTrigger>
-          <TooltipContent>{t("Show QR code")}</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <IconButton className="text-md" onClick={handleCopyClick}>
-              <CopyIcon />
-            </IconButton>
-          </TooltipTrigger>
-          <TooltipContent>{t("Copy to clipboard")}</TooltipContent>
-        </Tooltip>
-      </div>
+      {isCheckingRegistration ? null : (
+        <div className="flex gap-6">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <IconButton className="text-md" onClick={handleQrClick}>
+                <QrIcon />
+              </IconButton>
+            </TooltipTrigger>
+            <TooltipContent>{t("Show QR code")}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <IconButton className="text-md" onClick={handleCopyClick}>
+                <CopyIcon />
+              </IconButton>
+            </TooltipTrigger>
+            <TooltipContent>{t("Copy to clipboard")}</TooltipContent>
+          </Tooltip>
+        </div>
+      )}
       <CopyAddressExchangeWarning
         isOpen={isWarningOpen}
         onDismiss={closeWarning}
@@ -172,6 +202,7 @@ export const CopyAddressChainForm = () => {
   const formats: ChainFormat[] = useMemo(() => {
     if (!address || !chains.length) return []
 
+    const isBittensorOnly = isAccountBittensorPq(account)
     const polkadotPrefixNetworkIds = new Set(
       chains.filter((c) => c.prefix === POLKADOT_PREFIX).map((c) => c.id)
     )
@@ -201,6 +232,7 @@ export const CopyAddressChainForm = () => {
         // if ledger generic account, restrict to compatible chains
         (c) => !isAccountLedgerPolkadotGeneric(account) || c.hasCheckMetadataHash
       )
+      .filter((c) => !isBittensorOnly || isAccountCompatibleWithNetwork(c, account))
       .sort((a, b) => {
         const pinDiff = pinRank(a.id) - pinRank(b.id)
         if (pinDiff) return pinDiff
@@ -211,7 +243,7 @@ export const CopyAddressChainForm = () => {
       })
 
     return [
-      { ...SUBSTRATE_FORMAT, address: normalizeAddress(address) },
+      ...(isBittensorOnly ? [] : [{ ...SUBSTRATE_FORMAT, address: normalizeAddress(address) }]),
       ...sortedChains.map<ChainFormat>((chain) => ({
         key: chain.id,
         chainId: chain.id,
@@ -254,6 +286,9 @@ export const CopyAddressChainForm = () => {
         <ScrollContainer className="scrollable h-full w-full grow overflow-x-hidden border-grey-700 border-t bg-black-secondary">
           <ChainFormatsList formats={filteredFormats} />
         </ScrollContainer>
+        {isAccountBittensorPq(account) && (
+          <QuantumResistantFundsWarning className="mx-12 my-8 shrink-0" />
+        )}
       </div>
     </CopyAddressLayout>
   )

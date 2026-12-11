@@ -9,8 +9,9 @@ import { type ChangeEventHandler, type FC, useCallback } from "react"
 export const AuthorisedSiteAccount: FC<{
   address: string
   isConnected: boolean
+  disabledReason?: string
   onChange: (val: boolean) => void
-}> = ({ address, isConnected, onChange }) => {
+}> = ({ address, isConnected, disabledReason, onChange }) => {
   const account = useAccountByAddress(address)
 
   const handleChange: ChangeEventHandler<HTMLInputElement> = useCallback(
@@ -33,9 +34,12 @@ export const AuthorisedSiteAccount: FC<{
         <div className="truncate text-base text-body-secondary">
           {account.name ?? <Address address={account.address} />}
         </div>
-        <AccountTypeIcon type={account.type} className="text-md text-primary-500" />
+        <AccountTypeIcon account={account} className="text-md text-primary-500" />
       </div>
-      <Toggle checked={isConnected} onChange={handleChange} />
+      {disabledReason && (
+        <span className="shrink-0 text-body-secondary text-tiny">{disabledReason}</span>
+      )}
+      <Toggle checked={isConnected} disabled={!!disabledReason} onChange={handleChange} />
     </div>
   )
 }

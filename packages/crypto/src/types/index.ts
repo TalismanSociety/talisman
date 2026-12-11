@@ -21,6 +21,12 @@ export type KeypairCurve =
   | "bitcoin-ed25519" // bitcoin - X / Ed25519
   | "bitcoin-ecdsa" // bitcoin - ECDSA / secp256k1
   | "solana" // solana - EdDSA / Ed25519 - ed25519 derivation
+  | "bittensor-mldsa65" // bittensor - ML-DSA-65 with a fixed key - HKDF from a 24-word BIP39 seed
+  | "bittensor-mldsa65-rotating" // bittensor - ML-DSA-65 with a new key after every transaction
+  | "bittensor-falcon512" // bittensor - Falcon-512 with a fixed key
+  | "bittensor-falcon512-rotating" // bittensor - Falcon-512 with a new key after every transaction
+  | "bittensor-falcon1024" // bittensor - Falcon-1024 with a fixed key
+  | "bittensor-falcon1024-rotating" // bittensor - Falcon-1024 with a new key after every transaction
 
 // SS58: polkadot-sdk (stands for Substrate Standard 58, expects a network specific prefix)
 // H160: ethereum

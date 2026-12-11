@@ -8,6 +8,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@talismn/chain-connectors": path.join(packagesDir, "chain-connectors/src"),
+      "@talismn/seeded-falcon": path.join(packagesDir, "seeded-falcon/src"),
       "@talismn/crypto": path.join(packagesDir, "crypto/src"),
       "@talismn/util": path.join(packagesDir, "util/src"),
     },

@@ -1,4 +1,7 @@
-import { isAccountCompatibleWithNetwork } from "@core/domains/accounts/helpers"
+import {
+  isAccountCompatibleWithNetwork,
+  isKnownAddressCompatibleWithNetwork,
+} from "@core/domains/accounts/helpers"
 import type { Account } from "@core/domains/keyring/exports"
 import { getNetworkGenesisHash, isNetworkEth, type Network } from "@talismn/chaindata-provider"
 import {
@@ -14,6 +17,7 @@ import { ScrollContainer } from "@ui/components/ScrollContainer"
 import { SearchInput } from "@ui/components/SearchInput"
 import { AccountIcon } from "@ui/domains/Account/AccountIcon"
 import { Address } from "@ui/domains/Account/Address"
+import { useUnregisteredRotatingAddresses } from "@ui/domains/Account/BittensorRegistration/useBittensorRegistration"
 import { SendFundsAccountsList } from "@ui/domains/SendFunds/SendFundsAccountsList"
 import { useResolveNsName } from "@ui/hooks/useResolveNsName"
 import { useAccounts } from "@ui/state/accounts"
@@ -27,6 +31,7 @@ type Props = {
   subtitle: string
   allowInput?: boolean
   allowZeroBalance?: boolean
+  isRecipient?: boolean
   tokenId: string | null
   onAccountChange?: (address: string | null) => void
   value?: string | null
@@ -39,6 +44,7 @@ export const SwapAccountPicker = memo(
     tokenId,
     allowInput = false,
     allowZeroBalance = false,
+    isRecipient = false,
     onAccountChange,
     value,
   }: Props) => {
@@ -106,8 +112,10 @@ export const SwapAccountPicker = memo(
             subtitle={subtitle}
             allowInput={allowInput}
             allowZeroBalance={allowZeroBalance}
+            isRecipient={isRecipient}
             tokenId={tokenId}
             network={network}
+            allAccounts={allAccounts}
             compatibleAccounts={compatibleAccounts}
             selectedAccount={selectedAccount}
             onSelectAccount={onSelectAccount}
@@ -125,8 +133,10 @@ const SwapAccountPickerModalContent = memo(
     subtitle,
     allowInput,
     allowZeroBalance,
+    isRecipient,
     tokenId,
     network,
+    allAccounts,
     compatibleAccounts,
     selectedAccount,
     onSelectAccount,
@@ -136,8 +146,10 @@ const SwapAccountPickerModalContent = memo(
     subtitle: string
     allowInput: boolean
     allowZeroBalance: boolean
+    isRecipient: boolean
     tokenId: string | null
     network: Network | null
+    allAccounts: Account[]
     compatibleAccounts: Account[]
     selectedAccount?: Account
     onSelectAccount: (address: string | null) => void
@@ -154,6 +166,9 @@ const SwapAccountPickerModalContent = memo(
     const accountFromInput = useMemo((): Account | null => {
       if (!allowInput || !deferredQuery) return null
 
+      const canReceive = (address: string) =>
+        !network || isKnownAddressCompatibleWithNetwork(network, address, allAccounts)
+
       const accountCommon = {
         type: "contact" as const,
         isPortfolio: false,
@@ -162,7 +177,7 @@ const SwapAccountPickerModalContent = memo(
 
       if (isAddressValid(deferredQuery)) {
         const encoding = detectAddressEncoding(deferredQuery)
-        if (!encoding) return null
+        if (!encoding || !canReceive(deferredQuery)) return null
 
         if (encoding === "ss58") {
           const address = normalizeAddress(deferredQuery)
@@ -172,12 +187,19 @@ const SwapAccountPickerModalContent = memo(
         return { ...accountCommon, name: shortenAddress(deferredQuery), address: deferredQuery }
       }
 
-      if (isNsLookup && nsLookup && isAddressValid(nsLookup)) {
+      if (isNsLookup && nsLookup && isAddressValid(nsLookup) && canReceive(nsLookup)) {
         return { ...accountCommon, name: deferredQuery, address: nsLookup }
       }
 
       return null
-    }, [allowInput, deferredQuery, isNsLookup, nsLookup])
+    }, [allAccounts, allowInput, deferredQuery, isNsLookup, network, nsLookup])
+
+    const networkIds = useMemo(() => (network ? [network.id] : []), [network])
+    const unregisteredAddresses = useUnregisteredRotatingAddresses(
+      isRecipient ? compatibleAccounts : [],
+      networkIds
+    )
+    const { t } = useTranslation()
 
     const filteredAccounts = useMemo(() => {
       const lowerQuery = deferredQuery.trim().toLowerCase()
@@ -197,8 +219,17 @@ const SwapAccountPickerModalContent = memo(
         results = [accountFromInput, ...results]
       }
 
-      return results
-    }, [compatibleAccounts, deferredQuery, accountFromInput])
+      return results.map((account) =>
+        [...unregisteredAddresses].some((address) => isAddressEqual(address, account.address))
+          ? {
+              ...account,
+              disabledReason: t("Registration required on {{network}}", {
+                network: network?.name ?? "Bittensor",
+              }),
+            }
+          : account
+      )
+    }, [compatibleAccounts, deferredQuery, accountFromInput, unregisteredAddresses, network, t])
 
     return (
       <AccountPickerDialog

@@ -19,9 +19,11 @@ import { Trans, useTranslation } from "react-i18next"
 import { AccountIcon } from "../Account/AccountIcon"
 import { AccountTypeIcon } from "../Account/AccountTypeIcon"
 import { Address } from "../Account/Address"
+import { useBittensorRegistration } from "../Account/BittensorRegistration/useBittensorRegistration"
 import { NetworkLogo } from "../Networks/NetworkLogo"
 import { CopyAddressExchangeWarning } from "./CopyAddressExchangeWarning"
 import { CopyAddressLayout } from "./CopyAddressLayout"
+import { CopyAddressUnregistered } from "./CopyAddressUnregistered"
 import { TextQrCode } from "./TextQrCode"
 import { useCopyAddressWizard } from "./useCopyAddressWizard"
 
@@ -64,7 +66,7 @@ const AddressPillButton: FC<AddressPillButtonProps> = ({
         <div className="grow truncate leading-base">
           {name ?? <Address address={formattedAddress} startCharCount={6} endCharCount={6} />}
         </div>
-        <AccountTypeIcon type={account?.type} className="text-primary" />
+        <AccountTypeIcon account={account} className="text-primary" />
       </div>
     </PillButton>
   )
@@ -189,6 +191,8 @@ export const CopyAddressCopyForm = () => {
   }, [network])
 
   const { t } = useTranslation()
+  const account = useAccountByAddress(formattedAddress)
+  const registration = useBittensorRegistration(account, networkId)
 
   if (!formattedAddress) return null
 
@@ -227,131 +231,147 @@ export const CopyAddressCopyForm = () => {
             </div>
           )}
         </div>
-        <div className="flex w-full grow flex-col items-center justify-center gap-12">
-          <div className="h-52.5 w-52.5 rounded-lg bg-[#ffffff] p-8">
-            {isLogoLoaded && (
-              <FadeIn>
-                <TextQrCode data={formattedAddress} image={logo} imageOptions={QR_IMAGE_OPTIONS} />
-              </FadeIn>
-            )}
-          </div>
-          {platform === "polkadot" && (
-            <div className="flex flex-col items-center gap-1 text-center text-body-secondary leading-paragraph">
-              <div>
-                <Trans
-                  t={t}
-                  defaults="Your <Highlight>{{name}} <Tooltip /></Highlight> address"
-                  values={{ name: network ? network.name : `Substrate (${t("Generic")})` }}
-                  components={{
-                    Highlight: <span className="text-body" />,
-                    Tooltip: (
-                      <Tooltip>
-                        <TooltipTrigger>
-                          <InfoIcon className="inline align-middle text-xs hover:text-body" />
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          {network
-                            ? t(
-                                "Only use this address for receiving assets on the {{name}} network.",
-                                {
-                                  name: network.name,
-                                }
-                              )
-                            : t("This address is not specific to a network. Use at your own risk.")}
-                        </TooltipContent>
-                      </Tooltip>
-                    ),
-                  }}
-                />
-              </div>
-              <div className="flex items-center gap-4">
-                {network ? (
-                  <NetworkLogo className="text-lg" networkId={network.id} />
-                ) : (
-                  <AccountIcon
-                    type="polkadot-identicon"
-                    className="text-lg! [&>div]:block"
-                    address={formattedAddress}
-                  />
+        {account && networkId && (registration === "unregistered" || registration === "unknown") ? (
+          <CopyAddressUnregistered
+            account={account}
+            networkId={networkId}
+            registration={registration}
+          />
+        ) : (
+          <>
+            <div className="flex w-full grow flex-col items-center justify-center gap-12">
+              <div className="h-52.5 w-52.5 rounded-lg bg-[#ffffff] p-8">
+                {isLogoLoaded && (
+                  <FadeIn>
+                    <TextQrCode
+                      data={formattedAddress}
+                      image={logo}
+                      imageOptions={QR_IMAGE_OPTIONS}
+                    />
+                  </FadeIn>
                 )}
-                <Tooltip>
-                  <TooltipTrigger>
-                    <div className="leading-none">{shortenAddress(formattedAddress, 5, 5)}</div>
-                  </TooltipTrigger>
-                  <TooltipContent>{formattedAddress}</TooltipContent>
-                </Tooltip>
               </div>
+              {platform === "polkadot" && (
+                <div className="flex flex-col items-center gap-1 text-center text-body-secondary leading-paragraph">
+                  <div>
+                    <Trans
+                      t={t}
+                      defaults="Your <Highlight>{{name}} <Tooltip /></Highlight> address"
+                      values={{ name: network ? network.name : `Substrate (${t("Generic")})` }}
+                      components={{
+                        Highlight: <span className="text-body" />,
+                        Tooltip: (
+                          <Tooltip>
+                            <TooltipTrigger>
+                              <InfoIcon className="inline align-middle text-xs hover:text-body" />
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              {network
+                                ? t(
+                                    "Only use this address for receiving assets on the {{name}} network.",
+                                    {
+                                      name: network.name,
+                                    }
+                                  )
+                                : t(
+                                    "This address is not specific to a network. Use at your own risk."
+                                  )}
+                            </TooltipContent>
+                          </Tooltip>
+                        ),
+                      }}
+                    />
+                  </div>
+                  <div className="flex items-center gap-4">
+                    {network ? (
+                      <NetworkLogo className="text-lg" networkId={network.id} />
+                    ) : (
+                      <AccountIcon
+                        type="polkadot-identicon"
+                        className="text-lg! [&>div]:block"
+                        address={formattedAddress}
+                      />
+                    )}
+                    <Tooltip>
+                      <TooltipTrigger>
+                        <div className="leading-none">{shortenAddress(formattedAddress, 5, 5)}</div>
+                      </TooltipTrigger>
+                      <TooltipContent>{formattedAddress}</TooltipContent>
+                    </Tooltip>
+                  </div>
+                </div>
+              )}
+              {platform === "ethereum" && (
+                <div className="flex flex-col items-center gap-1 text-center text-body-secondary leading-paragraph">
+                  <div>
+                    <Trans
+                      t={t}
+                      defaults="Your Ethereum <Tooltip /> address"
+                      components={{
+                        Tooltip: (
+                          <Tooltip>
+                            <TooltipTrigger>
+                              <InfoIcon className="inline align-middle text-xs hover:text-body" />
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              {t(
+                                "Use this address for receiving assets on Ethereum and EVM compatible networks"
+                              )}
+                            </TooltipContent>
+                          </Tooltip>
+                        ),
+                      }}
+                    />
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <NetworkLogo className="text-lg" networkId="1" />
+                    <Tooltip>
+                      <TooltipTrigger>
+                        <div className="leading-none">{shortenAddress(formattedAddress, 5, 5)}</div>
+                      </TooltipTrigger>
+                      <TooltipContent>{formattedAddress}</TooltipContent>
+                    </Tooltip>
+                  </div>
+                </div>
+              )}
+              {platform === "solana" && (
+                <div className="flex flex-col items-center gap-1 text-center text-body-secondary leading-paragraph">
+                  <div>
+                    <Trans
+                      t={t}
+                      defaults="Your Solana <Tooltip /> address"
+                      components={{
+                        Tooltip: (
+                          <Tooltip>
+                            <TooltipTrigger>
+                              <InfoIcon className="inline align-middle text-xs hover:text-body" />
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              {t(
+                                "Use this address for receiving assets on Solana and compatible networks"
+                              )}
+                            </TooltipContent>
+                          </Tooltip>
+                        ),
+                      }}
+                    />
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <NetworkLogo className="text-lg" networkId="solana-mainnet" />
+                    <Tooltip>
+                      <TooltipTrigger>
+                        <div className="leading-none">{shortenAddress(formattedAddress, 5, 5)}</div>
+                      </TooltipTrigger>
+                      <TooltipContent>{formattedAddress}</TooltipContent>
+                    </Tooltip>
+                  </div>
+                </div>
+              )}
             </div>
-          )}
-          {platform === "ethereum" && (
-            <div className="flex flex-col items-center gap-1 text-center text-body-secondary leading-paragraph">
-              <div>
-                <Trans
-                  t={t}
-                  defaults="Your Ethereum <Tooltip /> address"
-                  components={{
-                    Tooltip: (
-                      <Tooltip>
-                        <TooltipTrigger>
-                          <InfoIcon className="inline align-middle text-xs hover:text-body" />
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          {t(
-                            "Use this address for receiving assets on Ethereum and EVM compatible networks"
-                          )}
-                        </TooltipContent>
-                      </Tooltip>
-                    ),
-                  }}
-                />
-              </div>
-              <div className="flex items-center gap-4">
-                <NetworkLogo className="text-lg" networkId="1" />
-                <Tooltip>
-                  <TooltipTrigger>
-                    <div className="leading-none">{shortenAddress(formattedAddress, 5, 5)}</div>
-                  </TooltipTrigger>
-                  <TooltipContent>{formattedAddress}</TooltipContent>
-                </Tooltip>
-              </div>
-            </div>
-          )}
-          {platform === "solana" && (
-            <div className="flex flex-col items-center gap-1 text-center text-body-secondary leading-paragraph">
-              <div>
-                <Trans
-                  t={t}
-                  defaults="Your Solana <Tooltip /> address"
-                  components={{
-                    Tooltip: (
-                      <Tooltip>
-                        <TooltipTrigger>
-                          <InfoIcon className="inline align-middle text-xs hover:text-body" />
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          {t(
-                            "Use this address for receiving assets on Solana and compatible networks"
-                          )}
-                        </TooltipContent>
-                      </Tooltip>
-                    ),
-                  }}
-                />
-              </div>
-              <div className="flex items-center gap-4">
-                <NetworkLogo className="text-lg" networkId="solana-mainnet" />
-                <Tooltip>
-                  <TooltipTrigger>
-                    <div className="leading-none">{shortenAddress(formattedAddress, 5, 5)}</div>
-                  </TooltipTrigger>
-                  <TooltipContent>{formattedAddress}</TooltipContent>
-                </Tooltip>
-              </div>
-            </div>
-          )}
-        </div>
 
-        <CopyButton />
+            <CopyButton />
+          </>
+        )}
       </div>
     </CopyAddressLayout>
   )

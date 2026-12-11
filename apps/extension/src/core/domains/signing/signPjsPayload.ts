@@ -1,20 +1,35 @@
 import { createV4Tx } from "@polkadot-api/signers-common"
 import { Blake2256 } from "@polkadot-api/substrate-bindings"
 import {
+  BITTENSOR_PQ_SCHEMES,
+  type BittensorPqCurveInfo,
+  type BittensorPqKey,
   blake2b256,
+  findFixedBittensorPqKeyIndex,
+  getBittensorPqCurve,
+  getFixedBittensorPqKey,
+  getRotatingBittensorPqKey,
   type KeypairCurve,
   SIGNATURE_TYPE_PREFIX,
+  signBittensorPqTransaction,
   signSubstrate,
 } from "@talismn/crypto"
 import {
+  BITTENSOR_PQ_SIGNATURE_PLACEHOLDER,
   CUSTOM_SIGNED_EXTENSIONS,
+  createBittensorPqTx,
   getAddressBytes,
   getPjsTxHelper,
   type SignerPayloadJSON,
 } from "@talismn/sapi"
-import { parseMetadataRpc, type UnifiedMetadata } from "@talismn/scale"
+import {
+  getConstantValueFromMetadata,
+  type MetadataBuilder,
+  parseMetadataRpc,
+  type UnifiedMetadata,
+} from "@talismn/scale"
 import type { HexString } from "@talismn/util"
-import { assert, hexToU8a, u8aConcat, u8aToHex } from "@talismn/util"
+import { assert, hexToU8a, u8aConcat, u8aEq, u8aToHex } from "@talismn/util"
 
 export type SignPjsPayloadResult = {
   /** hex signature, MultiSignature-type-prefixed when the chain expects it */
@@ -49,6 +64,7 @@ const getHasSignatureTypePrefix = (metadata: UnifiedMetadata, lookupFn: LookupFn
 type ParsedMetadata = {
   metadataRpc: HexString
   txHelper: ReturnType<typeof getPjsTxHelper>
+  builder: MetadataBuilder
   unifiedMetadata: UnifiedMetadata
   hasSignatureTypePrefix: boolean
 }
@@ -56,13 +72,14 @@ type ParsedMetadata = {
 // decoding a metadata blob takes ~130ms, and a session signs repeatedly against the same chain
 let lastParsed: ParsedMetadata | undefined
 
-const getParsedMetadata = (metadataRpc: HexString): ParsedMetadata => {
+export const getParsedMetadata = (metadataRpc: HexString): ParsedMetadata => {
   if (lastParsed?.metadataRpc === metadataRpc) return lastParsed
 
-  const { unifiedMetadata, lookupFn } = parseMetadataRpc(metadataRpc)
+  const { builder, unifiedMetadata, lookupFn } = parseMetadataRpc(metadataRpc)
   lastParsed = {
     metadataRpc,
     txHelper: getPjsTxHelper(metadataRpc, CUSTOM_SIGNED_EXTENSIONS),
+    builder,
     unifiedMetadata,
     hasSignatureTypePrefix: getHasSignatureTypePrefix(unifiedMetadata, lookupFn),
   }
@@ -83,10 +100,25 @@ export const signPjsPayload = async (
   options?: {
     /** chaindata override forcing the signature type prefix on/off (LAOS signing quirk) */
     hasExtrinsicSignatureTypePrefix?: boolean
+    pqGeneration?: bigint
   }
 ): Promise<SignPjsPayloadResult> => {
-  const { txHelper, unifiedMetadata, hasSignatureTypePrefix } = getParsedMetadata(metadataRpc)
+  const parsed = getParsedMetadata(metadataRpc)
+  const { txHelper, unifiedMetadata, hasSignatureTypePrefix } = parsed
   const { callData, extra, additionalSigned } = txHelper(payload)
+
+  const pqCurve = getBittensorPqCurve(curve)
+  if (pqCurve) {
+    assert(acceptsBittensorPqCurve(parsed, pqCurve), PQ_UNSUPPORTED_RUNTIME_ERROR)
+    const key = getBittensorPqSigningKey(secretKey, pqCurve, options?.pqGeneration)
+    return signBittensorPqPayload(
+      key,
+      getAddressBytes(payload.address),
+      u8aConcat(callData, extra, additionalSigned),
+      extra,
+      callData
+    )
+  }
 
   // substrate signing rule: payloads over 256 bytes are blake2b-256 hashed before signing
   const fullPayload = u8aConcat(callData, extra, additionalSigned)
@@ -114,6 +146,67 @@ export const signPjsPayload = async (
     signature: u8aToHex(signature),
     signedTransaction: u8aToHex(signedTransactionBytes),
     signedTransactionBytes,
+  }
+}
+
+const PQ_UNSUPPORTED_RUNTIME_ERROR = "This network does not accept quantum-resistant accounts"
+const PQ_SIGNER_MISMATCH_ERROR = "The key does not belong to the signing account"
+
+const acceptsBittensorPqCurve = (
+  { builder, unifiedMetadata }: ParsedMetadata,
+  { scheme, profile }: BittensorPqCurveInfo
+) => {
+  const { profilesConstant } = BITTENSOR_PQ_SCHEMES[scheme].runtime
+  const declaresProfiles = unifiedMetadata.pallets
+    .find(({ name }) => name === "HashedAccounts")
+    ?.constants.some(({ name }) => name === profilesConstant)
+  if (!declaresProfiles) return false
+
+  const profiles = getConstantValueFromMetadata<HexString>(
+    { builder, unifiedMetadata },
+    "HashedAccounts",
+    profilesConstant
+  )
+  return hexToU8a(profiles).includes(profile)
+}
+
+const getBittensorPqSigningKey = (
+  master: Uint8Array,
+  { mode, profile }: BittensorPqCurveInfo,
+  generation: bigint | undefined
+): BittensorPqKey => {
+  if (mode === "fixed")
+    return getFixedBittensorPqKey(profile, master, findFixedBittensorPqKeyIndex(profile, master))
+  assert(generation !== undefined, "Missing the key generation of a rotating account")
+  return getRotatingBittensorPqKey(profile, master, generation)
+}
+
+/**
+ * Post-quantum accounts sign the whole payload, never its hash, and the extrinsic carries the proof
+ * in its signer field. The signature field holds a fixed placeholder, so the extrinsic cannot be
+ * rebuilt from it.
+ */
+const signBittensorPqPayload = (
+  key: BittensorPqKey,
+  signer: Uint8Array,
+  payload: Uint8Array,
+  extra: Uint8Array,
+  callData: Uint8Array
+): SignPjsPayloadResult => {
+  try {
+    assert(u8aEq(key.accountId, signer), PQ_SIGNER_MISMATCH_ERROR)
+    const signedTransactionBytes = createBittensorPqTx(
+      signBittensorPqTransaction(key, payload),
+      extra,
+      callData
+    )
+    return {
+      signature: u8aToHex(BITTENSOR_PQ_SIGNATURE_PLACEHOLDER),
+      signedTransaction: u8aToHex(signedTransactionBytes),
+      signedTransactionBytes,
+    }
+  } finally {
+    key.keySeed.fill(0)
   }
 }
 

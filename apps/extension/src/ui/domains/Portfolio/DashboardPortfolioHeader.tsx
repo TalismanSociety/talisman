@@ -65,7 +65,7 @@ const SelectionScope: FC<{
             genesisHash={getAccountGenesisHash(account)}
           />
           <div className="truncate">{account.name ?? shortenAddress(account.address)}</div>
-          <AccountTypeIcon type={account.type} className="text-primary" />
+          <AccountTypeIcon account={account} className="text-primary" />
           {suffix}
         </div>
         <div className="shrink-0">

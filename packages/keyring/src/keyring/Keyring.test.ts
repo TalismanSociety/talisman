@@ -1,7 +1,9 @@
 import {
   base58,
   deriveKeypair,
+  encodeBittensorPqReceivingAddress,
   entropyToSeed,
+  hex,
   type KeypairCurve,
   mnemonicToEntropy,
 } from "@talismn/crypto"
@@ -27,6 +29,8 @@ const DERIVATION_PATH_SUBSTRATE = "//Alice"
 const DERIVATION_PATH_ETHEREUM = "m/44'/60'/0'/0/0"
 const DERIVATION_PATH_SOLANA = "m/44'/501'/0'/0'"
 
+const QUANTUM_RESISTANT_MNEMONIC =
+  "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art"
 const VALID_PASSWORD = " VALID_PASSWORD 😎 "
 const WRONG_PASSWORD = " WRONG_PASSWORD 😡 "
 const WRONG_PASSWORD_2 = VALID_PASSWORD.trim()
@@ -144,6 +148,71 @@ describe("keyring", () => {
   it("add account solana from secret", () => testAddFromSecret("solana", DERIVATION_PATH_SOLANA))
   it("add account solana from mnemonic", () =>
     testAddFromMnemonic("solana", DERIVATION_PATH_SOLANA))
+
+  it("rotating quantum-resistant accounts keep the descriptor they register with", async () => {
+    const keyring = Keyring.create()
+    const account = await keyring.addAccountDerive(
+      {
+        type: "new-mnemonic",
+        name: "rotating",
+        mnemonicName: "quantum",
+        mnemonic: QUANTUM_RESISTANT_MNEMONIC,
+        confirmed: true,
+        curve: "bittensor-mldsa65-rotating",
+        derivationPath: "",
+      },
+      VALID_PASSWORD
+    )
+    const standard = await keyring.addAccountDerive(
+      {
+        type: "existing-mnemonic",
+        mnemonicId: keyring.getMnemonics()[0]!.id,
+        name: "standard",
+        curve: "bittensor-mldsa65",
+        derivationPath: "",
+      },
+      VALID_PASSWORD
+    )
+
+    if (account.type !== "keypair" || standard.type !== "keypair")
+      throw new Error("keypair expected")
+    expect(account.pqDescriptor).toMatch(/^0x0204[0-9a-f]{128}$/)
+    expect(() =>
+      encodeBittensorPqReceivingAddress(hex.decode(account.pqDescriptor!.slice(2)))
+    ).not.toThrow()
+    expect(standard.pqDescriptor).toBeUndefined()
+  })
+
+  it("rotating Falcon accounts keep their descriptor, fixed ones have none", async () => {
+    const keyring = Keyring.create()
+    const rotating = await keyring.addAccountDerive(
+      {
+        type: "new-mnemonic",
+        name: "rotating",
+        mnemonicName: "quantum",
+        mnemonic: QUANTUM_RESISTANT_MNEMONIC,
+        confirmed: true,
+        curve: "bittensor-falcon1024-rotating",
+        derivationPath: "",
+      },
+      VALID_PASSWORD
+    )
+    const fixed = await keyring.addAccountDerive(
+      {
+        type: "existing-mnemonic",
+        mnemonicId: keyring.getMnemonics()[0]!.id,
+        name: "fixed",
+        curve: "bittensor-falcon512",
+        derivationPath: "",
+      },
+      VALID_PASSWORD
+    )
+
+    if (rotating.type !== "keypair" || fixed.type !== "keypair") throw new Error("keypair expected")
+    expect(rotating.pqDescriptor).toMatch(/^0x0208[0-9a-f]{128}$/)
+    expect(fixed.pqDescriptor).toBeUndefined()
+    expect(fixed.address).not.toBe(rotating.address)
+  })
 
   it("can export", async () => {
     const derived = await keyring.addAccountDerive(

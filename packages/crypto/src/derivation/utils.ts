@@ -1,5 +1,10 @@
 import { base58, hex } from "@scure/base"
 
+import {
+  deriveBittensorPqKeypair,
+  getBittensorPqAccountIdFromMaster,
+  isBittensorPqCurve,
+} from "../bittensorPq"
 import { entropyToSeed, getDevSeed, mnemonicToEntropy } from "../mnemonic"
 import type { AccountPlatform, KeypairCurve } from "../types"
 import { deriveEcdsa, getPublicKeyEcdsa } from "./deriveEcdsa"
@@ -23,6 +28,13 @@ export const deriveKeypair = (seed: Uint8Array, derivationPath: string, curve: K
       return deriveEthereum(seed, derivationPath)
     case "solana":
       return deriveSolana(seed, derivationPath)
+    case "bittensor-mldsa65":
+    case "bittensor-mldsa65-rotating":
+    case "bittensor-falcon512":
+    case "bittensor-falcon512-rotating":
+    case "bittensor-falcon1024":
+    case "bittensor-falcon1024-rotating":
+      return deriveBittensorPqKeypair(curve, seed, derivationPath)
   }
 }
 
@@ -41,6 +53,13 @@ export const getPublicKeyFromSecret = (secretKey: Uint8Array, curve: KeypairCurv
       throw new Error("getPublicKeyFromSecret is not implemented for Bitcoin")
     case "solana":
       return getPublicKeySolana(secretKey)
+    case "bittensor-mldsa65":
+    case "bittensor-mldsa65-rotating":
+    case "bittensor-falcon512":
+    case "bittensor-falcon512-rotating":
+    case "bittensor-falcon1024":
+    case "bittensor-falcon1024-rotating":
+      return getBittensorPqAccountIdFromMaster(curve, secretKey)
   }
 }
 
@@ -138,6 +157,7 @@ export const parseSecretKey = (secretKey: string, platform: AccountPlatform): Ui
 
 // a path is valid when a keypair derives from it: each curve's parser throws on a malformed path
 export const isValidDerivationPath = async (derivationPath: string, curve: KeypairCurve) => {
+  if (isBittensorPqCurve(curve)) return derivationPath === ""
   try {
     deriveKeypair(await getDevSeed(curve), derivationPath, curve)
     return true

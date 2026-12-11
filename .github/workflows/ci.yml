@@ -63,6 +63,44 @@ jobs:
           # @talismn/* packages directly from source. This means no package build is needed.
           pnpm typecheck
 
+  # The Falcon WebAssembly is committed as base64, which no reviewer can read: rebuild it from the Rust
+  # source and fail if the bytes differ
+  falcon_wasm:
+    name: "Falcon WebAssembly matches its Rust source"
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      BASE_REF: ${{ github.base_ref || 'dev' }}
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Fetch base branch for comparison
+        if: github.event_name == 'pull_request'
+        run: git fetch origin "$BASE_REF" --depth=1
+      - name: Check whether the Falcon package changed
+        id: changed
+        run: |
+          if git diff --quiet "origin/$BASE_REF" HEAD -- packages/seeded-falcon/rust packages/seeded-falcon/scripts packages/seeded-falcon/src/wasm.gen.ts; then
+            echo "falcon=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "falcon=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install the pinned Rust toolchain
+        if: steps.changed.outputs.falcon == 'true'
+        working-directory: packages/seeded-falcon/rust
+        run: rustup toolchain install
+      - name: Rebuild the WebAssembly
+        if: steps.changed.outputs.falcon == 'true'
+        run: node packages/seeded-falcon/scripts/build-wasm.mjs
+      - name: Compare with the committed module
+        if: steps.changed.outputs.falcon == 'true'
+        run: git diff --exit-code -- packages/seeded-falcon/src/wasm.gen.ts
+
   zizmor:
     name: "Audit GitHub workflows"
     timeout-minutes: 5

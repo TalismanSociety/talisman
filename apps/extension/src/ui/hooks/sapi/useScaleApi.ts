@@ -4,6 +4,7 @@ import { getScaleApi, type ScaleApi } from "@talismn/sapi"
 import { assert, type HexString } from "@talismn/util"
 import { useQuery } from "@tanstack/react-query"
 import { api } from "@ui/api"
+import { getWalletSapiConnector } from "@ui/hooks/sapi/getWalletSapiConnector"
 import { useDotNetwork, useToken } from "@ui/state/chaindata"
 
 /**
@@ -30,12 +31,7 @@ export const useScaleApi = (
       if (!metadataRpc) return null
 
       return getScaleApi(
-        {
-          chainId: chain.id,
-          send: (...args) => api.subSend(chain.id, ...args),
-          submit: api.subSubmit,
-          submitWithBittensorMevShield: api.subSubmitWithBittensorMevShield,
-        },
+        getWalletSapiConnector(chain.id),
         metadataRpc,
         token,
         chain.hasCheckMetadataHash,
