@@ -39,6 +39,17 @@
       "indentWidth": 2
     }
   },
+  "markdown": {
+    "formatter": { "enabled": false }
+  },
+  "yaml": {
+    "formatter": { "enabled": false }
+  },
+  "tailwind": {
+    "attributes": ["class", "className", "classList"],
+    "mergeFunctions": ["clsx", "cn", "classNames"],
+    "variantFunctions": ["cva"]
+  },
   "css": {
     "formatter": {
       "enabled": true
@@ -55,6 +66,7 @@
     "rules": {
       "preset": "recommended",
       "correctness": {
+        "noComponentHookFactories": "off",
         "noUnusedVariables": "warn",
         "noUnusedImports": "warn",
         "useExhaustiveDependencies": "warn"
@@ -69,12 +81,8 @@
         "useImportType": "warn"
       },
       "nursery": {
-        "useSortedClasses": {
-          "level": "warn",
-          "options": {
-            "attributes": ["class", "className", "classList"],
-            "functions": ["clsx", "cva", "cn", "classNames"]
-          },
+        "useTailwindSortedClasses": {
+          "level": "off",
           "fix": "safe"
         }
       },
@@ -83,7 +91,8 @@
         "noSvgWithoutTitle": "off"
       },
       "complexity": {
-        "noForEach": "off"
+        "noForEach": "off",
+        "useMathMinMax": "off"
       }
     }
   },
