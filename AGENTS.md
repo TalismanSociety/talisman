@@ -31,7 +31,7 @@ A `biome-ignore` comment must give the reason for this case. "legacy" is not a r
 
 ## Conventions
 
-- Workspace packages resolve from source (`@talismn/source` export condition, WXT and vitest aliases). Dev, typecheck and tests never need a package build.
+- TypeScript and Vitest resolve workspace packages through the `@talismn/source` export condition. Re-export `packageConfig` from `vitest.shared.mts` in new package test configs. WXT uses source aliases. Dev, typecheck and tests never need a package build.
 - A change to any file under `packages/<name>/` needs a changeset in the same PR, else CI fails. Add `.changeset/<slug>.md` with the package name, the bump level and a one-line summary. `apps/extension` has no changesets.
 - Polkadot SDK chains: use `polkadot-api` (papi) with `@talismn/sapi` and `@talismn/scale`. The repo has no `@polkadot/api`. Chain descriptors live in `.papi/`; `pnpm papi` regenerates them.
 - Chain scripts: put them in `.tmp/` and run them from the repo root. Use `createClient(getWsProvider(url))` (`polkadot-api`, `polkadot-api/ws`) and `client.getUnsafeApi()`. Give papi codecs `Uint8Array.from(buf)`, never a Node `Buffer`: the codecs ignore `byteOffset`, so a pooled `Buffer` decodes the wrong bytes without an error.
