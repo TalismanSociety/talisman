@@ -1,0 +1,48 @@
+# Quantum-resistant accounts
+
+A user creates a Bittensor-only account that signs with a post-quantum scheme (ML-DSA-65, Falcon-512 or Falcon-1024), with a standard key or a rotating one. A rotating account gets a new key after every transaction. It cannot receive funds on a network until it is registered there: another of the user's accounts pays a one-time deposit, locked for good. Until then, its receive screen shows a `tao_…` receiving address, which a wallet that supports these accounts can pay, registering it on the way.
+
+## Sub-features
+
+- `pq-create` creates the account from a 24-word recovery phrase: "Create a new quantum-resistant account", with a "Signature scheme" and a "Key type" choice.
+- `pq-mark` marks the account: a Bittensor logo on its orb and an atom icon with the tooltip "Quantum-resistant account, <scheme>[, rotating keys] (Bittensor only)". It shows on Bittensor and Bittensor Testnet only.
+- `pq-receive`: Copy address lists Bittensor and Bittensor Testnet only, with the warning "Quantum-resistant accounts only work on Bittensor and Bittensor Testnet. Funds sent to them on any other network will be lost forever." A rotating account's row on a network where it is not registered reads "`tao_…` · Not registered", and its page reads "Your <network> receiving address", with `Copy Address` and `Register it yourself`.
+- `pq-register-banner`: a rotating account registered on no Bittensor network shows "Register this account on Bittensor before it can receive funds." with `Register`, under the dashboard portfolio header and on the popup `#/portfolio/tokens`.
+- `pq-register-form`: "Register on Bittensor", with `Account`, `Network`, `Paid by`, "Deposit, locked for good", "Estimated fee", `Cancel` and `Register`.
+- `pq-dapp`: a dapp sees these accounts through the Substrate provider. Connecting the first one to a site opens the drawer "Only works on Bittensor". A rotating account registered nowhere is disabled with "Register on Bittensor first". A message signature is refused with no popup.
+- `pq-unregistered-recipient`: in Send and in the Swap `Recipient` list, a rotating account not registered on the destination network is disabled with "Registration required on <network>". A `tao_…` recipient in Send adds a "Registration deposit" row.
+
+## How to get to it (user POV)
+
+- Dashboard → `#/accounts/add` → New → `Quantum-Resistant Account` ("Bittensor only"). It opens `#/accounts/add/derived?platform=polkadot&curve=bittensor-mldsa65`. The `curve` picks the scheme and key type: `bittensor-mldsa65`, `bittensor-falcon512`, `bittensor-falcon1024`, each with a `-rotating` variant.
+- Receive: as in [Copy address](./copy-address.md).
+- Register: the portfolio banner, or `Register it yourself` on the receive page of a network where the account is not registered.
+- Dapps: as in [Dapp connect and sign](./dapp-connect-sign.md). Connected sites: as in [Connected sites](./connected-sites.md).
+- From source, not driven: an import of a recovery phrase can add these accounts, and a JSON import refuses them.
+
+## Driving it with agent-browser
+
+Preconditions:
+
+- Run in a runner container (SKILL.md, "In a worktree"): `"$runner" down` discards its wallet. The banner step generates a recovery phrase, and a phrase stays in the wallet until it is backed up: Settings → Recovery Phrases keeps `Delete` disabled until then.
+- The test recovery phrase has 24 words: the wallet already holds an account with a `curve` starting with `bittensor-` derived from it (`sw-eval.mjs 'chrome.storage.local.get("keyring").then(({keyring}) => keyring.accounts.filter((a) => a.curve?.startsWith("bittensor-")).map(({name, curve, mnemonicId}) => ({name, curve, mnemonicId})))'`). On 2026-12-14 the test wallet held one standard ML-DSA-65 account, `<pq1>`, and a rotating Falcon-512 one.
+- An account created from the test phrase gets the same address each run, and an earlier run may have registered it. On 2026-12-14 the three rotating accounts from that phrase were registered on Bittensor and not on Bittensor Testnet, so none of them shows the banner.
+
+Steps:
+
+- **Create a rotating account.** `ab tab new "$EXT/dashboard.html#/accounts/add"`, `ab wait --text "Quantum-Resistant Account"`, `ab find role button click --name "Quantum-Resistant Account Bittensor only"`, `ab wait --text "Create a new quantum-resistant account"`. Two radio groups: `ML-DSA-65` (checked, "Recommended"), `Falcon-512`, `Falcon-1024`, then `Standard` (checked) and `Rotating`. Click the `Rotating` radio (`ab find role radio click --name "Rotating …"`: its name is its whole description). The `Recovery phrase` button preselects "Generate a new 24-word recovery phrase": open it and click the option of the test phrase by its ref. `ab find placeholder "Choose a name" fill "Verify QR Rot"`, then `ab find testid account-add-new-account-button click`. The hash moves to `#/portfolio/tokens?account=<address>`. The keyring entry has `curve: "bittensor-mldsa65-rotating"` and a `pqDescriptor`.
+- **Receive.** Click `Receive` in the portfolio header, `ab wait --text "Select network"`. The modal reads Bittensor and Bittensor Testnet only, and the warning. A network where the account is not registered reads "`tao_…` · Not registered". In `ab snapshot -i -c -s '#copy-address-modal'`, each row has two buttons with no name after the search box: the first opens the page. Open that row's page and `ab wait --text "Register it yourself"`: it reads "Your Bittensor Testnet receiving address", the short `tao_…` address, and "Not registered on Bittensor Testnet yet. …". Copy and read the clipboard as in [Copy address](./copy-address.md): it holds the full `tao_…` address. Screenshot.
+- **Register form from receive.** Open the same page again and click `Register it yourself`, `ab wait --text "Register on Bittensor"`. `Network` is that network, and `Paid by` is the account that holds the most of its token. The `Network` button opens "Select Network". The `Paid by` button opens "Select account". Close the form with `Cancel`.
+- **Banner.** Create a rotating account the same way, but keep "Generate a new 24-word recovery phrase", name it `Verify QR Fresh`, click `Create`, then `Acknowledge and Continue` and `Skip Verification`. `ab wait --text "Register this account on Bittensor before it can receive funds."`. Screenshot. The popup `$EXT/popup.html#/portfolio/tokens?account=<address>` shows the same banner. Click the banner's `Register`: the form opens on Bittensor, paid by the wallet's richest TAO account. Press `Escape`.
+- **Dapp.** Connect Substrate as in [Dapp connect and sign](./dapp-connect-sign.md). The popup lists the quantum-resistant accounts with the Substrate ones, and `Verify QR Fresh` is disabled with "Register on Bittensor first". Click the `<pq1>` row: `ab wait --text "Only works on Bittensor"`, the drawer reads "Talisman can't tell which network this app is on." and the warning, with `Cancel` and `I understand`. `Cancel` leaves the row unselected. Click it again, `I understand`, then click `<sub1>` and connect. `window.__subRes` lists both. `window.__ext.signer.signRaw({ address: "<pq1 address>", data: "0x00", type: "bytes" })` opens no popup and rejects with "Quantum-resistant accounts cannot sign messages". In Settings → Connected Sites, Substrate tab, `Verify QR Fresh` has a disabled toggle with "Register on Bittensor first", and `Connect All` skips it: `10 of 11` on 2026-12-14. Forget the site.
+- **Unregistered recipient.** `ab tab new "$EXT/popup.html#/send/to?from=<sub1 address>&tokenId=bittensor-testnet%3Asubstrate-native"`, `ab wait --text "Send to"`. Each rotating account not registered on Bittensor Testnet reads "Registration required on Bittensor Testnet". Fill `Enter address` with the copied `tao_…` address: one row, named after your own account, reads "Receiving address for <short address>". Click it: the amount page adds "Registration deposit". Stop there.
+- **Analytics.** The register form is the flow `bittensor_registration`: open it from the banner and press `Escape`, then trace as in [Analytics events](./analytics-events.md) with the name filter `/^(bittensor_registration_|modal_)/`. It reads `modal_opened`, `_started`, `_step_viewed`, `_abandoned`, `modal_closed`.
+- **Remove.** For each account the run created: select it, open the portfolio header menu as in [Watched account](./watched-account.md), `Remove account`, check the name in "Confirm to remove account <name>.", then `Remove`. The keyring no longer lists it.
+
+## Gotchas
+
+- Real funds: the form's `Register` signs and submits on click, with no review step. From the banner it pays 0.2 TAO on Bittensor mainnet. The banner's own button is also named `Register`: once the form is open, click its buttons by ref, and close it with `Cancel` or `Escape`.
+- A send to a `tao_…` address registers it and locks the deposit. Stop before `Register and send` on the confirm page.
+- The form's `Register` stays disabled with no reason shown when the payer has no balance on that network. On 2026-12-14 no test account held testTAO, and the Bittensor Testnet form showed a deposit and a fee and a disabled `Register`.
+- Registration on Bittensor Testnet is once per account: never register a test account there. To prove a registration, use a local subtensor devnet (`BITTENSOR_DEVNET_RPC`): the runner container does not pass that variable.
+- From source, not driven: a `tao_…` recipient that is not your own account reads as its short address; "Checking registration…" shows while a network's status loads; "<network> isn't accepting registrations right now." when the network turns registrations off.
