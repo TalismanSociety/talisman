@@ -10,7 +10,7 @@ A user sends a token from one of their accounts to an address: pick the token, t
 - `send-fee-priority`: for a token on an EVM network, "Transaction Priority" picks `Low`, `Normal`, `Urgent` or a custom gas fee.
 - `send-confirm` reviews and signs; the popup shows the submitted state.
 - `send-history` shows the transaction in Activity until it settles.
-- `send-to-receiving-address`: for TAO on a Bittensor network, the recipient can be a `tao_…` receiving address of a rotating quantum-resistant account. The amount page adds "Registration deposit", and the send registers the recipient. Its recipe is in [Quantum-resistant accounts](./quantum-resistant.md).
+- `send-to-receiving-address`: for TAO on a Bittensor network, the recipient can be a `tao_…` receiving address of a rotating quantum-resistant account. When the recipient is not registered on that network, the amount page adds "Registration deposit", and the send registers it. Its recipe is in [Quantum-resistant accounts](./quantum-resistant.md).
 - `send-from-token`: Send on a token's page lists only that token's networks and positions in the picker. Its search starts empty and cannot reach another token.
 
 ## How to get to it (user POV)
