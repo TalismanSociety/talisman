@@ -46,7 +46,12 @@ if [[ $# -ge 2 ]]; then
   FIREFOX_ZIP="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
   SOURCES_ZIP="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
 else
-  FIREFOX_ZIP=$(ls -t "$DIST_DIR"/*-firefox.zip 2>/dev/null | head -1)
+  FIREFOX_ZIP=""
+  for candidate in "$DIST_DIR"/*-firefox.zip; do
+    if [[ -f "$candidate" && ( -z "$FIREFOX_ZIP" || "$candidate" -nt "$FIREFOX_ZIP" ) ]]; then
+      FIREFOX_ZIP="$candidate"
+    fi
+  done
   if [[ -z "$FIREFOX_ZIP" ]]; then
     log_error "No *-firefox.zip found in $DIST_DIR"
     log_info "Run './scripts/build-firefox-docker.sh' first"
@@ -98,7 +103,13 @@ fi
 cd "$ORIG_DIR"
 
 # Find rebuilt zip
-REBUILT_ZIP=$(ls "$VERIFY_DIR/rebuild"/*-firefox.zip 2>/dev/null | head -1)
+REBUILT_ZIP=""
+for candidate in "$VERIFY_DIR/rebuild"/*-firefox.zip; do
+  if [[ -f "$candidate" ]]; then
+    REBUILT_ZIP="$candidate"
+    break
+  fi
+done
 if [[ -z "$REBUILT_ZIP" ]]; then
   log_error "Rebuild did not produce a firefox zip"
   exit 2
