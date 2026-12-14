@@ -110,6 +110,7 @@ vi.mock("@ui/state/bittensor", () => ({
   useBittensorValidator: () => ({ status: "loaded", data: null }),
 }))
 vi.mock("@ui/state/accounts", () => ({
+  useIsBittensorPqAccount: () => false,
   useAccountByAddress: (address: string) =>
     [
       { address: ADDRESS, type: "keypair", name: "Main" },
