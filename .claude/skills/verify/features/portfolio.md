@@ -10,6 +10,7 @@ A user sees the fiat total and token balances of all accounts, or of one account
 - `portfolio-nfts` shows the NFTs tab: collections as tiles or rows. Each tile or row shows its content only while it is near the visible part of the list.
 - `portfolio-hide-balances`: an eye button next to the header label, visible while the pointer is over the header, masks every amount.
 - `portfolio-defi`: the DeFi tab only reads "DeFi has moved to Earn", with a `Go to Earn` button. Positions live in Earn.
+- `portfolio-register-banner`: a rotating quantum-resistant account registered on no Bittensor network shows a banner with `Register` under the header. Its recipe is in [Quantum-resistant accounts](./quantum-resistant.md).
 - `portfolio-background-restart`: an open dashboard or popup stays live when Chrome restarts the background: its balances keep updating, and a lock still reaches it.
 
 ## How to get to it (user POV)
