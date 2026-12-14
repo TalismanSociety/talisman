@@ -1,6 +1,6 @@
 import type { IChainConnectorDot } from "@talismn/chain-connectors"
 import { getStorageKeyPrefix, parseMetadataRpc, toHex } from "@talismn/scale"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { fetchRuntimeCallResult } from "../shared"
 import { fixtureHex } from "./__fixtures__"
@@ -22,11 +22,13 @@ const miniMetadata = getMiniMetadata({
 const { builder } = parseMetadataRpc(miniMetadata.data!)
 const enabled = builder.buildStorage("SubtensorModule", "SubnetGammaEnabled")
 const deposits = builder.buildStorage("SubtensorModule", "GammaDeposits")
+const held = builder.buildStorage("SubtensorModule", "GammaBalances")
 
 const ENABLED_PREFIX = getStorageKeyPrefix("SubtensorModule", "SubnetGammaEnabled")
 const DEPOSITS_PREFIX = getStorageKeyPrefix("SubtensorModule", "GammaDeposits")
+const HELD_PREFIX = getStorageKeyPrefix("SubtensorModule", "GammaBalances")
 
-const stubConnector = () => {
+const stubConnector = (heldKeys: string[] = []) => {
   const sent: { method: string; params: unknown[] }[] = []
   const enabledKeys = [enabled.keys.enc(25), enabled.keys.enc(30)]
   const values: Record<string, string> = {
@@ -39,6 +41,7 @@ const stubConnector = () => {
       if (method === "state_getKeysPaged" && params[0] === ENABLED_PREFIX) return enabledKeys
       if (method === "state_getKeysPaged" && params[0] === DEPOSITS_PREFIX)
         return [deposits.keys.enc(25, HOTKEY), deposits.keys.enc(51, HOTKEY)]
+      if (method === "state_getKeysPaged" && params[0] === HELD_PREFIX) return heldKeys
       if (method === "state_queryStorageAt")
         return [
           {
@@ -53,6 +56,25 @@ const stubConnector = () => {
 }
 
 describe("substrate-gamma fetchTokens", () => {
+  beforeEach(() => {
+    vi.mocked(fetchRuntimeCallResult).mockClear()
+  })
+
+  it("keeps a subnet with held credits after minting stops and its last deposit closes", async () => {
+    vi.mocked(fetchRuntimeCallResult).mockResolvedValue([])
+    const { connector } = stubConnector([held.keys.enc(30, HOTKEY), held.keys.enc(51, HOTKEY)])
+
+    const tokens = await fetchTokens({
+      networkId: "bittensor",
+      connector,
+      miniMetadata,
+      tokens: [],
+      cache: {},
+    })
+
+    expect(tokens.map(({ netuid }) => netuid)).toEqual([25, 30, 51])
+  })
+
   it("publishes enabled subnets and subnets holding deposits from one read of each", async () => {
     vi.mocked(fetchRuntimeCallResult).mockResolvedValue([
       {
@@ -111,6 +133,7 @@ describe("substrate-gamma fetchTokens", () => {
     expect(sent.map(({ method, params }) => [method, params[0]])).toEqual([
       ["state_getKeysPaged", ENABLED_PREFIX],
       ["state_getKeysPaged", DEPOSITS_PREFIX],
+      ["state_getKeysPaged", HELD_PREFIX],
       ["state_queryStorageAt", [enabled.keys.enc(25), enabled.keys.enc(30)]],
     ])
     expect(vi.mocked(fetchRuntimeCallResult).mock.calls.map((call) => call.slice(3))).toEqual([

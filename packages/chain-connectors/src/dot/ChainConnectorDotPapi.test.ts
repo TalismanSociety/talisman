@@ -273,7 +273,46 @@ describe("ChainConnectorDotPapi", () => {
     expect(callback).not.toHaveBeenCalled()
   })
 
-  it("rejects subscriptions other than state_subscribeStorage", async () => {
+  it("follows runtime upgrades and checks for missed upgrades across gaps and failed reads", async () => {
+    const fake = createFakeClient()
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce({ specVersion: 498 })
+      .mockResolvedValueOnce({ specVersion: 499 })
+      .mockRejectedValueOnce(failure)
+      .mockResolvedValueOnce({ specVersion: 500 })
+      .mockResolvedValueOnce({ specVersion: 500 })
+    fake.client._request = request
+    const callback = vi.fn()
+    const stop = await new ChainConnectorDotPapi(() => fake.client).subscribe(
+      "bittensor",
+      "state_subscribeRuntimeVersion",
+      "state_runtimeVersion",
+      [],
+      callback
+    )
+    const push = async (height: number, hasNewRuntime = false) => {
+      for (const observer of fake.observers)
+        observer.next([{ hash: `0x${height}`, parent: `0x${height - 1}`, hasNewRuntime }])
+      await vi.advanceTimersByTimeAsync(0)
+    }
+    await push(1)
+    await push(2)
+    await push(3, true)
+    await push(5)
+    await push(6)
+    await push(8)
+    stop("state_unsubscribeRuntimeVersion")
+    expect(fake.observers.size).toBe(0)
+    expect(request.mock.calls.map(([method, params]) => [method, params])).toEqual(
+      [1, 3, 5, 6, 8].map((height) => ["state_getRuntimeVersion", [`0x${height}`]])
+    )
+    expect(callback.mock.calls).toEqual(
+      [498, 499, 500].map((specVersion) => [null, { specVersion }])
+    )
+  })
+
+  it("rejects unsupported subscriptions", async () => {
     const fake = createFakeClient()
     const connector = new ChainConnectorDotPapi(() => fake.client)
 

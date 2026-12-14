@@ -174,11 +174,13 @@ export const fetchGammaSubnets = async ({
   const { builder } = parseMetadataRpcCached(metadataRpc)
   const enabledStorage = builder.buildStorage(PALLET, SUBNET_GAMMA_ENABLED)
   const depositsStorage = builder.buildStorage(PALLET, GAMMA_DEPOSITS)
+  const heldStorage = builder.buildStorage(PALLET, GAMMA_BALANCES)
   const send = (method: string, params: unknown[]) => connector.send(networkId, method, params)
 
-  const [enabledKeys, depositKeys, identities] = await Promise.all([
+  const [enabledKeys, depositKeys, heldKeys, identities] = await Promise.all([
     fetchStorageKeysPaged(send, getStorageKeyPrefix(PALLET, SUBNET_GAMMA_ENABLED)),
     fetchStorageKeysPaged(send, getStorageKeyPrefix(PALLET, GAMMA_DEPOSITS)),
+    fetchStorageKeysPaged(send, getStorageKeyPrefix(PALLET, GAMMA_BALANCES)),
     fetchSubnetIdentities(connector, networkId, metadataRpc),
   ])
   const enabledValues = enabledKeys.length ? await queryStorageAt(send, enabledKeys) : new Map()
@@ -191,6 +193,7 @@ export const fetchGammaSubnets = async ({
       })
       .map((key) => (enabledStorage.keys.dec(key) as [number])[0]),
     ...depositKeys.map((key) => (depositsStorage.keys.dec(key) as [number, string])[0]),
+    ...heldKeys.map((key) => (heldStorage.keys.dec(key) as [number, string])[0]),
   ])
 
   return [...netuids].sort((a, b) => a - b).map((netuid) => ({ netuid, ...identities.get(netuid) }))

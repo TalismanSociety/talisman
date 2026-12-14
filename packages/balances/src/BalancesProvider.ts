@@ -387,11 +387,9 @@ export class BalancesProvider {
           // keep unchanged balances reference-stable across emissions (module decode
           // allocates all-new objects every block), so downstream fingerprint caches and
           // per-item === compares hit instead of re-serializing the whole result set.
-          // dtao ships its own drift classifier (inside its subscribeBalances); everyone
-          // else gets the generic small-amount-drift classifier so continuously-moving
-          // positions (LP shares, yield-bearing tokens) can't re-emit on every poll
+          // dtao classifies drift itself. Gamma changes only emit once, even for small spends.
           stabilizeModuleResults(
-            mod.type === "substrate-dtao"
+            mod.type === "substrate-dtao" || mod.type === "substrate-gamma"
               ? undefined
               : classifySmallAmountDrift(GENERIC_DRIFT_TOLERANCE_BPS)
           ),
