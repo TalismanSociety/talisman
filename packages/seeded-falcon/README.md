@@ -48,9 +48,9 @@ The calls are synchronous. The first call compiles and instantiates the module, 
 The package has two entries, chosen by export condition. Both share the API, the profiles and the input checks:
 
 - The default entry runs the WebAssembly module.
-- The `react-native` entry never loads the module. It has no Falcon backend yet: `isFalconAvailable()` returns `false`, and the other calls throw. A UI uses `isFalconAvailable()` to hide Falcon options.
+- The `react-native` entry never loads the module. It takes its backend from the app: `setFalconBackend(backend)` installs a native build of the crate. Until then `isFalconAvailable()` returns `false` and the other calls throw. A UI uses `isFalconAvailable()` to hide Falcon options.
 
-The three calls that need Rust go through one synchronous backend, `FalconBackend`: `publicKey`, `signDigest` and `verifyDigest`, on raw bytes. The C exports of `rust/src/lib.rs` (`falcon_public_key`, `falcon_sign_digest`, `falcon_verify_digest`, `falcon_alloc`, `falcon_free`) are the contract for every build. To add native signing, compile the same crate for iOS and Android, call those exports from a native module, wrap them in a `FalconBackend`, and use it in `src/index.native.ts` in place of the backend that throws. Callers such as `@talismn/crypto` need no change.
+The three calls that need Rust go through one synchronous backend, `FalconBackend`: `publicKey`, `signDigest` and `verifyDigest`, on raw bytes. The C exports of `rust/src/lib.rs` (`falcon_public_key`, `falcon_sign_digest`, `falcon_verify_digest`, `falcon_alloc`, `falcon_free`) are the contract for every build. To add native signing, compile the same crate for iOS and Android, call those exports from a native module, wrap them in a `FalconBackend`, and pass it to `setFalconBackend` at startup, before anything derives or signs with a Falcon key. Callers such as `@talismn/crypto` need no change.
 
 ## Build the module
 
