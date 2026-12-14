@@ -8,6 +8,7 @@ import { I18nextProvider } from "react-i18next"
 import { describe, expect, it, vi } from "vitest"
 
 import languages from "../public/locales/languages.json"
+import { translationError } from "../scripts/translationChecks"
 import {
   defaultNamespace,
   keySeparator,
@@ -26,20 +27,12 @@ const catalog = (language: string): Record<string, string> =>
     readFileSync(path.resolve(__dirname, "../public/locales", language, "common.json"), "utf8")
   )
 const english = catalog("en")
-const placeholders = (value: string) =>
-  [...value.matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)].map((match) => match[1]).sort()
-// Translated text may wrap naturally instead of retaining an explicit <br/>.
-// Component markers must still be preserved: they carry names, links, and emphasis.
-const componentMarkers = (value: string) =>
-  (value.match(/<\/?[\w]+\s*\/?>/g) ?? []).filter((tag) => !/^<br\s*\/?>$/.test(tag)).sort()
 
 describe.each(Object.keys(languages))("bundled translations (%s)", (language) => {
   it("contains every migrated key with intact interpolation and component markers", () => {
     const translations = catalog(language)
     for (const key of migrationKeys) {
-      expect(translations[key], key).toBeTruthy()
-      expect(placeholders(translations[key]), key).toEqual(placeholders(english[key]))
-      expect(componentMarkers(translations[key]), key).toEqual(componentMarkers(english[key]))
+      expect(translationError(english[key], translations[key]), key).toBeNull()
     }
   })
 

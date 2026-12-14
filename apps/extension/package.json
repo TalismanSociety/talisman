@@ -153,7 +153,7 @@
   "scripts": {
     "postinstall": "mkdir -p ~/.talisman-dev/chrome-data && wxt prepare",
     "chore:update-translations": "pnpm exec i18next-cli extract --config i18next.config.ts",
-    "chore:download-translations": "pnpm tsx scripts/download-translations.ts",
+    "check:translations": "node --import tsx scripts/checkTranslations.ts",
     "chore:codegen:stealthex-swaps": "openapi-typescript https://stealthex.talisman.xyz/docs/openapi.json --export-type --root-types -o src/ui/domains/Swap/swap-modules/stealthex.api.gen.ts",
     "chore:generate-clients:sn45": "pnpm dlx swagger-typescript-api@13.6.2 generate -p https://sn45api.talisman.xyz/openapi.json -o ./src/core/domains/bittensor/sn45 -n Sn45Api.gen.ts --api-class-name Sn45Api",
     "chore:generate-clients:tda": "pnpm dlx swagger-typescript-api@13.6.2 generate -p https://tda.talisman.xyz/openapi.json -o ./src/core/domains/bittensor/tao-data -n TaoDataApi.gen.ts --api-class-name TaoDataApi",

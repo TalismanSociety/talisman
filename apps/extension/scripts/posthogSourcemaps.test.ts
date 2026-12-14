@@ -350,7 +350,6 @@ describe("cliEnv", () => {
         HOME: "/Users/dev",
         PASSWORD: "wallet-password",
         POSTHOG_PERSONAL_API_KEY: "phx_personal",
-        SIMPLE_LOCALIZE_API_KEY: "sl",
         E2E_GANDALF_PRIVATE_KEY: "0xkey",
       } as unknown as NodeJS.ProcessEnv,
       "phx_cli"

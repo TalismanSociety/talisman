@@ -15,8 +15,6 @@ export default defineConfig({
   extract: {
     // Markdown under src contains developer READMEs, not translated UI content.
     input: ["src/**/*.{ts,tsx}"],
-    // Keep the existing staging path consumed by the SimpleLocalize upload in CI.
-    // Downloaded translations in public/locales are managed separately.
     output: ".i18next-parser/locales/{{language}}/{{namespace}}.json",
     defaultNS: defaultNamespace,
     nsSeparator: namespaceSeparator,

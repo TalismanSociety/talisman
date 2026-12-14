@@ -165,15 +165,13 @@ When building UI features, please follow the following spec to ensure they're tr
    )
    ```
 
-1. The wallet loads its translations from `apps/extension/public/locales/`. These files are committed, and only `pnpm chore:download-translations` writes them (it needs `SIMPLE_LOCALIZE_API_KEY`).
+1. Update `common.json` for English and every other language listed in [languages.json](apps/extension/public/locales/languages.json) in the same PR as the copy. The wallet bundles these files directly. Keep placeholders, links and component tags intact. Use the plural forms for each language, for example `_pluralSeparator_few` for Russian. Check for remaining callers before removing an old key.
 
-   - `i18next::translator: missingKey en common <i18n-key>` is expected for a new string. The English text is the key, so the wallet shows it. CI uploads new strings to SimpleLocalize, and the next download adds them to `public/locales/`.
-   - `locales/en/common.json` with `net::ERR_FILE_NOT_FOUND`: a file in `public/locales/` is missing. Restore it with `git checkout -- apps/extension/public/locales`.
+1. Run `pnpm check:translations` to list missing translations and check changed entries against `origin/dev`. Set `TRANSLATIONS_BASE` to compare with another Git revision. Review translations in context as the check cannot judge their meaning.
 
 ### Scripts
 
-- `chore:update-translations` : extracts the i18n strings from the code into `apps/extension/.i18next-parser/locales/`. CI uploads that folder to SimpleLocalize. The wallet does not read it.
-- `chore:download-translations` : downloads the translations from SimpleLocalize into `apps/extension/public/locales/`
+- `chore:update-translations` extracts English strings to `apps/extension/.i18next-parser/locales/` for reference. It leaves the bundled translations untouched.
 
 #### Development
 
