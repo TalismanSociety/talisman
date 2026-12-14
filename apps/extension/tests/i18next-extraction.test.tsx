@@ -74,8 +74,6 @@ describe("translation extraction", () => {
         pluralSeparator,
         resources: {
           en: { common: translations },
-          // A synthetic translated catalog verifies lookup and interpolation in a
-          // secondary language without contacting SimpleLocalize.
           fr: {
             common: {
               ...translations,

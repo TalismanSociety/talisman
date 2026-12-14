@@ -13,10 +13,8 @@ import {
 
 // juicy human-readable names
 export const languages: Record<string, string> = process.env.SUPPORTED_LANGUAGES
-  ? // prod builds (fetched from SimpleLocalize)
-    JSON.parse(process.env.SUPPORTED_LANGUAGES)
-  : // dev builds (just English)
-    i18nLanguages
+  ? JSON.parse(process.env.SUPPORTED_LANGUAGES)
+  : i18nLanguages
 
 const locales = Object.keys(languages)
 
@@ -41,17 +39,7 @@ i18next
     keySeparator: keySeparator as false,
     pluralSeparator: pluralSeparator,
 
-    // supported languages
-    // make sure this is kept in sync with i18nSharedConfig.ts and i18next.config.ts
-    supportedLngs: [
-      // necessary (is the default before LanguageDetector chimes in)
-      "dev",
-
-      // the actual languages
-      // kept in sync with i18nSharedConfig.ts for development
-      // fetched from SimpleLocalize as part of the build process for production builds
-      ...locales,
-    ],
+    supportedLngs: ["dev", ...locales],
     // use natural language 'en' keys as fallback for languages with no
     // translation for a value
     fallbackLng:

@@ -101,6 +101,13 @@ ab() { .claude/skills/verify/bin/ab "$@"; }
 
 Signing: sign only with an account the developer declared as a test account (see [`features/README.md`](features/README.md#test-accounts)). Read the signer in the popup before you click Approve or Sign. Runs from several worktrees share these accounts: two sends from one account on one network at the same time take the same nonce, and one fails. The setup funds one sender (`<sub1>`), so send from one run at a time.
 
+### New or changed wallet text
+
+1. Compare the UI and English catalogue with the PR base. For every new or modified English label, check the wording in every language in [languages.json](../../../apps/extension/public/locales/languages.json), including entries with unchanged keys. Use [translate-wallet](../translate-wallet/SKILL.md) for missing or stale translations in the same PR. Keep an existing translation if it still conveys the intended meaning. Run `pnpm check:translations` for missing entries, placeholders, component tags and plurals. It cannot tell whether a translation still means the right thing.
+2. Aim for a similar **rendered width** to English in either direction. Prefer natural, accurate wording. Never pad a short label or drop important information to make a long one fit. Compare the text in the same control with the same data, including representative counts and long values. Wait for `document.fonts.ready` and measure the text in pixels using the control's actual typography. For example, measure an unconstrained, single-line copy of the label. Character counts and the width of a fixed-size button can both mislead.
+3. For every translation that remains noticeably wider or narrower, switch to that language in **Settings → General → Language** and inspect the affected screen at its narrowest supported width. Check the popup and dashboard wherever the label appears. Look for clipping, overlap, awkward wrapping, excess space, misalignment and displaced controls. If the layout suffers, revise the wording or layout and check again.
+4. Save English and outlier screenshots in `$RUN`. Record the labels, languages checked and any unverified screens in `$RUN/notes.md`. Restore the original language.
+
 ## 4. Evidence
 
 Everything goes in `$RUN` (under `.tmp/`, gitignored). Cleanup keeps it.

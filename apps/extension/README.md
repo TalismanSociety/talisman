@@ -95,7 +95,6 @@ Firefox production builds use a **two-pass Docker build** to ensure reproducibil
 | ------------------- | -------- | ----------------------------------------------- |
 | `POSTHOG_CLI_API_KEY` | Chrome release | PostHog personal API key with only the `error_tracking:write` scope, limited to the project. Uploads the source maps |
 | `POSTHOG_CLI_HOST` | No | PostHog API host. The default is `https://us.posthog.com` |
-| `SIMPLE_LOCALIZE_API_KEY` | Release | Used by `pnpm chore:download-translations` |
 | `BUILD_TYPE`        | Auto     | Set by build scripts (`production` or `canary`) |
 
 Put local values in `apps/extension/.env`. `.env.sample` lists every variable that you can set there, including dev-only and e2e variables. The build scripts set `BUILD_TYPE`.
