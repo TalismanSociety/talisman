@@ -8,6 +8,7 @@ const RESPONSE_TIMEOUT = 30_000
 const FAILURES_BEFORE_FIRST_RESULT = 3
 
 type HexString = `0x${string}`
+type BestBlock = { hash: string; parent?: string; hasNewRuntime?: boolean }
 type StorageChanges = { block: HexString; changes: [HexString, HexString | null][] }
 
 /** The parts of a polkadot-api `PolkadotClient` that the connector uses */
@@ -16,7 +17,7 @@ export type PapiClient = {
   _request: <Reply>(method: string, params: unknown[], abortSignal?: AbortSignal) => Promise<Reply>
   bestBlocks$: {
     subscribe: (observer: {
-      next: (blocks: { hash: string }[]) => void
+      next: (blocks: BestBlock[]) => void
       error: (error: unknown) => void
       complete: () => void
     }) => { unsubscribe: () => void }
@@ -26,8 +27,7 @@ export type PapiClient = {
 /**
  * Runs `@talismn/balances` over a dapp's polkadot-api clients, so the dapp and its balances share one socket per chain.
  *
- * `state_subscribeStorage` is the only subscription balances uses. It is served by querying the keys at each new
- * best block and reporting the values that changed, like the node does. One query runs at a time, for the latest
+ * Storage and runtime subscriptions report changes at the best block. One query runs at a time, for the latest
  * best block. A failed query is retried at the next block, because balances treats a subscription error as final
  * and would stop updating that network. Only when the first three queries fail does the subscription report the error.
  */
@@ -51,12 +51,16 @@ export class ChainConnectorDotPapi implements IChainConnectorDot {
     timeout: number | false = 30_000
   ): Promise<(unsubscribeMethod: string) => void> {
     const client = this.getClient(networkId)
-    if (subscribeMethod !== "state_subscribeStorage")
+    const watchRuntime = subscribeMethod === "state_subscribeRuntimeVersion"
+    if (!watchRuntime && subscribeMethod !== "state_subscribeStorage")
       throw new Error(`ChainConnectorDotPapi does not support ${subscribeMethod}`)
 
+    const method = watchRuntime ? "state_getRuntimeVersion" : "state_queryStorageAt"
     const [keys] = params as [HexString[]]
     const values = new Map<HexString, HexString | null>()
-    let bestBlockHash: string | undefined
+    let bestBlock: BestBlock | undefined
+    let runtimeBlockHash: string | undefined
+    let specVersion: number | undefined
     let queriedBlockHash: string | undefined
     let inFlight: AbortController | undefined
     let delivered = false
@@ -92,24 +96,49 @@ export class ChainConnectorDotPapi implements IChainConnectorDot {
 
     const reportFailure = (error: Error) => {
       if (delivered || ++failures < FAILURES_BEFORE_FIRST_RESULT)
-        return log.warn(
-          `state_queryStorageAt failed on ${networkId}, retrying at the next block`,
-          error
-        )
+        return log.warn(`${method} failed on ${networkId}, retrying at the next block`, error)
       finish(error)
     }
 
     const queryBestBlock = async () => {
-      if (!active || inFlight || !bestBlockHash || bestBlockHash === queriedBlockHash) return
-      const blockHash = bestBlockHash
+      if (!active || inFlight || !bestBlock || bestBlock.hash === queriedBlockHash) return
+      const blockHash = bestBlock.hash
       queriedBlockHash = blockHash
+      if (
+        watchRuntime &&
+        runtimeBlockHash &&
+        bestBlock.parent === runtimeBlockHash &&
+        bestBlock.hasNewRuntime === false
+      ) {
+        runtimeBlockHash = blockHash
+        return
+      }
       const controller = new AbortController()
       inFlight = controller
 
       try {
+        if (watchRuntime) {
+          const runtime = await requestWithTimeout<{ specVersion: number }>(
+            client,
+            method,
+            [blockHash],
+            controller
+          )
+          if (!active) return
+          if (typeof runtime?.specVersion !== "number")
+            throw new Error(`Invalid runtime version on ${networkId}`)
+          runtimeBlockHash = blockHash
+          if (runtime.specVersion !== specVersion) {
+            specVersion = runtime.specVersion
+            delivered = true
+            clearTimeout(staleTimer)
+            callback(null, runtime)
+          }
+          return
+        }
         const [result] = await requestWithTimeout<StorageChanges[]>(
           client,
-          "state_queryStorageAt",
+          method,
           [keys, blockHash],
           controller
         )
@@ -127,7 +156,7 @@ export class ChainConnectorDotPapi implements IChainConnectorDot {
     try {
       subscription = client.bestBlocks$.subscribe({
         next: ([best]) => {
-          bestBlockHash = best?.hash
+          bestBlock = best
           queryBestBlock()
         },
         error: (error) => finish(error as Error),

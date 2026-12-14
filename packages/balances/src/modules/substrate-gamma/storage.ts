@@ -1,15 +1,7 @@
 import type { IChainConnectorDot } from "@talismn/chain-connectors"
 import { isSs58Address } from "@talismn/crypto"
 import { isEqual, uniq } from "lodash-es"
-import {
-  combineLatest,
-  distinctUntilChanged,
-  filter,
-  map,
-  type Observable,
-  shareReplay,
-  switchMap,
-} from "rxjs"
+import { BehaviorSubject, defer, filter, map, type Observable, switchMap } from "rxjs"
 import z from "zod/v4"
 
 import log from "../../log"
@@ -181,31 +173,28 @@ export const readGammaStorage = async (
   return joinStages(stage1, stage2)
 }
 
-/**
- * Subscribes to both stages. The chain pushes every value first, then only the changes. Stage 2
- * is subscribed again only when the funded keys change.
- */
+/** A move between held credits and a deposit must update both amounts in one snapshot. */
 export const watchGammaStorage = (
   connection: Connection,
   pairs: GammaPair[]
-): Observable<GammaStorage> => {
-  const { connector, networkId } = connection
-  const stage1$ = getRpcQueryPack$(connector, networkId, [stage1Query(connection, pairs)]).pipe(
-    map(([stage1]) => stage1),
-    shareReplay({ bufferSize: 1, refCount: true })
-  )
-  const stage2$ = stage1$.pipe(
-    map(({ fundedKeys }) => fundedKeys),
-    distinctUntilChanged(isEqual),
-    switchMap((fundedKeys) =>
-      getRpcQueryPack$(connector, networkId, [stage2Query(connection, pairs, fundedKeys)]).pipe(
-        map(([stage2]) => ({ fundedKeys, ...stage2 }))
-      )
+): Observable<GammaStorage> =>
+  defer(() => {
+    const { connector, networkId } = connection
+    const base = stage1Query(connection, pairs)
+    const fundedKeys$ = new BehaviorSubject<GammaStorage["fundedKeys"]>(
+      new Map(pairs.map(({ netuid, account }) => [gammaSlotId(netuid, account), []]))
     )
-  )
-  return combineLatest([stage1$, stage2$]).pipe(
-    // Until stage 2 follows a changed index, it holds neither the new keys' deposits nor owners.
-    filter(([stage1, stage2]) => isEqual(stage1.fundedKeys, stage2.fundedKeys)),
-    map(([stage1, stage2]) => joinStages(stage1, stage2))
-  )
-}
+    return fundedKeys$.pipe(
+      switchMap((fundedKeys) => {
+        const funded = stage2Query(connection, pairs, fundedKeys)
+        return getRpcQueryPack$(connector, networkId, [recordQuery({ base, funded })]).pipe(
+          filter(([snapshot]) => {
+            if (isEqual(snapshot.base.fundedKeys, fundedKeys)) return true
+            fundedKeys$.next(snapshot.base.fundedKeys)
+            return false
+          }),
+          map(([snapshot]) => joinStages(snapshot.base, snapshot.funded))
+        )
+      })
+    )
+  })

@@ -4,6 +4,7 @@ import {
   type FetchBalanceResults,
   getGammaBorrowed,
   getGammaDeposits,
+  getRawTotalPlanck,
   SubGammaBalanceModule,
 } from "@talismn/balances"
 import type { ChainConnectorDotStub } from "@talismn/chain-connectors"
@@ -19,7 +20,6 @@ const BORROWERS = [
   "5G24oH9LoJkBDuR4Hm7EUWiy2rPrsUSCTzY7fRcmxQNu6R1C",
   "5Cou1EAFXrBYm74AQwE5N6zYWK1ZHrkPdDVYdeKWfKJrrNyD",
 ]
-/** 15 accounts, none with a daily cap above zero: 4 fund gamma, 2 borrow it, 9 hold none */
 const COLDKEYS = [
   "5Fo2v1deBHBzANPFNHf9rCYfGcgSLy8PbPJUg4vwqCN1wzG3",
   /** funds a paused deposit */
@@ -89,14 +89,17 @@ const printBalances = ({ success, errors }: FetchBalanceResults) => {
   log.log(`balances ${success.length}, errors ${errors.length}`)
   for (const balance of success) {
     const deposits = getGammaDeposits(balance)
-    const sum = (list: typeof deposits) => list.reduce((total, { balance }) => total + balance, 0n)
-    const lent = sum(deposits.filter(({ ownership }) => ownership === "lent"))
-    log.log(`  ${balance.address} ${balance.tokenId} total ${sum(deposits)} lent ${lent}`)
+    const lent = deposits
+      .filter(({ ownership }) => ownership === "lent")
+      .reduce((total, { balance }) => total + balance, 0n)
+    log.log(
+      `  ${balance.address} ${balance.tokenId} total ${getRawTotalPlanck(balance)} lent ${lent}`
+    )
     for (const { hotkey, balance: amount, spendable, dailySpendCap, status, ownership } of deposits)
       log.log(
         `    ${hotkey} balance ${amount} spendable ${spendable} cap ${dailySpendCap} ${status} ${ownership}`
       )
-    const held = balance.values?.find(({ type }) => type === "free")
+    const held = balance.values?.find(({ label }) => label === "free")
     if (held) log.log(`    held ${held.amount}`)
     const borrowed = getGammaBorrowed(balance)
     if (borrowed)

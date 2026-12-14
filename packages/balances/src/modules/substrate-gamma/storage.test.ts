@@ -53,6 +53,12 @@ describe("watchGammaStorage", () => {
     expect(chain.takeRequests()).toEqual([
       [
         "state_subscribeStorage",
+        `funded keys 51 ${LENDER}`,
+        `funded keys 51 ${BORROWER}`,
+        `deposit 51 ${LENDER}`,
+        `deposit 51 ${BORROWER}`,
+        `held 51 ${LENDER}`,
+        `held 51 ${BORROWER}`,
         `deposit 51 ${API_KEY}`,
         `owner ${LENDER}`,
         `owner ${BORROWER}`,

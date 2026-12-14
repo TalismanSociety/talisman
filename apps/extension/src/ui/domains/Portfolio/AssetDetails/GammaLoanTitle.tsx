@@ -19,7 +19,7 @@ export const GammaLoanTitle = ({ loan }: { loan: GammaLoan }) => {
 
   return (
     <Tooltip interactive placement="bottom-start">
-      <TooltipTrigger asChild>
+      <TooltipTrigger asChild tabIndex={0}>
         <span className="inline-flex items-center gap-2">
           {loan.direction === "lent" ? t("Lent") : t("Borrowed")}
           <InfoIcon className="shrink-0 font-normal text-[0.85em] text-body-secondary" />

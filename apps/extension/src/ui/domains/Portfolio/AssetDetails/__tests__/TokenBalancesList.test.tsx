@@ -2,7 +2,7 @@ import { Balance, type BalanceJson, Balances } from "@talismn/balances"
 import type { Network, SubGammaToken } from "@talismn/chaindata-provider"
 import { TalismanOrb } from "@talismn/orb"
 import type { TokenRates } from "@talismn/token-rates"
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import BigNumber from "bignumber.js"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -253,6 +253,17 @@ describe.each([
     expect(textOf(await hoverLoan(screen.getByText(byWholeText("Borrowed"))))).toBe(
       `Borrowed from ${OTHER_COLDKEY}`
     )
+  })
+
+  it("shows the lender on keyboard focus", async () => {
+    render(
+      <View tokenId={token.id} balances={toBalances([borrowed(OTHER_COLDKEY, "198130878")])} />
+    )
+
+    const title = await screen.findByText(byWholeText("Borrowed"))
+    expect(title.tabIndex).toBe(0)
+    act(() => title.focus())
+    expect(textOf(await screen.findByRole("tooltip"))).toBe(`Borrowed from ${OTHER_COLDKEY}`)
   })
 
   it("shows a capped loan's daily limit on its Borrowed row", async () => {
