@@ -2,4 +2,4 @@
 "@talismn/balances": patch
 ---
 
-Keep discovering held gamma credits when minting is disabled. Report small changes immediately and update deposits and held balances together.
+Keep gamma credits visible across transfers and small spends. Retry failed storage subscriptions.

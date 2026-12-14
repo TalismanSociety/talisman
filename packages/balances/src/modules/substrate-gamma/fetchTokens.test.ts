@@ -12,6 +12,7 @@ vi.mock("../shared", async (importOriginal) => ({
   fetchRuntimeCallResult: vi.fn(),
 }))
 
+const AT = "0x1234"
 const HOTKEY = "5ExmGpDd1cziNENNaogDUA6RCNUvtp3aGjag53KRGEUokHns"
 
 const miniMetadata = getMiniMetadata({
@@ -38,6 +39,7 @@ const stubConnector = (heldKeys: string[] = []) => {
   const connector = {
     send: async (_networkId: string, method: string, params: unknown[]) => {
       sent.push({ method, params })
+      if (method === "chain_getBlockHash") return AT
       if (method === "state_getKeysPaged" && params[0] === ENABLED_PREFIX) return enabledKeys
       if (method === "state_getKeysPaged" && params[0] === DEPOSITS_PREFIX)
         return [deposits.keys.enc(25, HOTKEY), deposits.keys.enc(51, HOTKEY)]
@@ -45,7 +47,7 @@ const stubConnector = (heldKeys: string[] = []) => {
       if (method === "state_queryStorageAt")
         return [
           {
-            block: "0x00",
+            block: AT,
             changes: (params[0] as string[]).map((key) => [key, values[key] ?? null]),
           },
         ]
@@ -75,7 +77,7 @@ describe("substrate-gamma fetchTokens", () => {
     expect(tokens.map(({ netuid }) => netuid)).toEqual([25, 30, 51])
   })
 
-  it("publishes enabled subnets and subnets holding deposits from one read of each", async () => {
+  it("reads enabled subnets, deposits, held credits and identities at the same block", async () => {
     vi.mocked(fetchRuntimeCallResult).mockResolvedValue([
       {
         netuid: 25,
@@ -130,14 +132,15 @@ describe("substrate-gamma fetchTokens", () => {
         isTransferable: false,
       },
     ])
-    expect(sent.map(({ method, params }) => [method, params[0]])).toEqual([
-      ["state_getKeysPaged", ENABLED_PREFIX],
-      ["state_getKeysPaged", DEPOSITS_PREFIX],
-      ["state_getKeysPaged", HELD_PREFIX],
-      ["state_queryStorageAt", [enabled.keys.enc(25), enabled.keys.enc(30)]],
+    expect(sent.map(({ method, params }) => [method, ...params])).toEqual([
+      ["chain_getBlockHash"],
+      ["state_getKeysPaged", ENABLED_PREFIX, 1000, null, AT],
+      ["state_getKeysPaged", DEPOSITS_PREFIX, 1000, null, AT],
+      ["state_getKeysPaged", HELD_PREFIX, 1000, null, AT],
+      ["state_queryStorageAt", [enabled.keys.enc(25), enabled.keys.enc(30)], AT],
     ])
     expect(vi.mocked(fetchRuntimeCallResult).mock.calls.map((call) => call.slice(3))).toEqual([
-      ["SubnetInfoRuntimeApi", "get_all_dynamic_info", []],
+      ["SubnetInfoRuntimeApi", "get_all_dynamic_info", [], AT],
     ])
   })
 })

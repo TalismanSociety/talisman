@@ -9,7 +9,7 @@ import {
 } from "@talismn/scale"
 import z from "zod/v4"
 
-import { fetchRuntimeCallResult, hasStorageItem } from "../shared"
+import { fetchBestBlockHash, fetchRuntimeCallResult, hasStorageItem } from "../shared"
 import { parseMetadataRpcCached } from "../shared/parseMetadataRpcCached"
 
 export type GammaDeposit = {
@@ -130,7 +130,8 @@ const DynamicInfosSchema = z.array(
 const fetchSubnetIdentities = async (
   connector: IChainConnectorDot,
   networkId: string,
-  metadataRpc: `0x${string}`
+  metadataRpc: `0x${string}`,
+  at: `0x${string}`
 ) => {
   const decoded = await fetchRuntimeCallResult<unknown>(
     connector,
@@ -138,7 +139,8 @@ const fetchSubnetIdentities = async (
     metadataRpc,
     SUBNET_INFO_API,
     ALL_DYNAMIC_INFO,
-    []
+    [],
+    at
   )
   const parsed = DynamicInfosSchema.safeParse(decoded)
   if (!parsed.success)
@@ -177,13 +179,14 @@ export const fetchGammaSubnets = async ({
   const heldStorage = builder.buildStorage(PALLET, GAMMA_BALANCES)
   const send = (method: string, params: unknown[]) => connector.send(networkId, method, params)
 
+  const at = await fetchBestBlockHash(connector, networkId)
   const [enabledKeys, depositKeys, heldKeys, identities] = await Promise.all([
-    fetchStorageKeysPaged(send, getStorageKeyPrefix(PALLET, SUBNET_GAMMA_ENABLED)),
-    fetchStorageKeysPaged(send, getStorageKeyPrefix(PALLET, GAMMA_DEPOSITS)),
-    fetchStorageKeysPaged(send, getStorageKeyPrefix(PALLET, GAMMA_BALANCES)),
-    fetchSubnetIdentities(connector, networkId, metadataRpc),
+    fetchStorageKeysPaged(send, getStorageKeyPrefix(PALLET, SUBNET_GAMMA_ENABLED), { at }),
+    fetchStorageKeysPaged(send, getStorageKeyPrefix(PALLET, GAMMA_DEPOSITS), { at }),
+    fetchStorageKeysPaged(send, getStorageKeyPrefix(PALLET, GAMMA_BALANCES), { at }),
+    fetchSubnetIdentities(connector, networkId, metadataRpc, at),
   ])
-  const enabledValues = enabledKeys.length ? await queryStorageAt(send, enabledKeys) : new Map()
+  const enabledValues = await queryStorageAt(send, enabledKeys, { at })
 
   const netuids = new Set([
     ...enabledKeys

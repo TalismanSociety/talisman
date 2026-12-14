@@ -235,6 +235,26 @@ describe("substrate-gamma subscribeBalances", () => {
     subscription.unsubscribe()
   })
 
+  it("retries when subscribing to a newly funded key fails", async () => {
+    const chain = fakeGammaChain({ held: { [`51:${f1}`]: 10n } })
+    const { emits, subscription } = subscribe(chain)
+    await settle()
+
+    chain.failOn(([method]) => method === "state_subscribeStorage")
+    chain.set({ held: {}, deposits: [{ ...depositOn(apiKey), balance: 10n }] })
+    await settle()
+    expect(emits.at(-1)?.errors).toHaveLength(accounts.length)
+
+    chain.failOn(() => false)
+    await tick()
+    chain.set({ deposits: [{ ...depositOn(apiKey), balance: 9n }] })
+    await settle()
+    subscription.unsubscribe()
+
+    expect(emits.at(-1)?.errors).toEqual([])
+    expect(getRawTotalPlanck(emits.at(-1)!.success.find((b) => b.address === f1)!)).toBe(9n)
+  })
+
   it("preserves the total when held credits move to an existing external key", async () => {
     const chain = fakeGammaChain({ deposits, held: { [`51:${f1}`]: 10n } })
     const { emits, subscription } = subscribe(chain)

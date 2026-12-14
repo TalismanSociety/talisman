@@ -20,7 +20,6 @@ const BORROWERS = [
   "5G24oH9LoJkBDuR4Hm7EUWiy2rPrsUSCTzY7fRcmxQNu6R1C",
   "5Cou1EAFXrBYm74AQwE5N6zYWK1ZHrkPdDVYdeKWfKJrrNyD",
 ]
-/** 15 accounts, none with a daily cap above zero: 4 fund gamma, 2 borrow it, 9 hold none */
 const COLDKEYS = [
   "5Fo2v1deBHBzANPFNHf9rCYfGcgSLy8PbPJUg4vwqCN1wzG3",
   /** funds a paused deposit */
