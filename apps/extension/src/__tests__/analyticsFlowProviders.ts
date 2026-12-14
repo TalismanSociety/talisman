@@ -24,6 +24,7 @@ export const FLOW_PROVIDERS: Readonly<Record<string, ProviderClass>> = {
   BittensorChangeLockTypeWizardProvider: { flow: "staking" },
   BittensorChangeLockHotkeyWizardProvider: { flow: "staking" },
   BittensorSettingsWizardProvider: { flow: "bittensor_settings" },
+  BittensorRegisterWizardProvider: { flow: "bittensor_registration" },
   BondWizardProvider: { flow: "staking" },
   NomPoolWithdrawWizardProvider: { flow: "staking" },
   UnbondWizardProvider: { flow: "staking" },

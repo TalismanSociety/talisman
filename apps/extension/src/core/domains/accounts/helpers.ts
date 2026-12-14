@@ -8,6 +8,7 @@ import {
   type AccountPlatform,
   getAccountPlatformFromAddress,
   isAddressEqual,
+  isBittensorPqCurve,
   type KeypairCurve,
 } from "@talismn/crypto"
 import {
@@ -15,6 +16,7 @@ import {
   getAccountGenesisHash,
   isAccountAddressEthereum,
   isAccountAddressSs58,
+  isAccountBittensorPq,
   isAccountLedgerPolkadotGeneric,
   isAccountPlatformEthereum,
   isAccountPlatformPolkadot,
@@ -22,6 +24,7 @@ import {
 } from "@talismn/keyring"
 
 import type { InjectedAccount } from "../../types/pjsInterop"
+import { isBittensorNetworkId } from "../bittensor/constants"
 import { getEthDerivationPath } from "../ethereum/helpers"
 import { getAccountKeypairType } from "../keyring/getAccountKeypairType"
 import type { AccountsCatalogStore } from "./store.catalog"
@@ -125,20 +128,9 @@ export const getPublicAccounts = (
       getPjsInjectedAccount(x, { includePortalOnlyInfo: !!options.includePortalOnlyInfo })
     )
 
-export const getDefaultCurveForAccountPlatform = (platform: AccountPlatform): KeypairCurve => {
-  switch (platform) {
-    case "ethereum":
-      return "ethereum"
-    case "polkadot":
-      return "sr25519"
-    case "solana":
-      return "solana"
-    default:
-      throw new Error("Unsupported account platform")
-  }
-}
-
 export const getDerivationPathForCurve = (curve: KeypairCurve, accountIndex?: number) => {
+  if (isBittensorPqCurve(curve)) return ""
+
   switch (curve) {
     case "ecdsa":
     case "ed25519":
@@ -174,6 +166,7 @@ const isAccountCompatibleWithDotNetwork = (chain: DotNetwork, account: Account) 
   if (!isAccountPlatformPolkadot(account) && !isAccountPlatformEthereum(account)) return false
   // except ethereum ledger accounts which can't sign substrate payloads
   if (account.type === "ledger-ethereum") return false
+  if (isAccountBittensorPq(account)) return isBittensorNetworkId(chain.id)
 
   // check if account is compatible with chain specifics
   const genesisHash = getAccountGenesisHash(account)
@@ -208,6 +201,17 @@ export const isAccountCompatibleWithNetwork = (network: Network, account: Accoun
 export const isAddressCompatibleWithNetwork = (network: Network, address: string) => {
   const accountPlatform = getAccountPlatformFromAddress(address)
   return isAccountPlatformCompatibleWithNetwork(network, accountPlatform)
+}
+
+export const isKnownAddressCompatibleWithNetwork = (
+  network: Network,
+  address: string,
+  accounts: readonly Account[]
+) => {
+  const account = accounts.find((candidate) => isAddressEqual(candidate.address, address))
+  return account
+    ? isAccountCompatibleWithNetwork(network, account)
+    : isAddressCompatibleWithNetwork(network, address)
 }
 
 const normaliseAccountName = (name: string) => name.trim().toLowerCase()

@@ -26,3 +26,11 @@ const Avatar: FC<{ address: string }> = ({ address }) => {
   return <TalismanOrb seed={address} />
 }
 ```
+
+The orb shows the logo of the address format: Ethereum, Polkadot or Solana. Pass `logo` to show another one, for example on an account that only works on Bittensor:
+
+```tsx
+<TalismanOrb seed={address} logo="bittensor" />
+```
+
+`getTalismanOrbDataUrl(address, logo)` returns the same orb as an SVG data URL.

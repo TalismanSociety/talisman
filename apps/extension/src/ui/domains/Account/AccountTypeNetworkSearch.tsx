@@ -27,10 +27,12 @@ import { useTranslation } from "react-i18next"
 
 const DEFAULT_COMBO_BOX_HEADER_ID = "combobox-header"
 
+export type AccountTypeNetworkSelection = { networkId: string; platform: AccountPlatform }
+
 export function AccountTypeNetworkSearch({
-  setAccountPlatform,
+  onSelect,
 }: {
-  setAccountPlatform: (accountType?: AccountPlatform) => void
+  onSelect: (selection?: AccountTypeNetworkSelection) => void
 }) {
   const { t } = useTranslation()
 
@@ -86,11 +88,11 @@ export function AccountTypeNetworkSearch({
       setSelected(option)
       setSearch("")
 
-      if (!option || option.id === DEFAULT_COMBO_BOX_HEADER_ID) return setAccountPlatform()
+      if (!option || option.id === DEFAULT_COMBO_BOX_HEADER_ID) return onSelect()
 
-      setAccountPlatform(getAccountPlatform(allNetworksMap[option.id]))
+      onSelect({ networkId: option.id, platform: getAccountPlatform(allNetworksMap[option.id]) })
     },
-    [allNetworksMap, setAccountPlatform]
+    [allNetworksMap, onSelect]
   )
 
   const networksWithHeader = useMemo(

@@ -14,7 +14,8 @@ A user copies one of their addresses, or shows it as a QR code, in the format of
 - Popup: `Receive` in the "Total Portfolio" card opens "Select account".
 - Dashboard: `Receive` in the portfolio header, which reads `Copy` for a watched account. With one account selected, the modal opens on that account. From source, not driven: with "All Accounts", it opens on "Select account".
 - From source, not driven: the account's `…` menu → "Copy address", the icon button next to each account in the sidebar, and the icon button with the tooltip "Copy address" in the popup `#/portfolio/tokens` header.
-- From source, not driven: an entry point that names an Ethereum or Solana account copies at once. No modal opens, only the toast.
+- From source, not driven: an entry point that names an Ethereum or Solana account copies at once. No modal opens, only the toast. A rotating quantum-resistant account always opens the modal.
+- A quantum-resistant account lists Bittensor and Bittensor Testnet only, with a warning under the list. Its recipe is in [Quantum-resistant accounts](./quantum-resistant.md).
 
 ## Driving it with agent-browser
 

@@ -9,6 +9,11 @@ const SOLANA_ADDRESS = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"
 const ETH_ADDRESS = "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045"
 // Known Substrate address (Alice)
 const SUBSTRATE_ADDRESS = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY"
+// Alice on Polkadot
+const POLKADOT_ADDRESS = "15oF4uVJwmo4TdGW7VfQxNLavjCXviqxT9S1MgbjMNHr6Sp5"
+const BITCOIN_ADDRESS = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"
+
+const decodeSvg = (url: string) => atob(url.replace("data:image/svg+xml;base64,", ""))
 
 describe("computeTalismanOrb", () => {
   it("returns different output for different seeds", () => {
@@ -30,10 +35,24 @@ describe("computeTalismanOrb", () => {
     expect(result.transform).toMatch(/^rotate\(\d+ 32 32\)$/)
   })
 
-  it("falls back gracefully for invalid addresses", () => {
-    const result = computeTalismanOrb("not-a-real-address")
-    expect(result.platform).toBe("polkadot")
-    expect(result.bgColor1).toBeDefined()
+  it("draws the same orb for an account on every Substrate network", () => {
+    expect(computeTalismanOrb(POLKADOT_ADDRESS)).toEqual(computeTalismanOrb(SUBSTRATE_ADDRESS))
+  })
+
+  it("draws the same orb for an Ethereum address in any letter case", () => {
+    expect(computeTalismanOrb(ETH_ADDRESS.toLowerCase())).toEqual(computeTalismanOrb(ETH_ADDRESS))
+  })
+
+  it("draws no logo for addresses without one", () => {
+    expect(computeTalismanOrb(BITCOIN_ADDRESS).logo).toBeNull()
+    expect(computeTalismanOrb("not-a-real-address").logo).toBeNull()
+  })
+
+  it("keeps the colours when the logo is overridden", () => {
+    const { logo, ...colours } = computeTalismanOrb(SUBSTRATE_ADDRESS, "bittensor")
+    const { logo: _, ...defaultColours } = computeTalismanOrb(SUBSTRATE_ADDRESS)
+    expect(logo).toBe("bittensor")
+    expect(colours).toEqual(defaultColours)
   })
 })
 
@@ -71,6 +90,12 @@ describe("getTalismanOrbDataUrl", () => {
     const svg = atob(url.replace("data:image/svg+xml;base64,", ""))
     expect(svg).toContain('class="orb-type"')
     expect(svg).toContain('cx="16.9926" cy="2.83173"') // polkadot dot grid
+  })
+
+  it("draws the bittensor logo instead of the polkadot one when asked", () => {
+    const svg = decodeSvg(getTalismanOrbDataUrl(SUBSTRATE_ADDRESS, "bittensor"))
+    expect(svg).toContain("M4.20703 1.8877") // bittensor tau path
+    expect(svg).not.toContain('cx="16.9926" cy="2.83173"')
   })
 
   it("includes correct gradient colors from computation", () => {

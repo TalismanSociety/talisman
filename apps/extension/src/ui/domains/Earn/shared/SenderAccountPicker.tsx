@@ -182,7 +182,7 @@ const AccountRow: FC<{
                 <Address address={address} startCharCount={6} endCharCount={6} noTooltip />
               )}
             </div>
-            <AccountTypeIcon type={account.type} className="shrink-0 text-primary" />
+            <AccountTypeIcon account={account} className="shrink-0 text-primary" />
           </div>
           <Address className="text-body-secondary text-xs" address={address} />
         </div>

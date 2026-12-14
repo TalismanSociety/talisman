@@ -1,8 +1,8 @@
-import type { AccountType } from "@core/domains/keyring/exports"
 import type { Balance } from "@talismn/balances"
 import type { Token } from "@talismn/chaindata-provider"
 import { XIcon } from "@talismn/icons"
 import { useFormattedAddress } from "@ui/hooks/useFormattedAddress"
+import { useAccountByAddress } from "@ui/state/accounts"
 import { useSelectedCurrency } from "@ui/state/settings"
 import { cn } from "@ui/util/cn"
 import { useMemo } from "react"
@@ -15,11 +15,13 @@ import { Tokens } from "../Asset/Tokens"
 
 type AccountRowAccount = {
   address: string
-  type?: AccountType
   name?: string
   genesisHash?: `0x${string}` | null
   balance?: Balance | undefined
   total?: number
+  disabledReason?: string
+  subtitle?: string
+  bittensorOnly?: boolean
 }
 
 type AccountRowProps = {
@@ -49,6 +51,7 @@ export const AccountRow = ({
   className,
   onClear,
 }: AccountRowProps) => {
+  const walletAccount = useAccountByAddress(account.address)
   const formattedAddress = useFormattedAddress(account?.address, genesisHash ?? account.genesisHash)
 
   const displayAddress = useMemo(
@@ -72,6 +75,7 @@ export const AccountRow = ({
       <AccountIcon
         address={account.address}
         genesisHash={account.genesisHash}
+        bittensorOnly={account.bittensorOnly}
         className="text-xl!"
       />
       <div className="flex grow items-center justify-between overflow-hidden">
@@ -82,9 +86,15 @@ export const AccountRow = ({
                 <Address address={displayAddress} startCharCount={6} endCharCount={6} noTooltip />
               )}
             </div>
-            <AccountTypeIcon type={account.type} className="text-primary" />
+            <AccountTypeIcon account={walletAccount} className="text-primary" />
           </div>
-          <Address className="text-body-secondary text-xs" address={displayAddress} />
+          {account.disabledReason || account.subtitle ? (
+            <div className="text-body-secondary text-xs">
+              {account.disabledReason ?? account.subtitle}
+            </div>
+          ) : (
+            <Address className="text-body-secondary text-xs" address={displayAddress} />
+          )}
         </div>
         {onClear && (
           // biome-ignore lint/a11y/useSemanticElements: legacy

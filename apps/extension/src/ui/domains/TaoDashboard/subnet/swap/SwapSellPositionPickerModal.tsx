@@ -1,4 +1,4 @@
-import { getAccountGenesisHash, getAccountSignetUrl } from "@core/domains/keyring/exports"
+import { getAccountGenesisHash } from "@core/domains/keyring/exports"
 import { Modal } from "@ui/components/Modal"
 import { ModalDialog } from "@ui/components/ModalDialog"
 import { PopupSizeModalContainer } from "@ui/components/PopupSizeModalContainer"
@@ -149,11 +149,7 @@ const Position: FC<{
               genesisHash={getAccountGenesisHash(account)}
             />
             <div>{account.name}</div>
-            <AccountTypeIcon
-              type={account?.type}
-              className="text-primary"
-              signetUrl={getAccountSignetUrl(account)}
-            />
+            <AccountTypeIcon account={account} className="text-primary" />
           </div>
           <div className="flex items-center gap-2">
             <BittensorConvictionLockIndicator position={position} />

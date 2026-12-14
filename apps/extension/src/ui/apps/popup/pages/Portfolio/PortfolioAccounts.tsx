@@ -3,12 +3,8 @@ import type {
   TreeFolder,
   TreeItem,
 } from "@core/domains/accounts/helpers.catalog"
-import type { Account, AccountType } from "@core/domains/keyring/exports"
-import {
-  getAccountGenesisHash,
-  getAccountSignetUrl,
-  isAccountPortfolio,
-} from "@core/domains/keyring/exports"
+import type { Account } from "@core/domains/keyring/exports"
+import { getAccountGenesisHash, isAccountPortfolio } from "@core/domains/keyring/exports"
 import { bind } from "@react-rxjs/core"
 import { isSs58Address, normalizeAddress } from "@talismn/crypto"
 import {
@@ -72,9 +68,8 @@ type AccountAccountOption = {
   address: string
   total?: number
   genesisHash?: `0x${string}` | null
-  accountType?: AccountType
+  account?: Account
   isPortfolio?: boolean
-  signetUrl?: string
   searchContent: string
 }
 
@@ -120,7 +115,7 @@ const AccountButton: FC<{ option: AccountAccountOption }> = ({ option }) => {
 
   const handleClick = useCallback(() => {
     navigate(`/portfolio/tokens?account=${option.address}`)
-    reportAccountSwitched("account", option.accountType)
+    reportAccountSwitched("account", option.account?.type)
   }, [navigate, option, reportAccountSwitched])
 
   return (
@@ -144,11 +139,7 @@ const AccountButton: FC<{ option: AccountAccountOption }> = ({ option }) => {
         <div className="flex grow flex-col items-start justify-center gap-1 overflow-hidden">
           <div className="flex w-full items-center gap-3 text-base text-body">
             <div className="truncate">{option.name}</div>
-            <AccountTypeIcon
-              className="text-primary"
-              type={option.accountType}
-              signetUrl={option.signetUrl}
-            />
+            <AccountTypeIcon className="text-primary" account={option.account} />
           </div>
           <div className="flex w-full truncate text-left text-body-secondary text-sm">
             <Fiat amount={option.total} isBalance className="group-hover:hidden" />
@@ -385,9 +376,8 @@ export const PortfolioAccounts = () => {
               address: item.address,
               total: balanceTotals[item.address] ?? 0,
               genesisHash: getAccountGenesisHash(account),
-              accountType: account?.type,
+              account,
               isPortfolio: isAccountPortfolio(account),
-              signetUrl: getAccountSignetUrl(account),
               searchContent: getSearchContent(account),
             }
           : {

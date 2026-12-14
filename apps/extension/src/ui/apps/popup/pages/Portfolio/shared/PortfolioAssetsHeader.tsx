@@ -1,5 +1,5 @@
 import type { Account } from "@core/domains/keyring/exports"
-import { getAccountGenesisHash, getAccountSignetUrl } from "@core/domains/keyring/exports"
+import { getAccountGenesisHash } from "@core/domains/keyring/exports"
 import { type Balance, Balances } from "@talismn/balances"
 import { ChevronLeftIcon, CopyIcon, MoreHorizontalIcon, SendIcon } from "@talismn/icons"
 import { ContextMenuTrigger } from "@ui/components/ContextMenu"
@@ -141,11 +141,7 @@ export const PortfolioAssetsHeader = () => {
                     ? folder.name
                     : t("Total Portfolio")}
               </div>
-              <AccountTypeIcon
-                className="text-primary"
-                type={account?.type}
-                signetUrl={getAccountSignetUrl(account)}
-              />
+              <AccountTypeIcon className="text-primary" account={account} />
             </div>
             <div className={cn("truncate", account ? "text-body-secondary" : "")}>
               {account ? (

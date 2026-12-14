@@ -3,7 +3,12 @@ import type { FC } from "react"
 import type { TalismanOrbProps } from "./types"
 import { useTalismanOrb } from "./useTalismanOrb"
 
-export const TalismanOrbRectangle: FC<TalismanOrbProps> = ({ width, height, seed, className }) => {
+export const TalismanOrbRectangle: FC<Omit<TalismanOrbProps, "logo">> = ({
+  width,
+  height,
+  seed,
+  className,
+}) => {
   const { id, bgColor1, bgColor2, transform, glowColor, cx, cy } = useTalismanOrb(seed)
 
   return (

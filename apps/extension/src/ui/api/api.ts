@@ -42,7 +42,19 @@ export const api: MessageTypes = {
   onboardOpen: () => messageService.sendMessage("pri(app.onboardOpen)"),
   popupOpen: (argument?: string) => messageService.sendMessage("pri(app.popupOpen)", argument),
   promptLogin: () => messageService.sendMessage("pri(app.promptLogin)"),
-  allowPhishingSite: (url) => messageService.sendMessage("pri(app.phishing.addException)", { url }),
+  allowPhishingSite: (url, source, remember, exception) =>
+    messageService.sendMessage("pri(app.phishing.addException)", {
+      url,
+      source,
+      remember,
+      exception,
+    }),
+  getPhishingException: (url, source) =>
+    messageService.sendMessage("pri(app.phishing.getException)", { url, source }),
+  removePhishingException: (exception) =>
+    messageService.sendMessage("pri(app.phishing.removeException)", exception),
+  removeAllPhishingExceptions: () =>
+    messageService.sendMessage("pri(app.phishing.removeAllExceptions)"),
 
   // app messages -------------------------------------------------------
   sendFundsOpen: (request) => messageService.sendMessage("pri(app.sendFunds.open)", request),

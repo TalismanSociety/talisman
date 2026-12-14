@@ -1,6 +1,7 @@
 import type { IdenticonType } from "@core/domains/accounts/types"
 import type { Address } from "@core/types/base"
 import { TalismanOrb } from "@talismn/orb"
+import { useIsBittensorPqAccount } from "@ui/state/accounts"
 import { useNetworkByGenesisHash } from "@ui/state/chaindata"
 import { useSetting } from "@ui/state/settings"
 import { cn } from "@ui/util/cn"
@@ -14,6 +15,7 @@ export type AccountIconProps = {
   className?: string
   genesisHash?: `0x${string}` | null
   type?: IdenticonType
+  bittensorOnly?: boolean
 }
 
 const ChainBadge = ({ genesisHash }: { genesisHash: `0x${string}` }) => {
@@ -27,8 +29,16 @@ const ChainBadge = ({ genesisHash }: { genesisHash: `0x${string}` }) => {
   ) : null
 }
 
+const AccountOrb = ({ address, bittensorOnly }: { address: Address; bittensorOnly?: boolean }) => {
+  const isBittensorPq = useIsBittensorPqAccount(address)
+
+  return (
+    <TalismanOrb seed={address} logo={bittensorOnly || isBittensorPq ? "bittensor" : undefined} />
+  )
+}
+
 const AccountIconWithSettings = memo(
-  ({ address, className, genesisHash }: Omit<AccountIconProps, "type">) => {
+  ({ address, className, genesisHash, bittensorOnly }: Omit<AccountIconProps, "type">) => {
     const [identiconType] = useSetting("identiconType")
 
     return (
@@ -36,6 +46,7 @@ const AccountIconWithSettings = memo(
         address={address}
         className={className}
         genesisHash={genesisHash}
+        bittensorOnly={bittensorOnly}
         displayType={identiconType ?? "talisman-orb"}
       />
     )
@@ -47,6 +58,7 @@ const AccountIconBase = memo(
     address,
     className,
     genesisHash,
+    bittensorOnly,
     displayType,
   }: Omit<AccountIconProps, "type"> & { displayType: IdenticonType }) => {
     return (
@@ -54,7 +66,7 @@ const AccountIconBase = memo(
         {displayType === "polkadot-identicon" ? (
           <PolkadotAvatar address={address} className="block! h-[1em] w-[1em]" />
         ) : (
-          <TalismanOrb seed={address} />
+          <AccountOrb address={address} bittensorOnly={bittensorOnly} />
         )}
         {genesisHash ? <ChainBadge genesisHash={genesisHash} /> : null}
       </div>
@@ -62,22 +74,30 @@ const AccountIconBase = memo(
   }
 )
 
-const AccountIconInner: FC<AccountIconProps> = memo(({ address, className, genesisHash, type }) => {
-  if (type) {
+const AccountIconInner: FC<AccountIconProps> = memo(
+  ({ address, className, genesisHash, type, bittensorOnly }) => {
+    if (type) {
+      return (
+        <AccountIconBase
+          address={address}
+          className={className}
+          genesisHash={genesisHash}
+          bittensorOnly={bittensorOnly}
+          displayType={type}
+        />
+      )
+    }
+
     return (
-      <AccountIconBase
+      <AccountIconWithSettings
         address={address}
         className={className}
         genesisHash={genesisHash}
-        displayType={type}
+        bittensorOnly={bittensorOnly}
       />
     )
   }
-
-  return (
-    <AccountIconWithSettings address={address} className={className} genesisHash={genesisHash} />
-  )
-})
+)
 
 const AccountIconFallback: FC<{ className?: string }> = ({ className }) => (
   <div

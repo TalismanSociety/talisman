@@ -1,12 +1,14 @@
 import type { Account } from "@core/domains/keyring/exports"
-import { isAccountAddressEthereum } from "@core/domains/keyring/exports"
+import { isAccountAddressEthereum, isAccountBittensorPq } from "@core/domains/keyring/exports"
 import { InfoIcon } from "@talismn/icons"
 import { Checkbox } from "@ui/components/Checkbox"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/components/Tooltip"
 import { type FC, Fragment, useCallback, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { useUnregisteredRotatingAddresses } from "../Account/BittensorRegistration/useBittensorRegistration"
 import { ConnectAccountToggleButtonRow } from "./ConnectAccountToggleButtonRow"
+import { QuantumResistantConnectDrawer } from "./QuantumResistantConnectDrawer"
 
 const AccountSeparator = () => <div className="mx-6 h-0.5 bg-grey-800"></div>
 
@@ -27,6 +29,71 @@ export const ConnectedAccountsPolkadot: FC<{
     [activeAccounts, enableEvmAccounts]
   )
 
+  const unregisteredAddresses = useUnregisteredRotatingAddresses(
+    useMemo(() => activeAccounts.map(([acc]) => acc), [activeAccounts])
+  )
+
+  const connectedAddresses = useMemo(
+    () => activeAccounts.filter(([, isConnected]) => isConnected).map(([acc]) => acc.address),
+    [activeAccounts]
+  )
+
+  const [pendingQuantumResistantAddresses, setPendingQuantumResistantAddresses] = useState<
+    string[]
+  >([])
+
+  const pendingQuantumResistantAccounts = useMemo(
+    () =>
+      activeAccounts
+        .filter(
+          ([acc, isConnected]) =>
+            !isConnected &&
+            !unregisteredAddresses.has(acc.address) &&
+            pendingQuantumResistantAddresses.includes(acc.address)
+        )
+        .map(([acc]) => acc),
+    [activeAccounts, pendingQuantumResistantAddresses, unregisteredAddresses]
+  )
+
+  const updateAccounts = useCallback(
+    (addresses: string[]) => {
+      const isQuantumResistantAcknowledged = activeAccounts.some(
+        ([acc, isConnected]) => isConnected && isAccountBittensorPq(acc)
+      )
+      const addedQuantumResistantAddresses = isQuantumResistantAcknowledged
+        ? []
+        : activeAccounts
+            .filter(
+              ([acc, isConnected]) =>
+                !isConnected && isAccountBittensorPq(acc) && addresses.includes(acc.address)
+            )
+            .map(([acc]) => acc.address)
+      if (!addedQuantumResistantAddresses.length) return onUpdateAccounts(addresses)
+
+      const otherAddresses = addresses.filter((a) => !addedQuantumResistantAddresses.includes(a))
+      const changesOtherAccounts =
+        otherAddresses.length !== connectedAddresses.length ||
+        otherAddresses.some((a) => !connectedAddresses.includes(a))
+
+      if (changesOtherAccounts) onUpdateAccounts(otherAddresses)
+      setPendingQuantumResistantAddresses(addedQuantumResistantAddresses)
+    },
+    [activeAccounts, connectedAddresses, onUpdateAccounts]
+  )
+
+  const cancelPendingQuantumResistant = useCallback(
+    () => setPendingQuantumResistantAddresses([]),
+    []
+  )
+
+  const confirmPendingQuantumResistant = useCallback(() => {
+    onUpdateAccounts([
+      ...connectedAddresses,
+      ...pendingQuantumResistantAccounts.map((acc) => acc.address),
+    ])
+    setPendingQuantumResistantAddresses([])
+  }, [connectedAddresses, onUpdateAccounts, pendingQuantumResistantAccounts])
+
   const handleAccountToggle = useCallback(
     (address: string) => {
       const isActive = activeAccounts.find(([acc]) => acc.address === address)?.[1] ?? false
@@ -34,9 +101,9 @@ export const ConnectedAccountsPolkadot: FC<{
       const newActive = isActive
         ? otherActive?.filter((a) => a !== address)
         : [...otherActive, address]
-      onUpdateAccounts(newActive)
+      updateAccounts(newActive)
     },
-    [activeAccounts, onUpdateAccounts]
+    [activeAccounts, updateAccounts]
   )
 
   const handleDisconnectAllClick = useCallback(() => {
@@ -44,8 +111,12 @@ export const ConnectedAccountsPolkadot: FC<{
   }, [onUpdateAccounts])
 
   const handleConnectAllClick = useCallback(() => {
-    onUpdateAccounts(displayedAccounts.map(([a]) => a.address))
-  }, [displayedAccounts, onUpdateAccounts])
+    updateAccounts(
+      displayedAccounts
+        .filter(([a, isConnected]) => isConnected || !unregisteredAddresses.has(a.address))
+        .map(([a]) => a.address)
+    )
+  }, [displayedAccounts, updateAccounts, unregisteredAddresses])
 
   const handleToggleEvmAccounts = useCallback(() => {
     setEnableEvmAccounts((enabled) => {
@@ -104,10 +175,20 @@ export const ConnectedAccountsPolkadot: FC<{
           <ConnectAccountToggleButtonRow
             account={acc}
             checked={isConnected}
+            disabledReason={
+              !isConnected && unregisteredAddresses.has(acc.address)
+                ? t("Register on Bittensor first")
+                : undefined
+            }
             onClick={() => handleAccountToggle(acc.address)}
           />
         </Fragment>
       ))}
+      <QuantumResistantConnectDrawer
+        accounts={pendingQuantumResistantAccounts}
+        onCancel={cancelPendingQuantumResistant}
+        onConfirm={confirmPendingQuantumResistant}
+      />
     </>
   )
 }

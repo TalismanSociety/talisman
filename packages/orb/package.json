@@ -21,7 +21,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@talismn/crypto": "workspace:*",
+    "@noble/hashes": "2.4.0",
+    "@scure/base": "2.4.0",
     "blueimp-md5": "2.19.0",
     "color": "5.0.3"
   },

@@ -92,23 +92,31 @@ const NetworkOptionsList: FC<{
   )
 }
 
-const NetworkOptionsModalContent: FC<{
+type NetworkOptionsModalContentProps = {
   options: NetworkOption[]
   selected: NetworkOption | null
+  title?: string
+  withAllNetworks?: boolean
   onChange: (NetworkOption: NetworkOption | null) => void
   onClose?: () => void
-}> = ({ options, selected, onChange, onClose }) => {
+}
+
+const NetworkOptionsModalContent: FC<NetworkOptionsModalContentProps> = ({
+  options,
+  selected,
+  title,
+  withAllNetworks = true,
+  onChange,
+  onClose,
+}) => {
   const { t } = useTranslation()
 
   // freeze order on first render so it doesnt change when selecting an option
-  const [allOptions] = useState<NetworkOption[]>(() => [
-    {
-      id: "ALL_NETWORKS",
-      name: t("All Networks"),
-      networkIds: [],
-    },
-    ...options,
-  ])
+  const [allOptions] = useState<NetworkOption[]>(() =>
+    withAllNetworks
+      ? [{ id: "ALL_NETWORKS", name: t("All Networks"), networkIds: [] }, ...options]
+      : options
+  )
 
   const handleChange = useCallback(
     (option: NetworkOption) => {
@@ -136,7 +144,7 @@ const NetworkOptionsModalContent: FC<{
         <IconButton className={cn("size-12 shrink-0", !IS_POPUP && "invisible")} onClick={onClose}>
           <ChevronLeftIcon />
         </IconButton>
-        <div className="grow text-center text-secondary">{t("Network Filter")}</div>
+        <div className="grow text-center text-secondary">{title ?? t("Network Filter")}</div>
         <IconButton className={cn("size-12 shrink-0", IS_POPUP && "invisible")} onClick={onClose}>
           <XIcon />
         </IconButton>
@@ -155,14 +163,13 @@ const NetworkOptionsModalContent: FC<{
   )
 }
 
-export const NetworkOptionsModal: FC<{
-  isOpen?: boolean
-  options: NetworkOption[]
-  selected: NetworkOption | null
-  containerId?: string
-  onChange: (value: NetworkOption | null) => void
-  onClose: () => void
-}> = ({ isOpen, options, selected, containerId, onChange, onClose }) => {
+export const NetworkOptionsModal: FC<
+  NetworkOptionsModalContentProps & {
+    isOpen?: boolean
+    containerId?: string
+    onClose: () => void
+  }
+> = ({ isOpen, containerId, onClose, ...contentProps }) => {
   return (
     <Modal
       analyticsId="network_options"
@@ -174,12 +181,7 @@ export const NetworkOptionsModal: FC<{
       )}
       containerId={containerId ?? (IS_POPUP ? "main" : undefined)}
     >
-      <NetworkOptionsModalContent
-        options={options}
-        selected={selected}
-        onChange={onChange}
-        onClose={onClose}
-      />
+      <NetworkOptionsModalContent {...contentProps} onClose={onClose} />
     </Modal>
   )
 }

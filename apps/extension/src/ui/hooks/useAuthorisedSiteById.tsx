@@ -7,6 +7,7 @@ import type {
 } from "@core/domains/sitesAuthorised/types"
 import { isAddressEqual } from "@talismn/crypto"
 import { api } from "@ui/api"
+import { useUnregisteredRotatingAddresses } from "@ui/domains/Account/BittensorRegistration/useBittensorRegistration"
 import { useAuthorisedSites } from "@ui/state/authorisedSites"
 import { useCallback, useEffect, useMemo, useState } from "react"
 
@@ -40,6 +41,15 @@ const useAuthorisedSiteById = (id: AuthorizedSiteId, type: ProviderType) => {
         throw new Error("provider type not set")
     }
   }, [sites, id, type, availableAddresses])
+
+  const unregisteredAddresses = useUnregisteredRotatingAddresses(injectableAccounts)
+  const blockedAddresses = useMemo(
+    () =>
+      availableAddresses.filter(
+        (address) => unregisteredAddresses.has(address) && !isAddressIn(connected)(address)
+      ),
+    [availableAddresses, connected, unregisteredAddresses]
+  )
 
   const handleUpdate = useCallback(
     (newAddresses: AuthorizedSiteAddresses | undefined) => {
@@ -85,8 +95,11 @@ const useAuthorisedSiteById = (id: AuthorizedSiteId, type: ProviderType) => {
   )
 
   const toggleAll = useCallback(
-    (on: boolean) => handleUpdate(on ? availableAddresses : []),
-    [availableAddresses, handleUpdate]
+    (on: boolean) =>
+      handleUpdate(
+        on ? availableAddresses.filter((address) => !blockedAddresses.includes(address)) : []
+      ),
+    [availableAddresses, blockedAddresses, handleUpdate]
   )
 
   const forget = useCallback(() => {
@@ -112,6 +125,7 @@ const useAuthorisedSiteById = (id: AuthorizedSiteId, type: ProviderType) => {
     ...sites[id],
     connected,
     availableAddresses,
+    blockedAddresses,
     toggleOne,
     toggleAll,
     forget,

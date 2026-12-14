@@ -1,4 +1,4 @@
-import { getAccountGenesisHash, getAccountSignetUrl } from "@core/domains/keyring/exports"
+import { getAccountGenesisHash } from "@core/domains/keyring/exports"
 import type { Address as TAddress } from "@talismn/balances"
 import { getBlockExplorerUrl, type NetworkId } from "@talismn/chaindata-provider"
 import { encodeAddressSs58, encodeAnyAddress, normalizeAddress } from "@talismn/crypto"
@@ -129,11 +129,7 @@ export const AddressDisplay: FC<AddressDisplayProps> = ({
             genesisHash={getAccountGenesisHash(account)}
           />
           <div className="grow truncate leading-base">{text}</div>
-          <AccountTypeIcon
-            type={account?.type}
-            className="text-primary"
-            signetUrl={getAccountSignetUrl(account)}
-          />
+          <AccountTypeIcon account={account} className="text-primary" />
           {blockExplorerUrl ? (
             <a
               href={blockExplorerUrl}

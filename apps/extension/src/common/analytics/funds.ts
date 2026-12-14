@@ -131,6 +131,7 @@ export const copiedNetworkId = (network: Network | null | undefined): string =>
 
 export const addressFormatOf = (address: string, legacy = false): string => {
   const format = legacy ? "legacy" : "standard"
+  if (address.startsWith("tao_")) return `tao:${format}`
   try {
     return `${detectAddressEncoding(address)}:${format}`
   } catch {

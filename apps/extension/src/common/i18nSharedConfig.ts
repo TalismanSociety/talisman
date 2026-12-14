@@ -1,8 +1,6 @@
 // Shared configuration for runtime translations and i18next-cli extraction.
 
-// The key is the `locale` as passed to i18next.
-// The value is the `human-readable name` as passed to the language settings UI in the wallet.
-// This config is only used for development builds - production builds fetch from SimpleLocalize.
+// English source extraction and runtime fallback when the language list is unavailable.
 export const languages: Record<string, string> = { en: "English" }
 
 // use `common` instead of `translation` as the default namespace

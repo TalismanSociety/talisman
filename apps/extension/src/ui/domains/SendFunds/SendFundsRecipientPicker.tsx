@@ -3,7 +3,8 @@ import {
   isAccountCompatibleWithNetwork,
   isAddressCompatibleWithNetwork,
 } from "@core/domains/accounts/helpers"
-import type { Account, AccountType } from "@core/domains/keyring/exports"
+import { isBittensorNetworkId } from "@core/domains/bittensor/exports"
+import { type Account, type AccountType, isAccountBittensorPq } from "@core/domains/keyring/exports"
 import {
   type DotNetwork,
   getNetworkGenesisHash,
@@ -32,13 +33,16 @@ import { Drawer } from "@ui/components/Drawer"
 import { DrawerContent } from "@ui/components/DrawerContent"
 import { ScrollContainer } from "@ui/components/ScrollContainer"
 import { SearchInput } from "@ui/components/SearchInput"
+import { useUnregisteredRotatingAddresses } from "@ui/domains/Account/BittensorRegistration/useBittensorRegistration"
 import { useOpenClose } from "@ui/hooks/useOpenClose"
 import { useResolveNsName } from "@ui/hooks/useResolveNsName"
 import { useAccounts } from "@ui/state/accounts"
 import { useNetworkById, useToken } from "@ui/state/chaindata"
+import { shortenAddress } from "@ui/util/shortenAddress"
 import { useCallback, useMemo, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { NetworkLogo } from "../Networks/NetworkLogo"
+import { parseReceivingAddress } from "./receivingAddress"
 import { SendFundsAccountsList } from "./SendFundsAccountsList"
 import { useSendFunds } from "./useSendFunds"
 
@@ -170,18 +174,33 @@ export const SendFundsRecipientPicker = () => {
     )
   }, [compatibleRecipients, search])
 
+  const tokenNetworkIds = useMemo(() => (network ? [network.id] : []), [network])
+  const unregisteredAddresses = useUnregisteredRotatingAddresses(
+    compatibleRecipients,
+    tokenNetworkIds
+  )
+
   const groups = useMemo(() => {
-    const groups: Record<RecipientGroup, Account[]> = {
+    const groups: Record<RecipientGroup, (Account & { disabledReason?: string })[]> = {
       own_account: [],
       signet_vault: [],
       watched_account: [],
       contact: [],
     }
     for (const account of matchingAccounts) {
-      groups[RECIPIENT_GROUP_BY_ACCOUNT_TYPE[account.type]].push(account)
+      groups[RECIPIENT_GROUP_BY_ACCOUNT_TYPE[account.type]].push(
+        unregisteredAddresses.has(account.address)
+          ? {
+              ...account,
+              disabledReason: t("Registration required on {{network}}", {
+                network: network?.name ?? "Bittensor",
+              }),
+            }
+          : account
+      )
     }
     return groups
-  }, [matchingAccounts])
+  }, [matchingAccounts, unregisteredAddresses, network, t])
 
   const [nsLookup, { isNsLookup, isNsFetching }] = useResolveNsName(search, {
     ens: isNetworkEth(network),
@@ -198,7 +217,17 @@ export const SendFundsRecipientPicker = () => {
     // => no need to add an entry
     if (matchingAccounts.length) return null
 
-    if (isAddressValid(search) && isAddressCompatibleWithNetwork(network, search)) {
+    const canReceiveOnNetwork = (address: string) =>
+      isAddressValid(address) &&
+      isAddressCompatibleWithNetwork(network, address) &&
+      !allAccounts.some(
+        (account) =>
+          isAccountBittensorPq(account) &&
+          isAddressEqual(account.address, address) &&
+          !isAccountCompatibleWithNetwork(network, account)
+      )
+
+    if (canReceiveOnNetwork(search)) {
       if (network.platform === "polkadot" && isSs58Address(search)) {
         const [, ss58Format] = decodeSs58Address(search)
         return {
@@ -209,17 +238,30 @@ export const SendFundsRecipientPicker = () => {
       return { address: search }
     }
 
-    if (
-      isNsLookup &&
-      nsLookup &&
-      isAddressValid(nsLookup) &&
-      isAddressCompatibleWithNetwork(network, nsLookup)
-    ) {
+    if (isNsLookup && nsLookup && canReceiveOnNetwork(nsLookup)) {
       return { name: search, address: nsLookup }
     }
 
     return null
-  }, [isNsLookup, matchingAccounts.length, network, nsLookup, search])
+  }, [allAccounts, isNsLookup, matchingAccounts.length, network, nsLookup, search])
+
+  const receivingRecipient = useMemo(() => {
+    if (token?.type !== "substrate-native" || !isBittensorNetworkId(network?.id)) return null
+    const recipient = parseReceivingAddress(search.trim())
+    if (!recipient) return null
+    const known = allAccounts.find((account) => isAddressEqual(account.address, recipient.address))
+    return {
+      receivingAddress: recipient.receivingAddress,
+      account: {
+        address: recipient.address,
+        name: known?.name ?? shortenAddress(recipient.receivingAddress, 8, 8),
+        subtitle: t("Receiving address for {{address}}", {
+          address: shortenAddress(recipient.address),
+        }),
+        bittensorOnly: true,
+      },
+    }
+  }, [token?.type, network?.id, search, allAccounts, t])
 
   const handleSelect = useCallback(
     (address: string) => {
@@ -257,11 +299,25 @@ export const SendFundsRecipientPicker = () => {
     [handleSelect, newAddressSource, open, setRecipientSource]
   )
 
+  const handleSelectReceivingAddress = useCallback(() => {
+    if (!receivingRecipient) return
+    setRecipientSource("typed")
+    handleSelect(receivingRecipient.receivingAddress)
+  }, [handleSelect, receivingRecipient, setRecipientSource])
+
   const handleSubmitSearch = useCallback(() => {
+    if (receivingRecipient) return handleSelectReceivingAddress()
     if (!newAddress || newAddress.ss58FormatError) return
     setRecipientSource(newAddressSource)
     set("to", newAddress.address, true)
-  }, [newAddress, newAddressSource, set, setRecipientSource])
+  }, [
+    handleSelectReceivingAddress,
+    newAddress,
+    newAddressSource,
+    receivingRecipient,
+    set,
+    setRecipientSource,
+  ])
 
   return (
     <div className="flex h-full min-h-full w-full flex-col overflow-hidden">
@@ -286,6 +342,15 @@ export const SendFundsRecipientPicker = () => {
           <AddressFormatError chain={network ?? undefined} />
         ) : (
           <>
+            {receivingRecipient && (
+              <SendFundsAccountsList
+                allowZeroBalance
+                accounts={[receivingRecipient.account]}
+                genesisHash={getNetworkGenesisHash(network)}
+                selected={to}
+                onSelect={handleSelectReceivingAddress}
+              />
+            )}
             {newAddress && (
               <SendFundsAccountsList
                 allowZeroBalance

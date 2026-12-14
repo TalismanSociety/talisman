@@ -17,7 +17,7 @@ Check these before you read any history, so the changelog matches what ships:
 - On `dev`, working tree clean, level with `origin/dev` (`git fetch origin dev`, then `git status -sb`). When `dev` is behind, ask before you pull.
 - `pnpm dev` is not running: `lsof -nP -iTCP:8254 -sTCP:LISTEN` prints nothing. A commit while it runs breaks the dev build (see `AGENTS.md`). When it runs, ask the user whether to run `pnpm dev:kill`.
 - Docker answers `docker info`. The Firefox build runs in Docker.
-- `apps/extension/.env` exists. The production build and the translation download read it. The production build uploads source maps with `POSTHOG_CLI_API_KEY` from it, and fails before building when the key is missing or cannot upload.
+- `apps/extension/.env` exists. The production build uploads source maps with `POSTHOG_CLI_API_KEY` from it, and fails before building when the key is missing or cannot upload.
 
 Report every failed check and wait for the user. Do not work around one.
 
@@ -88,7 +88,7 @@ With `X.Y.Z` the approved version:
 1. `git switch -c chore/bump-version-vX.Y.Z`
 2. Set `"version"` to `X.Y.Z` in `apps/extension/package.json`. Only this file: the root `package.json` stays `0.0.0`.
 3. `pnpm install`
-4. `pnpm chore:prepare-release`. It regenerates the API clients and the init data, downloads translations, runs Biome fixes and the typecheck. It can take more than 10 minutes: run it with `run_in_background` and wait for the completion notice. When it fails, show the error and stop. Regenerated clients can break types (3.10.0 needed a fix): fix only with the user's agreement.
+4. `pnpm chore:prepare-release`. It regenerates the API clients and the init data, then runs Biome fixes and the typecheck. It can take more than 10 minutes: run it with `run_in_background` and wait for the completion notice. When it fails, show the error and stop. Regenerated clients can break types (3.10.0 needed a fix): fix only with the user's agreement.
 5. Write `.changeset/init-chaindata-vX-Y-Z.md`:
 
    ```md
@@ -99,7 +99,7 @@ With `X.Y.Z` the approved version:
    generate init data
    ```
 
-6. Show `git status --short`. Expect `apps/extension/package.json`, the changeset, `initChaindata.json`, locale files, and maybe generated clients or `remoteConfig.default.json`. Ask about anything else before you stage it.
+6. Show `git status --short`. Expect `apps/extension/package.json`, the changeset, `initChaindata.json`, and maybe generated clients or `remoteConfig.default.json`. Ask about anything else before you stage it.
 7. `git add -A && git commit -m "🔖 bump version vX.Y.Z"`. The pre-commit hook runs Biome. When it fails, run `pnpm check:fix`, stage, and commit again. Never use `--no-verify`.
 
 ## 5. Build the RC zips

@@ -129,7 +129,7 @@ const selectEmulator = async (page: Page, extensionId: string) => {
   await page.getByRole("option", { name: "Speculos (emulator)" }).click()
   await page.getByRole("button", { name: "Check" }).click()
   await expect(page.getByText("SPECULOS connection successful")).toBeVisible()
-  await page.getByRole("button", { name: "Close" }).click()
+  await page.getByRole("dialog").getByText("Close", { exact: true }).click()
 }
 
 const connectLedgerAccount = async (page: Page, extensionId: string, app: DeviceApp) => {

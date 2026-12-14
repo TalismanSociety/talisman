@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next"
 import { TokensAndFiat } from "../../Asset/TokensAndFiat"
 import { EthFeeSelect } from "../../Ethereum/GasSettings/EthFeeSelect"
 import { NetworkLogo } from "../../Networks/NetworkLogo"
+import { RegistrationDepositRow } from "../RegistrationDeposit"
 import { SendFundsFeeTooltip } from "../SendFundsFeeTooltip"
 import { useSendFunds } from "../useSendFunds"
 import { Container } from "./Container"
@@ -79,6 +80,7 @@ export const FeesSummary = () => {
     <Container className={cn("space-y-4 px-8 py-4", isLoading && !estimatedFee && "animate-pulse")}>
       <NetworkRow />
       <EvmFeeSettingsRow />
+      <RegistrationDepositRow />
       <div className="flex w-full items-center justify-between gap-4">
         <div className="whitespace-nowrap">
           {t("Estimated Fee")} <SendFundsFeeTooltip />

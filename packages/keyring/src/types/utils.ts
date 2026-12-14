@@ -1,13 +1,16 @@
 import {
+  type BittensorPqCurve,
   detectAddressEncoding,
   getAccountPlatformFromAddress,
   getAccountPlatformFromCurve,
+  getBittensorPqCurve,
   isBitcoinAddress,
+  isBittensorPqCurve,
   isEthereumAddress,
   isSolanaAddress,
 } from "@talismn/crypto"
 
-import type { Account, AccountLedgerPolkadot, AccountType } from "./account"
+import type { Account, AccountKeypair, AccountLedgerPolkadot, AccountType } from "./account"
 
 export type AccountOfType<Type extends AccountType> = Extract<Account, { type: Type }>
 
@@ -176,6 +179,24 @@ export const isAccountLedgerPolkadotLegacy = (
 ): account is AccountLedgerPolkadot & { genesisHash: `0x${string}` } => {
   return isAccountOfType(account, "ledger-polkadot") && !!account.genesisHash
 }
+
+export const isAccountBittensorPq = (
+  account: Account | null | undefined
+): account is AccountKeypair & { curve: BittensorPqCurve } =>
+  isAccountOfType(account, "keypair") && isBittensorPqCurve(account.curve)
+
+export const isAccountBittensorPqRotating = (
+  account: Account | null | undefined
+): account is AccountKeypair & {
+  curve: BittensorPqCurve
+  pqDescriptor: `0x${string}`
+} =>
+  isAccountOfType(account, "keypair") &&
+  getBittensorPqCurve(account.curve)?.mode === "rotating" &&
+  !!account.pqDescriptor
+
+export const getAccountBittensorPqProfile = (account: Account | null | undefined) =>
+  isAccountOfType(account, "keypair") ? (getBittensorPqCurve(account.curve)?.profile ?? null) : null
 
 type AccountBitcoin = Extract<Account, { type: (typeof ACCOUNT_TYPES_BITCOIN)[number] }>
 export const isAccountBitcoin = (

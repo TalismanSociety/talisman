@@ -86,6 +86,7 @@ export const useSwapContextProvider = ({ stateInit, isOpen = false }: SwapProvid
     toAddress,
     setFromAddress,
     setToAddress,
+    toRegistrationCheck,
     resetFromAddressManuallySet,
     setFromAddressManuallySet,
   } = useSwapAddresses({
@@ -313,6 +314,7 @@ export const useSwapContextProvider = ({ stateInit, isOpen = false }: SwapProvid
     setFromAddress,
     toAddress,
     setToAddress,
+    toRegistrationCheck,
     selectedProtocol,
     selectedSubProtocol,
     quoteSorting,

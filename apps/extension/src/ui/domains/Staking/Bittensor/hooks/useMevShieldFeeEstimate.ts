@@ -1,14 +1,11 @@
 import type { SignerPayloadJSON } from "@core/types/pjsInterop"
-import type { ScaleApi } from "@talismn/sapi"
+import { type ScaleApi, toPjsHex } from "@talismn/sapi"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { useGetFeeEstimate } from "@ui/domains/Staking/shared/useGetFeeEstimate"
 
 // MEV Shield encryption overhead:
 // 16 (keyHash) + 2 (kemLen) + 1088 (kemCt) + 24 (nonce) + 16 (AEAD tag)
 const MEV_SHIELD_ENCRYPTION_OVERHEAD = 1146
-
-// Approximate overhead for a signed extrinsic (version, address, signature, era, nonce, tip, mode)
-const SIGNED_EXTRINSIC_OVERHEAD = 110
 
 /**
  * The outer MEV Shield wrapper transaction (`MevShield.submit_encrypted`) of an inner payload,
@@ -20,9 +17,10 @@ const getMevShieldOuterPayload = async (
   address: string,
   innerPayload: SignerPayloadJSON
 ) => {
-  const innerMethodBytes = (innerPayload.method.length - 2) / 2
+  // the wallet signs the inner transaction at the next nonce, behind the outer one
+  const signedInnerPayload = { ...innerPayload, nonce: toPjsHex(BigInt(innerPayload.nonce) + 1n) }
   const ciphertextSize =
-    MEV_SHIELD_ENCRYPTION_OVERHEAD + innerMethodBytes + SIGNED_EXTRINSIC_OVERHEAD
+    MEV_SHIELD_ENCRYPTION_OVERHEAD + (await sapi.getSignedTransactionLength(signedInnerPayload))
 
   const { payload } = await sapi.getExtrinsicPayload(
     "MevShield",
@@ -52,7 +50,13 @@ export const useMevShieldFeeEstimate = ({
   enabled: boolean
 }) => {
   const { data: outerPayload } = useQuery({
-    queryKey: ["mevShieldOuterPayload", sapi?.id, address, innerFeeEstimatePayload?.method],
+    queryKey: [
+      "mevShieldOuterPayload",
+      sapi?.id,
+      address,
+      innerFeeEstimatePayload?.method,
+      innerFeeEstimatePayload?.nonce,
+    ],
     queryFn: () =>
       sapi && address && innerFeeEstimatePayload
         ? getMevShieldOuterPayload(sapi, address, innerFeeEstimatePayload)

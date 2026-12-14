@@ -14,6 +14,7 @@ import { getScaleApi, type ScaleApi } from "@talismn/sapi"
 import { api } from "@ui/api"
 import { getSeekDiscountTier, readSeekStaked } from "@ui/domains/Staking/Seek/utils/seekDiscount"
 import { getCanonicalTransaction } from "@ui/domains/Transactions/getCanonicalTransaction"
+import { getWalletSapiConnector } from "@ui/hooks/sapi/getWalletSapiConnector"
 import { accounts$, getAccountsByCategory$ } from "@ui/state/accounts"
 import { getBalances$ } from "@ui/state/balances"
 import {
@@ -56,7 +57,7 @@ const createSubstrateApi = async (networkId: NetworkId): Promise<ScaleApi> => {
   if (!metadataRpc) throw new Error("Missing metadata")
 
   return getScaleApi(
-    { chainId: network.id, send: (...args) => api.subSend(network.id, ...args) },
+    getWalletSapiConnector(network.id),
     metadataRpc as `0x${string}`,
     nativeToken,
     network.hasCheckMetadataHash,

@@ -2,12 +2,15 @@
 export type * from "@talismn/keyring"
 
 export {
+  getAccountBittensorPqProfile,
   getAccountGenesisHash,
   getAccountSignetUrl,
   isAccountAddressEthereum,
   isAccountAddressSs58,
   /** @knipignore */
   isAccountBitcoin,
+  isAccountBittensorPq,
+  isAccountBittensorPqRotating,
   isAccountInTypes,
   isAccountLedgerPolkadotGeneric,
   isAccountLedgerPolkadotLegacy,

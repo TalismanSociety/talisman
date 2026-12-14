@@ -1,4 +1,4 @@
-import { getAccountGenesisHash, getAccountSignetUrl } from "@core/domains/keyring/exports"
+import { getAccountGenesisHash } from "@core/domains/keyring/exports"
 import { AccountIcon } from "@ui/domains/Account/AccountIcon"
 import { AccountTypeIcon } from "@ui/domains/Account/AccountTypeIcon"
 import { useAccountByAddress } from "@ui/state/accounts"
@@ -25,11 +25,7 @@ export const PortfolioAccount = ({
       <div className="max-w-lg overflow-hidden text-ellipsis whitespace-nowrap">
         {account.name ?? t("Unknown")}
       </div>
-      <AccountTypeIcon
-        className="text-primary"
-        type={account?.type}
-        signetUrl={getAccountSignetUrl(account)}
-      />
+      <AccountTypeIcon className="text-primary" account={account} />
     </div>
   )
 }

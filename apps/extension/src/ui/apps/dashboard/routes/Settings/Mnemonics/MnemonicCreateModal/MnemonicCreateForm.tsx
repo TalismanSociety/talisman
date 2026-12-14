@@ -4,6 +4,7 @@ import { Checkbox } from "@ui/components/Checkbox"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/components/Tooltip"
 import { Mnemonic } from "@ui/domains/Mnemonic/Mnemonic"
 import { MnemonicWordCountSwitch } from "@ui/domains/Mnemonic/MnemonicWordCountSwitch"
+import { cn } from "@ui/util/cn"
 import { useCallback, useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -12,8 +13,15 @@ import { MnemonicCreateModalDialog } from "./Dialog"
 
 const MnemonicFormInner = () => {
   const { t } = useTranslation()
-  const { mnemonic, setConfirmed, wordsCount, setWordsCount, setStage, complete } =
-    useMnemonicCreateModal()
+  const {
+    mnemonic,
+    setConfirmed,
+    wordsCount,
+    isWordsCountFixed,
+    setWordsCount,
+    setStage,
+    complete,
+  } = useMnemonicCreateModal()
   const [canConfirm, setCanConfirm] = useState(false)
 
   const handleContinueClick = useCallback(() => {
@@ -27,20 +35,22 @@ const MnemonicFormInner = () => {
 
   return (
     <div className="flex grow flex-col gap-16">
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-end gap-4 py-4 text-sm">
-          <MnemonicWordCountSwitch value={wordsCount} onChange={setWordsCount} />{" "}
-          <Tooltip placement="bottom-end">
-            <TooltipTrigger className="hover:text-body">
-              <InfoIcon className="inline text-body-secondary" />
-            </TooltipTrigger>
-            <TooltipContent>
-              {t(
-                "The 12-word phrase is easier to remember, while the 24-word phrase offers higher entropy and is more resistant to brute force attacks."
-              )}
-            </TooltipContent>
-          </Tooltip>
-        </div>
+      <div className={cn("flex flex-col gap-4", isWordsCountFixed && "pt-8")}>
+        {!isWordsCountFixed && (
+          <div className="flex items-center justify-end gap-4 py-4 text-sm">
+            <MnemonicWordCountSwitch value={wordsCount} onChange={setWordsCount} />{" "}
+            <Tooltip placement="bottom-end">
+              <TooltipTrigger className="hover:text-body">
+                <InfoIcon className="inline text-body-secondary" />
+              </TooltipTrigger>
+              <TooltipContent>
+                {t(
+                  "The 12-word phrase is easier to remember, while the 24-word phrase offers higher entropy and is more resistant to brute force attacks."
+                )}
+              </TooltipContent>
+            </Tooltip>
+          </div>
+        )}
         <Mnemonic mnemonic={mnemonic} onReveal={handleMnemonicRevealed} />
       </div>
 

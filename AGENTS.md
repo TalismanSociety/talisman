@@ -13,6 +13,7 @@ Talisman wallet monorepo (pnpm). `apps/extension` is the browser extension (WXT 
 CI runs these on every PR. Run `pnpm verify` before you push. It runs all of them in CI order; Biome checks only the files your commits change since `origin/dev`.
 
 - Lint and format: `pnpm biome check --error-on-warnings --changed --since=origin/dev --no-errors-on-unmatched`. CI checks changed files only and fails on warnings; `pnpm check` does not. `pnpm check:fix` applies fixes.
+- Wallet translations: `pnpm check:translations`.
 - Types: `pnpm typecheck`.
 - Unit tests: `pnpm test [path]`, from the repo root. For a fast loop, `pnpm vitest related --run <files>` runs only the tests that import `<files>`.
 - Unused code and dependencies: `pnpm knip`. Dependencies are hoisted, so an import of a package that is missing from its workspace's `package.json` works locally. Knip fails CI on it. To keep an unused export on purpose, tag it `/** @knipignore <reason> */`. Add to `ignoreIssues` in `knip.ts` only for generated or spec-defined files.
@@ -31,7 +32,7 @@ A `biome-ignore` comment must give the reason for this case. "legacy" is not a r
 
 ## Conventions
 
-- Workspace packages resolve from source (`@talismn/source` export condition, WXT and vitest aliases). Dev, typecheck and tests never need a package build.
+- TypeScript and Vitest resolve workspace packages through the `@talismn/source` export condition. Re-export `packageConfig` from `vitest.shared.mts` in new package test configs. WXT uses source aliases. Dev, typecheck and tests never need a package build.
 - A change to any file under `packages/<name>/` needs a changeset in the same PR, else CI fails. Add `.changeset/<slug>.md` with the package name, the bump level and a one-line summary. `apps/extension` has no changesets.
 - Polkadot SDK chains: use `polkadot-api` (papi) with `@talismn/sapi` and `@talismn/scale`. The repo has no `@polkadot/api`. Chain descriptors live in `.papi/`; `pnpm papi` regenerates them.
 - Chain scripts: put them in `.tmp/` and run them from the repo root. Use `createClient(getWsProvider(url))` (`polkadot-api`, `polkadot-api/ws`) and `client.getUnsafeApi()`. Give papi codecs `Uint8Array.from(buf)`, never a Node `Buffer`: the codecs ignore `byteOffset`, so a pooled `Buffer` decodes the wrong bytes without an error.
@@ -40,7 +41,7 @@ A `biome-ignore` comment must give the reason for this case. "legacy" is not a r
 - Error messages: `getErrorMessage(err, fallback?)` from `@talismn/util`, never `(err as Error).message`.
 - Forms: `@tanstack/react-form` with `zod`. react-hook-form and yup are legacy: do not add them to new code.
 - Spelling: Australian English (authorise, colour, initialise, favourite) in names, comments, docs and new UI text. External names keep their source spelling: CSS `color`, HTTP `Authorization`, EIP-1193 `Unauthorized`, viem `authorizationList`. US-spelled names like `AuthorizedSite` are legacy.
-- UI text: `t("Plain English sentence")`. The English text is the translation key. `public/locales/` is downloaded from SimpleLocalize by `pnpm chore:download-translations`, so change the English source string only.
+- UI text: use literal English keys such as `t("Plain English sentence")`. For new or changed wallet text, follow [translate-wallet](.claude/skills/translate-wallet/SKILL.md) to delegate translations in context. Check every supported language, update translations in the same PR and verify the rendered labels.
 - Generated code (`*.gen.ts`, not linted or formatted): change the generator input, then regenerate.
   - OpenAPI clients `Sn45Api.gen.ts`, `TaoDataApi.gen.ts`, `RemoteConfigApi.gen.ts`: `pnpm chore:generate-clients`.
   - `stealthex.api.gen.ts`: `pnpm --filter extension chore:codegen:stealthex-swaps`.

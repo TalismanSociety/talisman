@@ -1,6 +1,7 @@
 import { type RecipientSource, SEND_ENTRIES, type SendEntry } from "@common/analytics/funds"
 import type { Address } from "@core/types/base"
 import type { TokenId } from "@talismn/chaindata-provider"
+import { parseReceivingAddress } from "@ui/domains/SendFunds/receivingAddress"
 import { useTokensMap } from "@ui/state/chaindata"
 import { provideContext } from "@ui/util/provideContext"
 import { useCallback, useMemo, useState } from "react"
@@ -33,10 +34,10 @@ const useSendFundsWizardProvider = () => {
     searchParams.has("to") ? "prefilled" : "unknown"
   )
 
-  const { from, to, tokenId, tokenIds, amount, allowReap, sendMax } = useMemo(
+  const { from, rawTo, tokenId, tokenIds, amount, allowReap, sendMax } = useMemo(
     () => ({
       from: searchParams.get("from") ?? undefined,
-      to: searchParams.get("to") ?? undefined,
+      rawTo: searchParams.get("to") ?? undefined,
       tokenId: searchParams.get("tokenId") ?? undefined,
       tokenIds: searchParams.getAll("tokenIds"),
       amount: searchParams.get("amount") ?? undefined,
@@ -45,6 +46,8 @@ const useSendFundsWizardProvider = () => {
     }),
     [searchParams]
   )
+  const receivingRecipient = useMemo(() => parseReceivingAddress(rawTo), [rawTo])
+  const to = receivingRecipient?.address ?? rawTo
 
   const set = useCallback(
     <T extends keyof SendFundsWizardParams>(
@@ -138,6 +141,7 @@ const useSendFundsWizardProvider = () => {
     entry,
     from,
     to,
+    receivingRecipient,
     tokenId,
     tokenIds,
     amount,

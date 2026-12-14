@@ -4,6 +4,7 @@ import type { SignerPayloadJSON } from "@core/domains/signing/types"
 import { MultiAddress } from "@polkadot-api/descriptors"
 import { getScaleApi, type ScaleApi } from "@talismn/sapi"
 import { api } from "@ui/api"
+import { getWalletSapiConnector } from "@ui/hooks/sapi/getWalletSapiConnector"
 import { getNetworksMapById$, getToken$ } from "@ui/state/chaindata"
 import BigNumber from "bignumber.js"
 import { firstValueFrom } from "rxjs"
@@ -36,10 +37,7 @@ export async function estimateSubstrateDepositFee(
     if (!metadataRpc) return null
 
     const sapi = getScaleApi(
-      {
-        chainId: network.id,
-        send: (...args) => api.subSend(network.id, ...args),
-      },
+      getWalletSapiConnector(network.id),
       metadataRpc as `0x${string}`,
       nativeToken,
       network.hasCheckMetadataHash,

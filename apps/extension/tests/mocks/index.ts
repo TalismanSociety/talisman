@@ -4,7 +4,7 @@ import { vi } from "vitest"
 import { mockedApi } from "./api"
 
 // prevent chaindata-provider from trying to connect to the network
-vi.mock("@talismn/chaindata-provider/src/state/net")
+vi.mock("../../../../packages/chaindata-provider/src/state/net")
 
 vi.mock("bcryptjs", async () => {
   const actual = await vi.importActual<typeof import("bcryptjs")>("bcryptjs")

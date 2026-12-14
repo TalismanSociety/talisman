@@ -74,6 +74,14 @@ describe("addressFormatOf", () => {
     )
     expect(addressFormatOf("not an address")).toBe("unknown:standard")
   })
+
+  it("reads a Bittensor receiving address as tao", () => {
+    expect(
+      addressFormatOf(
+        "tao_AgZ-iNtppu5APX-yMm_rCQWW7JkkQL-qK4fsPbg-eAoY2Z472y7fC8p6nxGYBtAMa9grFbWPgCNRngOvbQbIYIE5O2HMT0nBML8"
+      )
+    ).toBe("tao:standard")
+  })
 })
 
 describe("tokenSymbolForAnalytics", () => {

@@ -1,4 +1,4 @@
-import { getAccountGenesisHash, getAccountSignetUrl } from "@core/domains/keyring/exports"
+import { getAccountGenesisHash } from "@core/domains/keyring/exports"
 import { BalanceFormatter } from "@talismn/balances"
 import { isAddressEqual } from "@talismn/crypto"
 import { ScrollContainer } from "@ui/components/ScrollContainer"
@@ -135,11 +135,7 @@ const Candidate: FC<{
               genesisHash={getAccountGenesisHash(account)}
             />
             <div className="truncate">{account.name}</div>
-            <AccountTypeIcon
-              type={account?.type}
-              className="text-primary"
-              signetUrl={getAccountSignetUrl(account)}
-            />
+            <AccountTypeIcon account={account} className="text-primary" />
           </div>
           <div>
             <Tokens

@@ -1,0 +1,64 @@
+import {
+  addressFromPublicKey,
+  decodeReceivingAddress,
+  hex,
+  type ReceivingAddress,
+} from "@talismn/crypto"
+import { getBittensorPqRegistrationDescriptor } from "@ui/domains/Account/BittensorRegistration/registerTx"
+
+export type ReceivingRecipient = {
+  receivingAddress: string
+  address: string
+  kind: ReceivingAddress["kind"]
+  descriptor: Uint8Array
+}
+
+export const parseReceivingAddress = (
+  value: string | null | undefined
+): ReceivingRecipient | null => {
+  if (!value) return null
+  try {
+    const { kind, descriptor, accountId } = decodeReceivingAddress(value)
+    return {
+      receivingAddress: value,
+      address: addressFromPublicKey(accountId, "ss58"),
+      kind,
+      descriptor,
+    }
+  } catch {
+    return null
+  }
+}
+
+const HASHED_SCHEMES: Record<number, string> = { 1: "Sr25519", 3: "Ed25519" }
+
+export const getRegistrationDescriptor = ({ kind, descriptor }: ReceivingRecipient) =>
+  kind === "hashed"
+    ? {
+        type: "Classical",
+        value: {
+          version: descriptor[0],
+          scheme: { type: HASHED_SCHEMES[descriptor[1] ?? 0] },
+          initial_commitment: `0x${hex.encode(descriptor.subarray(2))}`,
+        },
+      }
+    : getBittensorPqRegistrationDescriptor(descriptor)
+
+export const isSameDescriptor = (
+  stored: {
+    version?: number
+    algorithm?: number
+    scheme?: { type?: string }
+    initial_commitment?: string
+  },
+  recipient: ReceivingRecipient
+) => {
+  const { value } = getRegistrationDescriptor(recipient)
+  return (
+    stored.version === value.version &&
+    stored.initial_commitment?.toLowerCase() === value.initial_commitment &&
+    ("algorithm" in value
+      ? stored.algorithm === value.algorithm
+      : stored.scheme?.type === value.scheme.type)
+  )
+}

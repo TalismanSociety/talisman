@@ -1,7 +1,7 @@
 import { log } from "@common/log"
 import {
   isAccountCompatibleWithNetwork,
-  isAddressCompatibleWithNetwork,
+  isKnownAddressCompatibleWithNetwork,
 } from "@core/domains/accounts/helpers"
 import {
   isAccountAddressEthereum,
@@ -11,6 +11,10 @@ import {
   isAccountPlatformSolana,
 } from "@core/domains/keyring/exports"
 import { isAddressEqual } from "@talismn/crypto"
+import {
+  useBittensorRegistrationCheck,
+  useUnregisteredRotatingAddresses,
+} from "@ui/domains/Account/BittensorRegistration/useBittensorRegistration"
 import { useAccounts } from "@ui/state/accounts"
 import { useBalances } from "@ui/state/balances"
 import { useNetworkById, useToken } from "@ui/state/chaindata"
@@ -47,6 +51,36 @@ export function useSwapAddresses({
   const toNetwork = useNetworkById(toToken?.networkId)
   const fromPlatform = fromToken?.platform ?? null
   const toPlatform = toToken?.platform ?? null
+
+  const toNetworkIds = useMemo(() => (toNetwork ? [toNetwork.id] : []), [toNetwork])
+  const toNetworkAccounts = useMemo(
+    () =>
+      toNetwork
+        ? ownedAccounts.filter((account) => isAccountCompatibleWithNetwork(toNetwork, account))
+        : [],
+    [ownedAccounts, toNetwork]
+  )
+  const unregisteredOnToNetwork = useUnregisteredRotatingAddresses(toNetworkAccounts, toNetworkIds)
+  const isUnregisteredOnToNetwork = useCallback(
+    (address: string) =>
+      [...unregisteredOnToNetwork].some((unregistered) => isAddressEqual(unregistered, address)),
+    [unregisteredOnToNetwork]
+  )
+  const toAccount = useMemo(
+    () =>
+      toAddress
+        ? toNetworkAccounts.find((account) => isAddressEqual(account.address, toAddress))
+        : null,
+    [toNetworkAccounts, toAddress]
+  )
+  const toCheck = useBittensorRegistrationCheck(toAccount, toNetwork?.id)
+  const isToUnregisteredUnconfirmed =
+    toCheck.registration === "unregistered" && (toCheck.isCachedAnswer || toCheck.hasCheckFailed)
+  const toRegistration = isToUnregisteredUnconfirmed ? "unknown" : toCheck.registration
+  const toRegistrationCheck = useMemo(
+    () => ({ registration: toRegistration, hasCheckFailed: toCheck.hasCheckFailed }),
+    [toRegistration, toCheck.hasCheckFailed]
+  )
 
   // Track whether the user has explicitly picked an account via the account picker.
   // When true, auto-selection is suppressed to respect the user's choice.
@@ -118,11 +152,11 @@ export function useSwapAddresses({
   // Handles manually-set addresses that the auto-select effect skips.
   useEffect(() => {
     if (!fromAddress || !fromNetwork) return
-    if (!isAddressCompatibleWithNetwork(fromNetwork, fromAddress)) {
+    if (!isKnownAddressCompatibleWithNetwork(fromNetwork, fromAddress, allAccounts)) {
       fromAddressManuallySet.current = false
       setFromAddress(null)
     }
-  }, [fromAddress, fromNetwork, setFromAddress])
+  }, [allAccounts, fromAddress, fromNetwork, setFromAddress])
 
   // ─── Auto-set to address when toTokenId changes ────────────────────
   useEffect(() => {
@@ -133,26 +167,37 @@ export function useSwapAddresses({
     // Keeping this for now because no bug found, but it's smelly
     switch (toPlatform) {
       case "ethereum": {
-        if (toAddress && (!toNetwork || isAddressCompatibleWithNetwork(toNetwork, toAddress)))
+        if (
+          toAddress &&
+          (!toNetwork || isKnownAddressCompatibleWithNetwork(toNetwork, toAddress, allAccounts))
+        )
           return
 
         if (!isAccountPlatformEthereum(fromAccount)) return setToAddress(null)
         return setToAddress(fromAddress)
       }
       case "polkadot": {
-        if (toAddress && (!toNetwork || isAddressCompatibleWithNetwork(toNetwork, toAddress)))
+        if (
+          toAddress &&
+          (!toNetwork || isKnownAddressCompatibleWithNetwork(toNetwork, toAddress, allAccounts)) &&
+          toRegistration !== "unregistered"
+        )
           return
 
         if (
           !isAccountPlatformPolkadot(fromAccount) ||
-          (toNetwork && !isAccountCompatibleWithNetwork(toNetwork, fromAccount))
+          (toNetwork && !isAccountCompatibleWithNetwork(toNetwork, fromAccount)) ||
+          isUnregisteredOnToNetwork(fromAccount.address)
         )
           return setToAddress(null)
 
         return setToAddress(fromAddress)
       }
       case "solana": {
-        if (toAddress && (!toNetwork || isAddressCompatibleWithNetwork(toNetwork, toAddress)))
+        if (
+          toAddress &&
+          (!toNetwork || isKnownAddressCompatibleWithNetwork(toNetwork, toAddress, allAccounts))
+        )
           return
 
         if (!isAccountPlatformSolana(fromAccount)) return setToAddress(null)
@@ -163,7 +208,18 @@ export function useSwapAddresses({
         return setToAddress(null)
       }
     }
-  }, [fromAccount, fromAddress, setToAddress, toTokenId, toPlatform, toAddress, toNetwork])
+  }, [
+    allAccounts,
+    fromAccount,
+    fromAddress,
+    setToAddress,
+    toTokenId,
+    toPlatform,
+    toAddress,
+    toNetwork,
+    toRegistration,
+    isUnregisteredOnToNetwork,
+  ])
 
   // ─── Callbacks for FromToAccountSelector ──────────────────────────
 
@@ -193,6 +249,7 @@ export function useSwapAddresses({
     fromSubstrateAccount,
     fromSolanaAccount,
     fromAccount,
+    toRegistrationCheck,
     resetFromAddressManuallySet,
     setFromAddressManuallySet: setFromAddressManuallySetCb,
   }

@@ -1,6 +1,6 @@
 import { activeNetworksStore, isNetworkActive } from "@core/domains/chaindata/store.activeNetworks"
 import type { Network } from "@talismn/chaindata-provider"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { settleTransitions } from "../../../../../../tests/settleTransitions"
 
@@ -115,8 +115,7 @@ describe("NetworksList bulk actions", () => {
     })
 
     await click(screen.getByRole("button", { name: "Reset" }))
-    const [, confirmReset] = screen.getAllByRole("button", { name: "Reset" })
-    await click(confirmReset)
+    await click(within(screen.getByRole("dialog")).getByRole("button", { name: "Reset" }))
 
     await vi.waitFor(async () =>
       expect(await activeNetworksStore.get()).toEqual({ "other-platform": true })

@@ -10,8 +10,9 @@ import { FormFieldInputText } from "@ui/components/FormFieldInputText"
 import { notify, notifyUpdate } from "@ui/components/Notifications"
 import { Toggle } from "@ui/components/Toggle"
 import type { AccountAddPageProps } from "@ui/domains/Account/AccountAdd/types"
-import { AccountPlatformSelector } from "@ui/domains/Account/AccountPlatformSelector"
+import { AccountKindSelector } from "@ui/domains/Account/AccountKindSelector"
 import { AddressFieldNsBadge } from "@ui/domains/Account/AddressFieldNsBadge"
+import { type AccountKind, getDefaultAccountKind } from "@ui/domains/Account/accountKinds"
 import { flows } from "@ui/hooks/analytics/flows"
 import { useResolveNsName } from "@ui/hooks/useResolveNsName"
 import { useAccounts } from "@ui/state/accounts"
@@ -153,6 +154,11 @@ export const AccountAddWatchedForm = ({ onSuccess }: AccountAddPageProps) => {
     [setValue, trigger]
   )
 
+  const handleKindChange = useCallback(
+    ({ platform }: AccountKind) => handlePlatformChange(platform),
+    [handlePlatformChange]
+  )
+
   const hasSetFocus = useRef(false)
   useEffect(() => {
     if (platform && !hasSetFocus.current) {
@@ -170,7 +176,10 @@ export const AccountAddWatchedForm = ({ onSuccess }: AccountAddPageProps) => {
     <form onSubmit={handleSubmit(submit)}>
       <div className="flex flex-col gap-16">
         {!defaultPlatform && (
-          <AccountPlatformSelector defaultValue={platform} onChange={handlePlatformChange} />
+          <AccountKindSelector
+            defaultValue={getDefaultAccountKind(platform)}
+            onChange={handleKindChange}
+          />
         )}
 
         <div className={cn("transition-opacity", platform ? "opacity-100" : "opacity-0")}>

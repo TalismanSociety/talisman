@@ -1,8 +1,8 @@
-import type { AccountType } from "@core/domains/keyring/exports"
 import type { Balance } from "@talismn/balances"
 import type { Token } from "@talismn/chaindata-provider"
 import { CheckCircleIcon } from "@talismn/icons"
 import { useFormattedAddress } from "@ui/hooks/useFormattedAddress"
+import { useAccountByAddress } from "@ui/state/accounts"
 import { useBalances } from "@ui/state/balances"
 import { useToken } from "@ui/state/chaindata"
 import { useSelectedCurrency } from "@ui/state/settings"
@@ -18,7 +18,6 @@ import { Tokens } from "../../Asset/Tokens"
 
 export type NomPoolBondAccount = {
   address: string
-  type?: AccountType
   name?: string
   genesisHash?: `0x${string}` | null
   balance?: Balance
@@ -73,6 +72,7 @@ const AccountRow: FC<AccountRowProps> = ({
   token,
   disabled,
 }) => {
+  const walletAccount = useAccountByAddress(account.address)
   const formattedAddress = useFormattedAddress(
     account?.address,
     genesisHash ?? account?.genesisHash
@@ -108,7 +108,7 @@ const AccountRow: FC<AccountRowProps> = ({
                 <Address address={displayAddress} startCharCount={6} endCharCount={6} noTooltip />
               )}
             </div>
-            <AccountTypeIcon type={account.type} className="text-primary" />
+            <AccountTypeIcon account={walletAccount} className="text-primary" />
           </div>
           <Address className="text-body-secondary text-xs" address={displayAddress} />
         </div>

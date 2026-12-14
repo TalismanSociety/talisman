@@ -227,7 +227,7 @@ const AccountButtonRow: FC<{
         <div className="flex grow flex-col space-y-2 overflow-hidden">
           <div className="flex items-center gap-2 overflow-hidden">
             <div className="truncate">{account.name}</div>
-            <AccountTypeIcon type={account.type} className="shrink-0 text-primary" />
+            <AccountTypeIcon account={account} className="shrink-0 text-primary" />
           </div>
           <Address
             className="text-body-secondary text-xs"

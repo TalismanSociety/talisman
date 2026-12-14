@@ -1,8 +1,11 @@
 import { addressFormatOf, copiedNetworkId, type ReceiveEntry } from "@common/analytics/funds"
+import { isAccountCompatibleWithNetwork } from "@core/domains/accounts/helpers"
+import { isAccountBittensorPqRotating } from "@core/domains/keyring/exports"
 import type { Network } from "@talismn/chaindata-provider"
 import { detectAddressEncoding, encodeAnyAddress, normalizeAddress } from "@talismn/crypto"
 import { track } from "@ui/api/track"
 import { createGlobalOpenClose } from "@ui/hooks/createGlobalOpenClose"
+import { useAccountsMap } from "@ui/state/accounts"
 import { useNetworksMapById } from "@ui/state/chaindata"
 import { copyAddress } from "@ui/util/copyAddress"
 import { useCallback } from "react"
@@ -28,12 +31,21 @@ const copyShortcut = async (
 export const useCopyAddressModal = () => {
   const { open: innerOpen, close, isOpen, args } = useCopyAddressOpenClose()
   const chainsMap = useNetworksMapById({ platform: "polkadot" })
+  const accountsMap = useAccountsMap()
   const inputs = args ?? {}
 
   const open = useCallback(
-    (opts: CopyAddressOpenInputs) => {
+    (requested: CopyAddressOpenInputs) => {
+      const account = requested.address ? accountsMap[normalizeAddress(requested.address)] : null
+      const network = requested.networkId ? chainsMap[requested.networkId] : null
+      const opts =
+        account && network && !isAccountCompatibleWithNetwork(network, account)
+          ? { ...requested, networkId: undefined }
+          : requested
+      const mustCheckRegistration = isAccountBittensorPqRotating(account)
+
       // skip wizard if we have all information we need, unless qr is explicitely requested
-      if (opts.address && !opts.qr) {
+      if (opts.address && !opts.qr && !mustCheckRegistration) {
         const onQrClick =
           opts.qr !== false ? () => open({ ...opts, entry: "copy_toast", qr: true }) : undefined
 
@@ -68,7 +80,7 @@ export const useCopyAddressModal = () => {
       // display the wizard
       innerOpen(opts)
     },
-    [chainsMap, innerOpen]
+    [accountsMap, chainsMap, innerOpen]
   )
 
   return {

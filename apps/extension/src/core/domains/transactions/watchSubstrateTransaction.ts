@@ -17,7 +17,7 @@ import { reportError } from "../analytics/errorReporting"
 import { settingsStore } from "../app/store.settings"
 import { getMetadataDef } from "../metadata/getMetadataDef"
 import { getMetadataRpcFromDef } from "../metadata/helpers"
-import { assemblePjsTransaction } from "../signing/signPjsPayload"
+import { getSignedExtrinsicHash } from "../signing/signPjsPayload"
 import type { TalismanMetadataDef } from "../substrate/types"
 import {
   addSubstrateTransaction,
@@ -319,7 +319,7 @@ const watchExtrinsicStatus = async (
 export const watchSubstrateTransaction = async (
   chain: DotNetwork,
   payload: SignerPayloadJSON,
-  signature: HexString,
+  signedTransaction: HexString | Uint8Array,
   options: WatchTransactionOptions = {}
 ) => {
   const { siteUrl, notifications, txInfo } = options
@@ -344,7 +344,9 @@ export const watchSubstrateTransaction = async (
     const decodeSystemEvents: DecodeSystemEvents = (scaleHex) =>
       eventsCodec.dec(scaleHex) as SystemEventRecord[]
 
-    const { hash } = assemblePjsTransaction(metadataRpc, payload, signature)
+    const hash = getSignedExtrinsicHash(
+      typeof signedTransaction === "string" ? hexToU8a(signedTransaction) : signedTransaction
+    )
 
     await addSubstrateTransaction(chain.id, hash, payload, { siteUrl, txInfo })
 

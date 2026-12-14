@@ -152,7 +152,7 @@ const ReviewButton = () => {
 
 export const SendFundsAmountForm = () => {
   const { t } = useTranslation()
-  const { from, to, goto, tokenId } = useSendFundsWizard()
+  const { from, to, receivingRecipient, goto, tokenId } = useSendFundsWizard()
   const genesisHash = useGenesisHashFromTokenId(tokenId)
 
   const handleGotoClick = useCallback(
@@ -192,6 +192,7 @@ export const SendFundsAmountForm = () => {
               className="max-w-65!"
               address={to}
               genesisHash={genesisHash}
+              bittensorOnly={!!receivingRecipient}
               onClick={handleGotoClick("to")}
             />
             <AddContact tokenGenesisHash={genesisHash ?? undefined} />

@@ -10,7 +10,7 @@ A user buys a token with a fiat currency, or sells one for fiat, through Coinbas
 
 ## How to get to it (user POV)
 
-- Dashboard: `Buy/Sell` in the portfolio header. It is disabled when the selected account is a watched account.
+- Dashboard: `Buy/Sell` in the portfolio header. It is disabled when the selected account is not one you own, such as a watched account.
 - Popup: `More` → `Buy/Sell`. The modal opens over the popup page, which keeps its hash.
 - From source, not driven: `Buy Crypto` on the page of a token the selection holds none of, and `Buy` on the portfolio's `Fund your account` card.
 - From source: every entry point hides when the `BUY_CRYPTO` feature flag is off. It is on by default.

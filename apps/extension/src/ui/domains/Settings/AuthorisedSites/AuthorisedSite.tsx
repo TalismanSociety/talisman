@@ -56,7 +56,7 @@ export const AuthorisedSite: FC<{
   provider: ProviderType
 }> = ({ id, provider }) => {
   const { t } = useTranslation()
-  const { origin, connected, availableAddresses, toggleAll, toggleOne, forget } =
+  const { origin, connected, availableAddresses, blockedAddresses, toggleAll, toggleOne, forget } =
     useAuthorisedSiteById(id, provider)
   const [showForget, setShowForget] = useState(false)
   const hideForget = useCallback(() => setShowForget(false), [])
@@ -113,6 +113,9 @@ export const AuthorisedSite: FC<{
               key={address}
               address={address}
               isConnected={connected.includes(address)}
+              disabledReason={
+                blockedAddresses.includes(address) ? t("Register on Bittensor first") : undefined
+              }
               onChange={() => toggleOne(address)}
             />
           ))}
