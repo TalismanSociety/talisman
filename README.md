@@ -167,7 +167,7 @@ When building UI features, please follow the following spec to ensure they're tr
 
 1. Update `common.json` for English and every other language listed in [languages.json](apps/extension/public/locales/languages.json) in the same PR as the copy. The wallet bundles these files directly. Keep placeholders, links and component tags intact. Use the plural forms for each language, for example `_pluralSeparator_few` for Russian. Check for remaining callers before removing an old key.
 
-1. Run `pnpm check:translations` to list missing translations and check changed entries against `origin/dev`. Set `TRANSLATIONS_BASE` to compare with another Git revision. Review the meaning in every language. Aim for a similar display width to English and [check noticeably longer or shorter labels on screen](.claude/skills/verify/SKILL.md#new-or-changed-wallet-text).
+1. Run `pnpm check:translations` to list missing translations and check changes since your branch diverged from `origin/dev`. Set `TRANSLATIONS_BASE` to compare with another Git revision. Review the meaning in every language. Aim for a similar display width to English and [check noticeably longer or shorter labels on screen](.claude/skills/verify/SKILL.md#new-or-changed-wallet-text).
 
 ### Scripts
 

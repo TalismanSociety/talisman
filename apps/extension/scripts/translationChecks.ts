@@ -11,12 +11,12 @@ const placeholders = (value: string) =>
 const componentMarkers = (value: string) => {
   const stack: string[] = []
   const markers: string[] = []
-  for (const [tag, closing, name, selfClosing] of value.matchAll(/<(\/?)([\w-]+)\s*(\/?)>/g)) {
+  for (const [tag, closing, name] of value.matchAll(/<(\/?)([\w-]+)(?:\s+[^<>]*?)?\/?>/g)) {
     if (name === "br") continue
     if (closing) {
       if (stack.pop() !== name) return null
-    } else if (!selfClosing) stack.push(name)
-    markers.push(tag.replaceAll(/\s/g, ""))
+    } else if (!tag.endsWith("/>") && value.includes(`</${name}>`)) stack.push(name)
+    markers.push(tag.replace(/\s+\/>$/, "/>"))
   }
   return stack.length ? null : markers.sort()
 }

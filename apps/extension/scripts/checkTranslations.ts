@@ -33,7 +33,9 @@ const snapshot = async (root: string, output: string) => {
 }
 
 const main = async () => {
-  const base = process.env.TRANSLATIONS_BASE || "origin/dev"
+  const base =
+    process.env.TRANSLATIONS_BASE ||
+    execFileSync("git", ["merge-base", "HEAD", "origin/dev"], { encoding: "utf8" }).trim()
   const directory = mkdtempSync(join(tmpdir(), "wallet-translations-"))
   try {
     const archive = join(directory, "base.tar")

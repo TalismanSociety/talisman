@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { checkTranslations } from "./translationChecks"
+import { checkTranslations, translationError } from "./translationChecks"
 
 const text = "Send <Link>{{amount}}</Link> to {{name}}"
 const translated = "À {{name}}, envoyer <Link>{{amount}}</Link>"
@@ -17,6 +17,15 @@ const updated = (fr: string) => ({
 })
 
 describe("wallet translation changes", () => {
+  it("preserves link attributes and literal angle-bracket placeholders", () => {
+    const en = 'Read <a href="/docs">the guide</a> for <address>'
+    const fr = 'Voir <a href="/docs">le guide</a> pour <address>'
+    expect(translationError(en, fr)).toBeNull()
+    expect(translationError(en, fr.replace("/docs", "/other"))).toBe("incorrect component tags")
+    expect(translationError(en, fr.replace("<address>", ""))).toBe("incorrect component tags")
+    expect(translationError(en, fr.replace("</a>", ""))).toBe("incorrect component tags")
+  })
+
   it("requires new source text even when no catalogue was edited", () => {
     expect(checkTranslations(base, { ...base, source: updated(translated).source })).toEqual([
       `en: missing or empty translation: ${text}`,
