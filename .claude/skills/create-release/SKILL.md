@@ -99,7 +99,7 @@ With `X.Y.Z` the approved version:
    generate init data
    ```
 
-6. Show `git status --short`. Expect `apps/extension/package.json`, the changeset, `initChaindata.json`, locale files, and maybe generated clients or `remoteConfig.default.json`. Ask about anything else before you stage it.
+6. Show `git status --short`. Expect `apps/extension/package.json`, the changeset, `initChaindata.json`, and maybe generated clients or `remoteConfig.default.json`. Ask about anything else before you stage it.
 7. `git add -A && git commit -m "🔖 bump version vX.Y.Z"`. The pre-commit hook runs Biome. When it fails, run `pnpm check:fix`, stage, and commit again. Never use `--no-verify`.
 
 ## 5. Build the RC zips

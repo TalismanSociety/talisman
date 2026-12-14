@@ -62,7 +62,7 @@ jobs:
           pnpm biome check --error-on-warnings -- "${CHANGED_FILES[@]}"
       - name: Check wallet translations
         env:
-          TRANSLATIONS_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          TRANSLATIONS_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
         run: pnpm check:translations
       - name: Knip (unused code/deps)
         run: pnpm knip
