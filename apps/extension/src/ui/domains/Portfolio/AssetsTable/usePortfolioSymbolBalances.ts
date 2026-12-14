@@ -3,6 +3,7 @@ import { type Balance, Balances } from "@talismn/balances"
 import type { TokenRateCurrency } from "@talismn/token-rates"
 import { getSettingValue$, selectedCurrency$ } from "@ui/state/settings"
 import { combineLatest, map } from "rxjs"
+
 import { holdsGammaBorrowed } from "../holdsGammaBorrowed"
 import { portfolioDisplayBalances$ } from "../useDisplayBalances"
 import { isDust } from "./isDust"
