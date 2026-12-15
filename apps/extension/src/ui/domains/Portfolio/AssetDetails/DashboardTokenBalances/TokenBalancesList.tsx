@@ -46,6 +46,7 @@ export const TokenBalancesList = ({
   const network = useNetworkById(chainOrNetworkId)
 
   if (!token) return null
+  const isGamma = token.type === "substrate-gamma"
 
   return (
     <div className="mb-8">
@@ -100,12 +101,12 @@ export const TokenBalancesList = ({
         </div>
         <div>
           <AssetBalanceCellValue
-            locked
+            locked={!isGamma}
             render={summary.lockedTokens.gt(0)}
             tokens={summary.lockedTokens}
             fiat={summary.lockedFiat}
             symbol={symbol}
-            tooltip={t("Total Locked Balance")}
+            tooltip={isGamma ? t("Deposited") : t("Total Locked Balance")}
             balancesStatus={status}
             className={cn(status.status === "fetching" && "animate-pulse transition-opacity")}
           />
@@ -118,7 +119,7 @@ export const TokenBalancesList = ({
             tokens={summary.availableTokens}
             fiat={summary.availableFiat}
             symbol={symbol}
-            tooltip={t("Total Available Balance")}
+            tooltip={isGamma ? t("Unallocated") : t("Total Available Balance")}
             balancesStatus={status}
             className={cn(status.status === "fetching" && "animate-pulse transition-opacity")}
           />

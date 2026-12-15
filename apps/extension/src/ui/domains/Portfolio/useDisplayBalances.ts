@@ -25,6 +25,7 @@ import {
 } from "@ui/state/portfolio"
 import { useMemo } from "react"
 import { combineLatest, map } from "rxjs"
+import { holdsGammaBorrowed } from "./holdsGammaBorrowed"
 
 const DEFAULT_PORTFOLIO_TOKENS_SUBSTRATE = [
   subNativeTokenId("polkadot-asset-hub"),
@@ -45,7 +46,7 @@ const safeNormalizeAddress = (address: string): string | null => {
 }
 
 // TODO: default tokens should be controlled from chaindata
-const shouldDisplayBalance = (
+export const shouldDisplayBalance = (
   accounts: Account[] | undefined,
   networksById: Record<NetworkId, Network>,
   balances: Balances
@@ -83,7 +84,8 @@ const shouldDisplayBalance = (
 
     // locked-only balances have a zero total but must be displayed
     // (eg dtao conviction locks, reported on the subnet's base token)
-    const hasNonZeroBalance = balance.total.planck > 0 || balance.locked.planck > 0n
+    const hasNonZeroBalance =
+      balance.total.planck > 0 || balance.locked.planck > 0n || holdsGammaBorrowed(balance)
     if (hasNonZeroBalance) return true
 
     // only show DEFAULT_TOKENS if account has no balance

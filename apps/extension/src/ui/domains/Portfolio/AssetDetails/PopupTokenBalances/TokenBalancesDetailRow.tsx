@@ -8,6 +8,8 @@ import { cn } from "@ui/util/cn"
 
 import { StaleBalancesIcon } from "../../StaleBalancesIcon"
 import { ConvictionLockHotkeyTag } from "../ConvictionLockHotkeyTag"
+import { GammaPositionTitle } from "../GammaPositionTitle"
+import { GammaSpendLimit } from "../GammaSpendLimit"
 import { PortfolioAccount } from "../PortfolioAccount"
 import type { BalanceDetailRow } from "../useTokenBalances"
 import { LockedExtra } from "./LockedExtra"
@@ -35,9 +37,30 @@ export const TokenBalancesDetailRow = ({
       )}
     >
       <div className="flex grow flex-col justify-center gap-2 overflow-hidden">
-        <div className="flex h-10 w-full items-center gap-2 font-bold text-white">
-          <div className="shrink-0 truncate capitalize">{row.title}</div>
+        <div
+          className={cn(
+            "flex w-full items-center font-bold text-white",
+            row.gammaPosition ? "min-h-10 flex-wrap gap-x-2" : "h-10 gap-2"
+          )}
+        >
+          <div className={cn("truncate capitalize", row.gammaPosition ? "max-w-full" : "shrink-0")}>
+            {row.gammaPosition ? (
+              <GammaPositionTitle
+                position={row.gammaPosition}
+                title={row.title}
+                spendLimit={row.spendLimit}
+                symbol={symbol}
+              />
+            ) : (
+              row.title
+            )}
+          </div>
           {row.lockHotkey && <ConvictionLockHotkeyTag hotkey={row.lockHotkey} />}
+          {row.spendLimit && (
+            <div className="truncate font-normal text-body-secondary text-xs">
+              <GammaSpendLimit limit={row.spendLimit} symbol={symbol} />
+            </div>
+          )}
           {!!row.locked && tokenId && row.meta && (
             <LockedExtra
               tokenId={tokenId}
@@ -75,11 +98,11 @@ export const TokenBalancesDetailRow = ({
         <div
           className={cn(
             "flex h-10 items-center gap-2 font-bold",
-            row.locked ? "text-body-secondary" : "text-white"
+            row.locked && !row.gammaPosition ? "text-body-secondary" : "text-white"
           )}
         >
           <Tokens amount={row.tokens} symbol={symbol} isBalance />
-          {row.locked ? <LockIcon className="lock shrink-0" /> : null}
+          {row.locked && !row.gammaPosition ? <LockIcon className="lock shrink-0" /> : null}
           {status.status === "stale" ? (
             <StaleBalancesIcon className="shrink-0" staleChains={status.staleChains} />
           ) : null}

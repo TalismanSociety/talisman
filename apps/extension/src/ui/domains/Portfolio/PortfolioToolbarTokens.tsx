@@ -24,6 +24,7 @@ import { t } from "i18next"
 import { useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { NetworkLogo } from "../Networks/NetworkLogo"
+import { holdsGammaBorrowed } from "./holdsGammaBorrowed"
 import { NetworkOptionsModal } from "./NetworkOptionsModal"
 import { PortfolioToolbarButton } from "./PortfolioToolbarButton"
 
@@ -35,7 +36,9 @@ const NetworkFilterButton = () => {
 
   const networkOptions = useMemo<NetworkOption[]>(() => {
     const networkIds = new Set(
-      allBalances.each.filter((b) => !!b.total.planck).map((b) => b.networkId)
+      allBalances.each
+        .filter((b) => !!b.total.planck || holdsGammaBorrowed(b))
+        .map((b) => b.networkId)
     )
     return allNetworkOptions.filter((n) => n.networkIds.some((id) => networkIds.has(id)))
   }, [allBalances, allNetworkOptions])

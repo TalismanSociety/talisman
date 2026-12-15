@@ -43,9 +43,8 @@ import {
   tap,
   timer,
 } from "rxjs"
-import { withRetry } from "viem"
 
-import { BALANCE_MODULES, type ChainConnectors, findDTaoConvictionLock } from "."
+import { BALANCE_MODULES, type ChainConnectors, findDTaoConvictionLock, getGammaPositions } from "."
 import { getBalanceId, getRawLocks, getRawTotalPlanck } from "./classes"
 import { getMiniMetadatas, getSpecVersion } from "./getMiniMetadatas"
 import log from "./log"
@@ -55,6 +54,7 @@ import {
   GENERIC_DRIFT_TOLERANCE_BPS,
   stabilizeModuleResults,
 } from "./modules/shared/stabilizeBalances"
+import { hasCurrentGammaPositions } from "./modules/substrate-gamma/deposits"
 import {
   type Address,
   deriveMiniMetadataId,
@@ -93,6 +93,26 @@ const DEFAULT_STORAGE: BalancesStorage = {
   miniMetadatas: [],
 }
 
+/**
+ * Excludes zero balances, but keeps balances that only hold a lock (eg dtao conviction locks,
+ * reported on the subnet's base token, including zero-mass "ghost" locks with residual
+ * conviction, which still pin the hotkey of future lock_stake calls) and gamma balances that only
+ * hold borrowed gamma, which never counts in the total.
+ * Raw helpers instead of new Balance(b): this filter runs per result per block, and Balance.total
+ * allocates several BalanceFormatters per access. Exported for tests.
+ */
+export const isNonEmptyDotBalance = (b: IBalance): boolean => {
+  const rawLocks = getRawLocks(b)
+  return (
+    getRawTotalPlanck(b) > 0n ||
+    rawLocks.some((lock) => BigInt(lock.amount) > 0n) ||
+    !!findDTaoConvictionLock(
+      rawLocks.map((lock) => ({ amount: { planck: BigInt(lock.amount) }, meta: lock.meta }))
+    ) ||
+    (b.source === "substrate-gamma" && getGammaPositions(b).borrowed !== null)
+  )
+}
+
 export class BalancesProvider {
   #chaindataProvider: ChaindataProvider
   #chainConnectors: ChainConnectors
@@ -114,7 +134,10 @@ export class BalancesProvider {
     this.#chaindataProvider = chaindataProvider
     this.#chainConnectors = chainConnectors
     this.#storageValue = {
-      balances: keyBy(storage.balances.filter(isNotNil), (b) => getBalanceId(b)),
+      balances: keyBy(
+        storage.balances.filter((b) => isNotNil(b) && hasCurrentGammaPositions(b)),
+        (b) => getBalanceId(b)
+      ),
       miniMetadatas: keyBy(storage.miniMetadatas.filter(isNotNil), (m) => m.id),
     }
     this.#storage = new ReplaySubject<ProviderBalancesStorage>(1)
@@ -149,7 +172,7 @@ export class BalancesProvider {
       // so a reference compare replaces the old keyBy + deep isEqual on every emission
       map((storage) => storage.miniMetadatas),
       distinctUntilChanged(),
-      shareReplay(1)
+      shareReplay({ bufferSize: 1, refCount: true })
     )
   }
 
@@ -367,11 +390,9 @@ export class BalancesProvider {
           // keep unchanged balances reference-stable across emissions (module decode
           // allocates all-new objects every block), so downstream fingerprint caches and
           // per-item === compares hit instead of re-serializing the whole result set.
-          // dtao ships its own drift classifier (inside its subscribeBalances); everyone
-          // else gets the generic small-amount-drift classifier so continuously-moving
-          // positions (LP shares, yield-bearing tokens) can't re-emit on every poll
+          // dtao classifies drift itself. Gamma changes only emit once, even for small spends.
           stabilizeModuleResults(
-            mod.type === "substrate-dtao"
+            mod.type === "substrate-dtao" || mod.type === "substrate-gamma"
               ? undefined
               : classifySmallAmountDrift(GENERIC_DRIFT_TOLERANCE_BPS)
           ),
@@ -397,25 +418,7 @@ export class BalancesProvider {
           map(
             (results): BalancesResult => ({
               status: "live",
-              // exclude zero balances, but keep balances that only hold a lock
-              // (eg dtao conviction locks, reported on the subnet's base token — including
-              // zero-mass "ghost" locks with residual conviction, which still pin the hotkey
-              // of future lock_stake calls)
-              // raw helpers instead of new Balance(b): this filter runs per result per
-              // block, and Balance.total allocates several BalanceFormatters per access
-              balances: results.success.filter((b) => {
-                const rawLocks = getRawLocks(b)
-                return (
-                  getRawTotalPlanck(b) > 0n ||
-                  rawLocks.some((lock) => BigInt(lock.amount) > 0n) ||
-                  !!findDTaoConvictionLock(
-                    rawLocks.map((lock) => ({
-                      amount: { planck: BigInt(lock.amount) },
-                      meta: lock.meta,
-                    }))
-                  )
-                )
-              }),
+              balances: results.success.filter(isNonEmptyDotBalance),
               failedBalanceIds: results.errors.map(({ tokenId, address }) =>
                 getBalanceId({ tokenId, address })
               ),
@@ -688,33 +691,21 @@ export class BalancesProvider {
       return this.#chaindataProvider.getNetworkById$(networkId).pipe(
         switchMap((network) =>
           isNetworkDot(network)
-            ? this.getNetworkSpecVersion$(networkId).pipe(
-                switchMap((specVersion) =>
-                  specVersion === null ? of([]) : this.getMiniMetadatas$(networkId, specVersion)
-                )
+            ? defer(() => getSpecVersion(this.#chainConnectors.substrate!, networkId)).pipe(
+                switchMap((specVersion) => this.getMiniMetadatas$(networkId, specVersion)),
+                retry({
+                  delay: (error, retryCount) => {
+                    log.warn("Failed to load balance metadata, retrying", networkId, error)
+                    return substrateModuleRetryDelay(retryCount)
+                  },
+                  resetOnSuccess: true,
+                })
               )
             : of([])
         ),
         distinctUntilChanged<MiniMetadata[]>(isEqualMiniMetadatas)
       )
     })
-  }
-
-  private getNetworkSpecVersion$(networkId: NetworkId): Observable<number | null> {
-    return from(
-      withRetry(() => getSpecVersion(this.#chainConnectors.substrate!, networkId), {
-        delay: 2_000,
-        shouldRetry: (err) => {
-          log.warn("Failed to fetch spec version for network, retrying...", networkId, err)
-          return true // don't give up mate!
-        },
-      })
-    ).pipe(
-      catchError(() => {
-        log.warn("Failed to fetch spec version for network", networkId)
-        return of(null as number | null)
-      })
-    )
   }
 
   private getMiniMetadatas$(
@@ -740,28 +731,13 @@ export class BalancesProvider {
         if (!this.#chainConnectors.substrate) return of([])
 
         return from(
-          withRetry(
-            () =>
-              // can fail if metadata cant be fetched
-              getMiniMetadatas(
-                this.#chainConnectors.substrate!,
-                this.#chaindataProvider,
-                networkId,
-                specVersion
-              ),
-            {
-              delay: 2_000,
-              shouldRetry: (err) => {
-                log.warn("Failed to fetch minimetadata for %s, retrying...", networkId, err)
-                return true // don't give up mate!
-              },
-            }
+          getMiniMetadatas(
+            this.#chainConnectors.substrate,
+            this.#chaindataProvider,
+            networkId,
+            specVersion
           )
         ).pipe(
-          catchError(() => {
-            log.warn("Failed to fetch metadata for network", networkId)
-            return of([])
-          }),
           // and persist in storage for later reuse
           tap((newMiniMetadatas) => {
             if (!newMiniMetadatas.length) return

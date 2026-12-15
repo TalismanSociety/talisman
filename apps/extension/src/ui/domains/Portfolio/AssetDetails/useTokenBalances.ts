@@ -1,16 +1,20 @@
 import type { Address } from "@core/types/base"
 import {
   type Balance,
+  BalanceFormatter,
   type BalanceLockType,
   type Balances,
   filterBaseLocks,
   findDTaoConvictionLock,
   getBalanceId,
+  getGammaPositions,
   getLockTitle,
   isDTaoClaimableLock,
   isEvmMirrorWithdrawableLock,
 } from "@talismn/balances"
 import type { TokenId } from "@talismn/chaindata-provider"
+import { normalizeAddress } from "@talismn/crypto"
+import { planckToTokens } from "@talismn/util"
 import { cleanupNomPoolName } from "@ui/domains/Staking/helpers"
 import { useBalancesStatus } from "@ui/hooks/useBalancesStatus"
 import { useNetworkById, useToken } from "@ui/state/chaindata"
@@ -22,6 +26,7 @@ import { useTranslation } from "react-i18next"
 
 import { usePortfolioNavigation } from "../usePortfolioNavigation"
 import { useTokenBalancesSummary } from "../useTokenBalancesSummary"
+import type { GammaPosition } from "./GammaPositionTitle"
 
 export type BalanceDetailRow = {
   key: string | BalanceLockType
@@ -35,9 +40,26 @@ export type BalanceDetailRow = {
   meta?: any
   /** validator (hotkey) a dtao conviction lock is keyed to, if this row is such a lock */
   lockHotkey?: string
+  gammaPosition?: GammaPosition
+  spendLimit?: BigNumber
   isLoading?: boolean
   balance: Balance | null
 }
+
+/** an address that does not decode matches only itself */
+const toComparable = (address: string) => {
+  try {
+    return normalizeAddress(address)
+  } catch {
+    return address
+  }
+}
+
+const loanKey = (tokenId: string, borrower: string, lender: string) =>
+  `${tokenId}|${toComparable(borrower)}|${toComparable(lender)}`
+
+const toTokens = (planck: bigint, decimals: number) =>
+  BigNumber(planckToTokens(planck.toString(), decimals))
 
 type TokenBalancesParams = {
   tokenId: TokenId
@@ -56,6 +78,65 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
 
   const detailRows = useMemo((): BalanceDetailRow[] => {
     if (!summary) return []
+
+    if (token?.type === "substrate-gamma") {
+      const positions = tokenBalances.each.map((balance) => ({
+        balance,
+        ...getGammaPositions(balance.toJSON()),
+      }))
+      const shownDeposits = new Set(
+        positions.flatMap(({ balance, deposits }) =>
+          deposits.map(({ hotkey }) => loanKey(balance.tokenId, hotkey, balance.address))
+        )
+      )
+
+      return positions
+        .flatMap(({ balance, held, deposits, borrowed }) => {
+          const row = (
+            key: string,
+            title: string,
+            amount: bigint,
+            gammaPosition?: GammaPosition,
+            cap?: bigint | null
+          ): BalanceDetailRow => ({
+            key: `${balance.id}-${key}`,
+            title,
+            tokens: toTokens(amount, token.decimals),
+            fiat: new BalanceFormatter(amount, token.decimals, balance.rates).fiat(currency),
+            locked: !!gammaPosition,
+            address: account ? undefined : balance.address,
+            balance,
+            gammaPosition,
+            spendLimit: cap == null ? undefined : toTokens(cap, token.decimals),
+          })
+
+          const rows = deposits.map(({ hotkey, ownership, balance, dailySpendCap }) =>
+            row(
+              `gamma-${hotkey}`,
+              ownership === "lent" ? t("Lent") : t("Deposited"),
+              balance,
+              { kind: ownership, address: hotkey },
+              dailySpendCap
+            )
+          )
+          if (held > 0n) rows.push(row("held", t("Unallocated"), held))
+          if (
+            borrowed &&
+            !shownDeposits.has(loanKey(balance.tokenId, balance.address, borrowed.lender))
+          )
+            rows.push(
+              row(
+                "gamma-borrowed",
+                t("Borrowed"),
+                borrowed.balance,
+                { kind: "borrowed", address: borrowed.lender },
+                borrowed.dailySpendCap
+              )
+            )
+          return rows
+        })
+        .sort(sortBigBy("tokens", true))
+    }
 
     // AVAILABLE
     const available = account
@@ -137,7 +218,7 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
     return [...available, ...locked, ...reserved, ...staked]
       .filter((row) => row?.tokens.gt(0))
       .sort(sortBigBy("tokens", true))
-  }, [summary, account, t, tokenBalances, tokenId, currency])
+  }, [summary, account, t, token, tokenBalances, tokenId, currency])
 
   const status = useBalancesStatus(balances)
 

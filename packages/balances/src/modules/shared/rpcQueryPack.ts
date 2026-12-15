@@ -59,7 +59,7 @@ export const fetchRpcQueryPack = async <Q extends readonly RpcQueryPack<unknown>
  * first notification after that is a full snapshot again). Matched by its `type` rather
  * than `instanceof`, so a second copy of @talismn/chain-connectors still matches.
  */
-const isStaleRpcError = (error: unknown): boolean =>
+export const isStaleRpcError = (error: unknown): boolean =>
   typeof error === "object" &&
   error !== null &&
   (error as { type?: unknown }).type === "STALE_RPC_ERROR"
@@ -107,8 +107,12 @@ const getRawStorageUpdates$ = (
       timeout
     )
 
+    promUnsub.catch((error) => subscriber.error(error))
     return () => {
-      promUnsub.then((unsub) => unsub("state_unsubscribeStorage"))
+      promUnsub.then(
+        (unsub) => unsub("state_unsubscribeStorage"),
+        () => {}
+      )
     }
   })
 

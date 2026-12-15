@@ -1,11 +1,18 @@
-import { type SubDTaoToken, subDTaoTokenId, type Token, type TokenId } from "../chaindata"
+import {
+  isTokenInTypes,
+  type SubDTaoToken,
+  subDTaoTokenId,
+  type Token,
+  type TokenId,
+} from "../chaindata"
 
 /**
- * A dynamic Solana token whose id is also in the curated chaindata. Combined chaindata
- * keeps the last token per id, so such an entry would replace the curated one.
+ * A dynamic Solana or gamma token whose id is also in the curated chaindata. Combined
+ * chaindata keeps the last token per id, so such an entry would replace the curated one.
  */
 export const isShadowingCuratedToken = (token: Token, curatedTokenIds: Set<TokenId>) =>
-  (token.type === "sol-spl" || token.type === "sol-token2022") && curatedTokenIds.has(token.id)
+  isTokenInTypes(token, ["sol-spl", "sol-token2022", "substrate-gamma"]) &&
+  curatedTokenIds.has(token.id)
 
 /**
  * Dynamic tokens synced with chaindata:
@@ -13,7 +20,7 @@ export const isShadowingCuratedToken = (token: Token, curatedTokenIds: Set<Token
  *   token, looked up in `tokensById`. The balance module copies them when it first finds
  *   the position and never rebuilds a token it already knows, so a subnet renamed after
  *   that keeps its old name until it is synced.
- * - a Solana token whose id is now in the curated chaindata is dropped.
+ * - a Solana or gamma token whose id is now in the curated chaindata is dropped.
  *
  * Returns `dynamicTokens` itself when nothing changed.
  */

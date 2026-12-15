@@ -1,6 +1,7 @@
 import type { Balances } from "@talismn/balances"
 import type { TokenId } from "@talismn/chaindata-provider"
 
+import { TokenBalancesDetailRows } from "../TokenBalancesDetailRows"
 import { useTokenBalances } from "../useTokenBalances"
 import { TokenBalancesDetailRow } from "./TokenBalancesDetailRow"
 import { TokenBalancesList } from "./TokenBalancesList"
@@ -46,10 +47,9 @@ export const PopupTokenBalances = ({ balances, tokenId }: TokenBalancesParams) =
               status={status}
             />
           ))}
-      {!isUniswapV2LpToken &&
-        detailRows
-          .filter((row) => row.tokens.gt(0))
-          .map((row, i, rows) => {
+      {!isUniswapV2LpToken && (
+        <TokenBalancesDetailRows rows={detailRows}>
+          {(row, isLastRow) => {
             const { symbol } = token
             const { meta: { dynamicInfo = {} } = {}, title } = row
 
@@ -60,13 +60,15 @@ export const PopupTokenBalances = ({ balances, tokenId }: TokenBalancesParams) =
               <TokenBalancesDetailRow
                 key={row.key}
                 row={row}
-                isLastRow={rows.length === i + 1}
+                isLastRow={isLastRow}
                 symbol={balanceDetailSymbol}
                 status={status}
                 tokenId={tokenId}
               />
             )
-          })}
+          }}
+        </TokenBalancesDetailRows>
+      )}
     </TokenBalancesList>
   )
 }
