@@ -212,7 +212,10 @@ describe.each([
     expect(screen.queryByText("Lent")).toBeNull()
     expect(screen.queryByText("Unallocated")).toBeNull()
     const paused = positionTitle("Deposited", "Paused")
-    expect(textOf(await hoverPosition(paused))).toBe(`Your key${PAUSED_HOTKEY}`)
+    const tooltip = await hoverPosition(paused)
+    expect(textOf(tooltip)).toContain("Your key")
+    expect(textOf(tooltip)).toContain("Spending is paused because this key’s daily limit is zero.")
+    expect(textOf(tooltip)).toContain(PAUSED_HOTKEY)
   })
 
   it("separates directly held credits from a paused deposit on the account itself", async () => {
@@ -227,7 +230,33 @@ describe.each([
     await waitFor(() => expect(rowTextOf("Deposited")).toContain("0.1834 بSN53"))
     expect(screen.queryByText("Available")).toBeNull()
     expect(screen.queryByText("Lent")).toBeNull()
+    const tooltip = await hoverPosition(screen.getByText(byWholeText("Deposited")))
+    expect(textOf(tooltip)).toContain("Your key · Main")
+    expect(textOf(tooltip)).toContain(
+      "You own these credits. They pay for services on this subnet."
+    )
+    expect(textOf(tooltip)).toContain(ADDRESS)
   })
+
+  it.each([
+    [null, "This key can spend them without a daily limit."],
+    ["500000000", "This key can spend up to its daily limit."],
+  ] as const)(
+    "explains a fully spendable deposit with a daily limit of %s",
+    async (limit, message) => {
+      render(
+        <View
+          tokenId={token.id}
+          balances={toBalances([deposit(OPEN_HOTKEY, "100000000", "100000000", limit)])}
+        />
+      )
+      act(() => screen.getByText(byWholeText("Deposited")).focus())
+      const tooltip = await screen.findByRole("tooltip")
+      expect(textOf(tooltip)).toContain(message)
+      expect(textOf(tooltip)).toContain(OPEN_HOTKEY)
+      expect(textOf(tooltip)).not.toContain("Your key ·")
+    }
+  )
 
   it("displays an unknown owner neutrally while preserving the key and limit", async () => {
     render(
@@ -242,7 +271,12 @@ describe.each([
     expect(screen.queryByText("Lent")).toBeNull()
     const title = screen.getByText(byWholeText("Deposited"))
     act(() => title.focus())
-    expect(textOf(await screen.findByRole("tooltip"))).toBe(`Unknown key owner${OPEN_HOTKEY}`)
+    const tooltip = await screen.findByRole("tooltip")
+    expect(textOf(tooltip)).toContain("Unknown key owner")
+    expect(textOf(tooltip)).toContain(
+      "You own these credits, but we couldn’t confirm who controls this key."
+    )
+    expect(textOf(tooltip)).toContain(OPEN_HOTKEY)
   })
 
   it("shows one Lent row per key the account lent to, naming the key on hover", async () => {

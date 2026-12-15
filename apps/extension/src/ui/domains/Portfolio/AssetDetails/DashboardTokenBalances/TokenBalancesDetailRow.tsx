@@ -32,7 +32,11 @@ export const TokenBalancesDetailRow = ({
         <AssetState
           title={
             row.gammaPosition ? (
-              <GammaPositionTitle position={row.gammaPosition} title={row.title} />
+              <GammaPositionTitle
+                position={row.gammaPosition}
+                title={row.title}
+                spendLimit={row.spendLimit}
+              />
             ) : (
               row.title
             )

@@ -45,7 +45,11 @@ export const TokenBalancesDetailRow = ({
         >
           <div className={cn("truncate capitalize", row.gammaPosition ? "max-w-full" : "shrink-0")}>
             {row.gammaPosition ? (
-              <GammaPositionTitle position={row.gammaPosition} title={row.title} />
+              <GammaPositionTitle
+                position={row.gammaPosition}
+                title={row.title}
+                spendLimit={row.spendLimit}
+              />
             ) : (
               row.title
             )}
