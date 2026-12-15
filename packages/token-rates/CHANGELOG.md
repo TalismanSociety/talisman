@@ -1,5 +1,18 @@
 # @talismn/token-rates
 
+## 4.0.13
+
+### Patch Changes
+
+- 3239c34: Tests resolve workspace dependencies through their source exports.
+- Updated dependencies [c3e35be]
+- Updated dependencies [e56e834]
+- Updated dependencies [78202a7]
+- Updated dependencies [3239c34]
+  - @talismn/chain-connectors@1.1.6
+  - @talismn/chaindata-provider@2.5.2
+  - @talismn/util@2.3.2
+
 ## 4.0.12
 
 ### Patch Changes
