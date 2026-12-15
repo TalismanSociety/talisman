@@ -1,5 +1,30 @@
 # @talismn/balances
 
+## 3.1.6
+
+### Patch Changes
+
+- c3e35be: bump dependencies
+- e56e834: bump dependencies
+- 7f30ec4: Tests resolve `@talismn/seeded-falcon` from source
+- 3239c34: Tests resolve workspace dependencies through their source exports.
+- Updated dependencies [7f30ec4]
+- Updated dependencies [7f30ec4]
+- Updated dependencies [7f30ec4]
+- Updated dependencies [7f30ec4]
+- Updated dependencies [7f30ec4]
+- Updated dependencies [c3e35be]
+- Updated dependencies [e56e834]
+- Updated dependencies [78202a7]
+- Updated dependencies [f90f4a1]
+- Updated dependencies [3239c34]
+  - @talismn/crypto@1.4.0
+  - @talismn/sapi@3.1.0
+  - @talismn/chain-connectors@1.1.6
+  - @talismn/chaindata-provider@2.5.2
+  - @talismn/util@2.3.2
+  - @talismn/token-rates@4.0.13
+
 ## 3.1.5
 
 ### Patch Changes

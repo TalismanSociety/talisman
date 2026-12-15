@@ -1,6 +1,6 @@
 {
   "name": "@talismn/orb",
-  "version": "1.0.5",
+  "version": "2.0.0",
   "description": "React component and helpers to display Talisman orbs (address avatars)",
   "author": "Talisman",
   "license": "MIT",
