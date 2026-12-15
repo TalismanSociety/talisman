@@ -1,5 +1,19 @@
 # @talismn/token-rates
 
+## 4.1.0
+
+### Minor Changes
+
+- 953d71f: Add `getGammaTokenRates`, which prices gamma credits at their 1 USD face value, converted to each currency with the network's native token rates.
+
+### Patch Changes
+
+- Updated dependencies [953d71f]
+- Updated dependencies [953d71f]
+- Updated dependencies [953d71f]
+  - @talismn/chaindata-provider@2.6.0
+  - @talismn/chain-connectors@1.2.0
+
 ## 4.0.13
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @talismn/chaindata-provider
 
+## 2.6.0
+
+### Minor Changes
+
+- 953d71f: Add the `substrate-gamma` token type for Bittensor gamma credits, one token per subnet. `subnetSymbol` holds the subnet's alpha symbol.
+- 953d71f: Read chaindata from pub/v16, and register the `substrate-gamma` balance module for Bittensor gamma credits
+
 ## 2.5.2
 
 ### Patch Changes
