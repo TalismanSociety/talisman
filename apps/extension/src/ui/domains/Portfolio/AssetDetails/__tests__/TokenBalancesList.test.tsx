@@ -217,7 +217,7 @@ describe.each([
     const tooltip = await hoverPosition(paused)
     expect(textOf(tooltip)).toContain(shortenAddress(PAUSED_HOTKEY, 6, 6))
     expect(textOf(tooltip)).toContain("can’t spend these credits because the daily limit is zero.")
-    expect(textOf(tooltip)).toContain(PAUSED_HOTKEY)
+    expect(textOf(tooltip)).not.toContain(PAUSED_HOTKEY)
   })
 
   it("separates directly held credits from a paused deposit on the account itself", async () => {
@@ -239,7 +239,11 @@ describe.each([
     const name = within(tooltip).getByText("Main")
     const avatar = tooltip.querySelector("svg")
     expect(avatar?.compareDocumentPosition(name)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(textOf(tooltip)).toContain(ADDRESS)
+    expect(textOf(tooltip)).not.toContain(ADDRESS)
+    const copy = within(tooltip).getByRole("button")
+    expect(name.compareDocumentPosition(copy)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    fireEvent.click(copy)
+    expect(writeText).toHaveBeenLastCalledWith(ADDRESS)
   })
 
   it.each([
@@ -257,7 +261,7 @@ describe.each([
       act(() => screen.getByText(byWholeText("Deposited")).focus())
       const tooltip = await screen.findByRole("tooltip")
       expect(textOf(tooltip)).toContain(message)
-      expect(textOf(tooltip)).toContain(OPEN_HOTKEY)
+      expect(textOf(tooltip)).not.toContain(OPEN_HOTKEY)
       expect(textOf(tooltip)).toContain(shortenAddress(OPEN_HOTKEY, 6, 6))
     }
   )
@@ -280,7 +284,7 @@ describe.each([
     expect(textOf(tooltip)).toContain(
       "You own these credits, but we couldn’t confirm who controls this address."
     )
-    expect(textOf(tooltip)).toContain(OPEN_HOTKEY)
+    expect(textOf(tooltip)).not.toContain(OPEN_HOTKEY)
   })
 
   it("shows one Lent row per key the account lent to, naming the key on hover", async () => {
@@ -303,7 +307,7 @@ describe.each([
     // the account's own key is not lent
     expect(screen.getAllByText(byWholeText("Lent"))).toHaveLength(2)
     expect(textOf(await hoverPosition(paused))).toBe(
-      `Lent to ${shortenAddress(PAUSED_HOTKEY, 6, 6)}Spending is paused because the daily limit is zero.${PAUSED_HOTKEY}`
+      `Lent to ${shortenAddress(PAUSED_HOTKEY, 6, 6)}Spending is paused because the daily limit is zero.`
     )
     // one account's view names no owner, as for every other token
     expect(screen.queryByText("Main")).toBeNull()
@@ -325,7 +329,7 @@ describe.each([
     expect(screen.queryByText(/Daily limit/)).toBeNull()
     await waitFor(() => expect(fiatTextsIn(container)).toEqual(fiatTexts.borrowed))
     expect(textOf(await hoverPosition(screen.getByText(byWholeText("Borrowed"))))).toBe(
-      `Borrowed from ${shortenAddress(OTHER_COLDKEY, 6, 6)}${OTHER_COLDKEY}`
+      `Borrowed from ${shortenAddress(OTHER_COLDKEY, 6, 6)}`
     )
   })
 
@@ -338,7 +342,7 @@ describe.each([
     expect(title.tabIndex).toBe(0)
     act(() => title.focus())
     expect(textOf(await screen.findByRole("tooltip"))).toBe(
-      `Borrowed from ${shortenAddress(OTHER_COLDKEY, 6, 6)}${OTHER_COLDKEY}`
+      `Borrowed from ${shortenAddress(OTHER_COLDKEY, 6, 6)}`
     )
   })
 
@@ -363,7 +367,7 @@ describe.each([
     expect(rowTextOf("Borrowed")).toContain("Paused")
     const tooltip = await hoverPosition(screen.getByText(byWholeText("Borrowed")))
     expect(textOf(tooltip)).toBe(
-      `Borrowed from LiumSpending is paused because the daily limit is zero.${CONTACT}`
+      "Borrowed from LiumSpending is paused because the daily limit is zero."
     )
   })
 
@@ -402,7 +406,7 @@ describe.each([
     await waitFor(() => expect(rowTextOf("Borrowed")).toContain("0.1981 بSN53"))
     await waitFor(() => expect(fiatTextsIn(container)).toEqual(fiatTexts.withBorrowed))
     expect(textOf(await hoverPosition(screen.getByText(byWholeText("Borrowed"))))).toBe(
-      `Borrowed from Lium${CONTACT}`
+      "Borrowed from Lium"
     )
   })
 })
@@ -464,8 +468,10 @@ describe.each([
     const { container: keyOrb } = render(<TalismanOrb seed={LENT_HOTKEY} />)
 
     const tooltip = await hoverPosition(await screen.findByText(byWholeText("Lent")))
-    expect(textOf(tooltip)).toBe(`Lent to ${shortenAddress(LENT_HOTKEY, 6, 6)}${LENT_HOTKEY}`)
+    expect(textOf(tooltip)).toBe(`Lent to ${shortenAddress(LENT_HOTKEY, 6, 6)}`)
     expect(coloursOf(tooltip)).toEqual(coloursOf(keyOrb))
+    fireEvent.click(within(tooltip).getByRole("button"))
+    expect(writeText).toHaveBeenLastCalledWith(LENT_HOTKEY)
   })
 
   it("shows gamma borrowed from outside the wallet as a Borrowed row of the borrower, naming the lender on hover", async () => {
@@ -473,7 +479,7 @@ describe.each([
 
     await waitFor(() => expect(rowTextOf("Borrowed")).toContain("BorrowedMain0.1981 بSN53"))
     expect(textOf(await hoverPosition(screen.getByText(byWholeText("Borrowed"))))).toBe(
-      `Borrowed from Lium${CONTACT}`
+      "Borrowed from Lium"
     )
   })
 
@@ -534,7 +540,7 @@ describe.each([
     writeText.mockClear()
 
     const tooltip = await hoverPosition(await screen.findByText(byWholeText("Borrowed")))
-    expect(textOf(tooltip)).toBe(`Borrowed from Ledger${SECOND_ACCOUNT}`)
+    expect(textOf(tooltip)).toBe("Borrowed from Ledger")
     fireEvent.click(within(tooltip).getByRole("button"))
 
     expect(writeText.mock.calls).toEqual([[SECOND_ACCOUNT]])

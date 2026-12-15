@@ -47,7 +47,7 @@ const PositionDetails = ({
 }: GammaPosition & { symbol: string; spendLimit?: BigNumber }) => {
   const { t } = useTranslation()
   return (
-    <div className="flex max-w-[calc(100vw-3rem)] flex-col gap-3">
+    <div className="max-w-[calc(100vw-3rem)]">
       <div className="max-w-md leading-normal">
         {kind === "own" && <DepositDescription address={address} spendLimit={spendLimit} />}
         {kind === "unknown" && (
@@ -89,10 +89,6 @@ const PositionDetails = ({
           </div>
         )}
       </div>
-      <div className="flex items-center gap-2">
-        <span className="min-w-0 break-all">{address}</span>
-        <CopyAddressIconButton address={address} className="shrink-0 text-[1.2em]" />
-      </div>
     </div>
   )
 }
@@ -127,10 +123,13 @@ const DepositDescription = ({
 }
 
 const Identity = ({ address }: { address: Address }) => (
-  <FormattedAddress
-    address={address}
-    localOnly
-    noTooltip
-    className="align-middle font-bold text-body"
-  />
+  <span className="inline-flex max-w-full items-center gap-2 align-middle">
+    <FormattedAddress
+      address={address}
+      localOnly
+      noTooltip
+      className="min-w-0 font-bold text-body"
+    />
+    <CopyAddressIconButton address={address} className="text-[1.2em]" />
+  </span>
 )
