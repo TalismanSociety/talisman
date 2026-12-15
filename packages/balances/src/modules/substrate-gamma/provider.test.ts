@@ -1,7 +1,7 @@
 import type { ChaindataProvider } from "@talismn/chaindata-provider"
 import { parseMetadataRpc, toHex } from "@talismn/scale"
-import { BehaviorSubject, of } from "rxjs"
-import { afterEach, expect, it, vi } from "vitest"
+import { BehaviorSubject, of, ReplaySubject } from "rxjs"
+import { afterEach, assert, expect, it, vi } from "vitest"
 
 import { BalancesProvider } from "../../BalancesProvider"
 import { getRawTotalPlanck } from "../../classes"
@@ -75,7 +75,11 @@ it.each(["version", "metadata"])(
       queueMicrotask(() => callback(null, { changes }))
       return () => {}
     }
+    const storageWrites = vi.spyOn(ReplaySubject.prototype, "next")
     const provider = new BalancesProvider(chaindata, { substrate: chain.connector })
+    const storage = storageWrites.mock.contexts[0]
+    storageWrites.mockRestore()
+    assert.instanceOf(storage, ReplaySubject)
     let totals = {}
     const sub = provider
       .getBalances$({ [tao.id]: [address], [gamma.id]: [address] })
@@ -85,9 +89,11 @@ it.each(["version", "metadata"])(
     await vi.advanceTimersByTimeAsync(30_000)
     for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve))
     await vi.advanceTimersByTimeAsync(200)
+    expect(storage.observed).toBe(true)
     sub.unsubscribe()
     await vi.advanceTimersByTimeAsync(0)
     expect(totals).toEqual({ [tao.id]: 5n, [gamma.id]: 10n })
     expect(failing).toHaveBeenCalledTimes(4)
+    expect(storage.observed).toBe(false)
   }
 )

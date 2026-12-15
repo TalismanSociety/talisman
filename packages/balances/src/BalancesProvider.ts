@@ -172,7 +172,7 @@ export class BalancesProvider {
       // so a reference compare replaces the old keyBy + deep isEqual on every emission
       map((storage) => storage.miniMetadatas),
       distinctUntilChanged(),
-      shareReplay(1)
+      shareReplay({ bufferSize: 1, refCount: true })
     )
   }
 
