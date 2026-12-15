@@ -35,7 +35,7 @@ const [b0, b1] = borrowers
 
 const subscribe = (
   chain: ReturnType<typeof fakeGammaChain>,
-  { networkId = "bittensor", metadata = miniMetadata } = {}
+  { networkId = "bittensor", metadata = miniMetadata, addresses = accounts } = {}
 ) => {
   const emits: FetchBalanceResults[] = []
   const subscription = subscribeBalances({
@@ -49,7 +49,7 @@ const subscribe = (
           networkId,
           netuid: 51,
         } as TokensWithAddresses[number][0],
-        accounts,
+        addresses,
       ],
     ],
     connector: chain.connector,
@@ -572,6 +572,19 @@ describe("substrate-gamma subscribeBalances runtime upgrade", () => {
 })
 
 describe("substrate-gamma subscribeBalances recovery", () => {
+  it("recovers after three days of consecutive connection failures", async () => {
+    const chain = fakeGammaChain({ held: { [`51:${f0}`]: 10n } })
+    chain.failOn(() => true)
+    const { emits, subscription } = subscribe(chain, { addresses: [f0] })
+    await vi.advanceTimersByTimeAsync(3 * 24 * 60 * 60 * 1000)
+    expect(emits.at(-1)?.errors).toHaveLength(1)
+
+    chain.failOn(() => false)
+    await tick()
+    expect(emits.at(-1)?.success.map(getRawTotalPlanck)).toEqual([10n])
+    subscription.unsubscribe()
+  })
+
   it("reports every pair as failed when a subscription fails, and subscribes again 30 s later", async () => {
     const chain = fakeGammaChain({ deposits })
     const { emits, subscription } = subscribe(chain)

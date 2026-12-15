@@ -1,7 +1,6 @@
 import {
   catchError,
   combineLatest,
-  concat,
   distinctUntilChanged,
   EMPTY,
   exhaustMap,
@@ -10,11 +9,11 @@ import {
   interval,
   map,
   of,
+  repeat,
   shareReplay,
   startWith,
   switchMap,
   tap,
-  timer,
   withLatestFrom,
 } from "rxjs"
 
@@ -80,12 +79,8 @@ export const subscribeBalances: IBalanceModule<typeof MODULE_TYPE>["subscribeBal
         map(([storage, now]) => toGammaResults(balanceDefs, storage, now))
       )
     }),
-    catchError((err, retried) =>
-      concat(
-        of(toGammaFailure(networkId, balanceDefs, err)),
-        timer(SUBSCRIPTION_INTERVAL).pipe(switchMap(() => retried))
-      )
-    ),
+    catchError((err) => of(toGammaFailure(networkId, balanceDefs, err))),
+    repeat({ delay: SUBSCRIPTION_INTERVAL }),
     stabilizeModuleResults(),
     distinctUntilChanged(isEqualModuleResults)
   )
