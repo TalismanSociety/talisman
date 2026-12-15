@@ -1,11 +1,9 @@
-import { getAccountGenesisHash } from "@core/domains/keyring/exports"
 import type { Address } from "@core/types/base"
 import type { GammaDepositOwnership } from "@talismn/balances"
 import { InfoIcon } from "@talismn/icons"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/components/Tooltip"
-import { AccountIcon } from "@ui/domains/Account/AccountIcon"
+import { FormattedAddress } from "@ui/domains/Account/FormattedAddress"
 import { CopyAddressIconButton } from "@ui/domains/CopyAddress/CopyAddressIconButton"
-import { useAccountByAddress } from "@ui/state/accounts"
 import type BigNumber from "bignumber.js"
 import { Trans, useTranslation } from "react-i18next"
 
@@ -40,47 +38,30 @@ const PositionDetails = ({
   spendLimit,
 }: GammaPosition & { spendLimit?: BigNumber }) => {
   const { t } = useTranslation()
-  const account = useAccountByAddress(address)
   return (
-    <div className="flex max-w-[calc(100vw-3rem)] flex-col gap-2">
-      <div>
-        {kind === "own" && (
-          <div className="max-w-md wrap-anywhere">
-            <div className="mb-2 font-bold text-body">
-              {t("Your key")}
-              {account?.name && ` · ${account.name}`}
-            </div>
-            {t("You own these credits. They pay for services on this subnet.")}{" "}
-            {!spendLimit
-              ? t("This key can spend them without a daily limit.")
-              : spendLimit.isZero()
-                ? t("Spending is paused because this key’s daily limit is zero.")
-                : t("This key can spend up to its daily limit.")}
-          </div>
-        )}
+    <div className="flex max-w-[calc(100vw-3rem)] flex-col gap-3">
+      <div className="max-w-md leading-normal">
+        {kind === "own" && <DepositDescription address={address} spendLimit={spendLimit} />}
         {kind === "unknown" && (
-          <div className="max-w-md">
-            <div className="mb-2 font-bold text-body">{t("Unknown key owner")}</div>
-            {t("You own these credits, but we couldn’t confirm who controls this key.")}
-          </div>
+          <>
+            <Identity address={address} />
+            <div>
+              {t("You own these credits, but we couldn’t confirm who controls this address.")}
+            </div>
+          </>
         )}
         {kind === "lent" && (
           <Trans t={t}>
-            Lent to <Name name={account?.name} />
+            Lent to <Identity address={address} />
           </Trans>
         )}
         {kind === "borrowed" && (
           <Trans t={t}>
-            Borrowed from <Name name={account?.name} />
+            Borrowed from <Identity address={address} />
           </Trans>
         )}
       </div>
       <div className="flex items-center gap-2">
-        <AccountIcon
-          address={address}
-          genesisHash={getAccountGenesisHash(account)}
-          className="shrink-0 text-[1.2em]"
-        />
         <span className="min-w-0 break-all">{address}</span>
         <CopyAddressIconButton address={address} className="shrink-0 text-[1.2em]" />
       </div>
@@ -88,5 +69,40 @@ const PositionDetails = ({
   )
 }
 
-const Name = ({ name }: { name?: string }) =>
-  name ? <span className="text-body">{name}</span> : null
+const DepositDescription = ({
+  address,
+  spendLimit,
+}: {
+  address: Address
+  spendLimit?: BigNumber
+}) => {
+  const { t } = useTranslation()
+  if (!spendLimit)
+    return (
+      <Trans t={t}>
+        <Identity address={address} /> can spend these credits on subnet services without a daily
+        limit.
+      </Trans>
+    )
+  if (spendLimit.isZero())
+    return (
+      <Trans t={t}>
+        <Identity address={address} /> can’t spend these credits because the daily limit is zero.
+      </Trans>
+    )
+  return (
+    <Trans t={t}>
+      <Identity address={address} /> can spend these credits on subnet services up to the daily
+      limit.
+    </Trans>
+  )
+}
+
+const Identity = ({ address }: { address: Address }) => (
+  <FormattedAddress
+    address={address}
+    localOnly
+    noTooltip
+    className="align-middle font-bold text-body"
+  />
+)

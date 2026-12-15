@@ -3,6 +3,7 @@ import type { Network, SubGammaToken } from "@talismn/chaindata-provider"
 import { TalismanOrb } from "@talismn/orb"
 import type { TokenRates } from "@talismn/token-rates"
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { shortenAddress } from "@ui/util/shortenAddress"
 import BigNumber from "bignumber.js"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -213,8 +214,8 @@ describe.each([
     expect(screen.queryByText("Unallocated")).toBeNull()
     const paused = positionTitle("Deposited", "Paused")
     const tooltip = await hoverPosition(paused)
-    expect(textOf(tooltip)).toContain("Your key")
-    expect(textOf(tooltip)).toContain("Spending is paused because this key’s daily limit is zero.")
+    expect(textOf(tooltip)).toContain(shortenAddress(PAUSED_HOTKEY, 6, 6))
+    expect(textOf(tooltip)).toContain("can’t spend these credits because the daily limit is zero.")
     expect(textOf(tooltip)).toContain(PAUSED_HOTKEY)
   })
 
@@ -231,16 +232,18 @@ describe.each([
     expect(screen.queryByText("Available")).toBeNull()
     expect(screen.queryByText("Lent")).toBeNull()
     const tooltip = await hoverPosition(screen.getByText(byWholeText("Deposited")))
-    expect(textOf(tooltip)).toContain("Your key · Main")
     expect(textOf(tooltip)).toContain(
-      "You own these credits. They pay for services on this subnet."
+      "Main can’t spend these credits because the daily limit is zero."
     )
+    const name = within(tooltip).getByText("Main")
+    const avatar = tooltip.querySelector("svg")
+    expect(avatar?.compareDocumentPosition(name)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(textOf(tooltip)).toContain(ADDRESS)
   })
 
   it.each([
-    [null, "This key can spend them without a daily limit."],
-    ["500000000", "This key can spend up to its daily limit."],
+    [null, "can spend these credits on subnet services without a daily limit."],
+    ["500000000", "can spend these credits on subnet services up to the daily limit."],
   ] as const)(
     "explains a fully spendable deposit with a daily limit of %s",
     async (limit, message) => {
@@ -254,7 +257,7 @@ describe.each([
       const tooltip = await screen.findByRole("tooltip")
       expect(textOf(tooltip)).toContain(message)
       expect(textOf(tooltip)).toContain(OPEN_HOTKEY)
-      expect(textOf(tooltip)).not.toContain("Your key ·")
+      expect(textOf(tooltip)).toContain(shortenAddress(OPEN_HOTKEY, 6, 6))
     }
   )
 
@@ -272,9 +275,9 @@ describe.each([
     const title = screen.getByText(byWholeText("Deposited"))
     act(() => title.focus())
     const tooltip = await screen.findByRole("tooltip")
-    expect(textOf(tooltip)).toContain("Unknown key owner")
+    expect(textOf(tooltip)).toContain(shortenAddress(OPEN_HOTKEY, 6, 6))
     expect(textOf(tooltip)).toContain(
-      "You own these credits, but we couldn’t confirm who controls this key."
+      "You own these credits, but we couldn’t confirm who controls this address."
     )
     expect(textOf(tooltip)).toContain(OPEN_HOTKEY)
   })
@@ -298,7 +301,9 @@ describe.each([
     expect(textOf(rowOf(paused))).toContain("2 بSN53")
     // the account's own key is not lent
     expect(screen.getAllByText(byWholeText("Lent"))).toHaveLength(2)
-    expect(textOf(await hoverPosition(paused))).toBe(`Lent to ${PAUSED_HOTKEY}`)
+    expect(textOf(await hoverPosition(paused))).toBe(
+      `Lent to ${shortenAddress(PAUSED_HOTKEY, 6, 6)}${PAUSED_HOTKEY}`
+    )
     // one account's view names no owner, as for every other token
     expect(screen.queryByText("Main")).toBeNull()
     expect(screen.queryByRole("button", { name: "Lent" })).toBeNull()
@@ -318,7 +323,7 @@ describe.each([
     expect(screen.queryByText(/Daily limit/)).toBeNull()
     await waitFor(() => expect(fiatTextsIn(container)).toEqual(fiatTexts.borrowed))
     expect(textOf(await hoverPosition(screen.getByText(byWholeText("Borrowed"))))).toBe(
-      `Borrowed from ${OTHER_COLDKEY}`
+      `Borrowed from ${shortenAddress(OTHER_COLDKEY, 6, 6)}${OTHER_COLDKEY}`
     )
   })
 
@@ -330,7 +335,9 @@ describe.each([
     const title = await screen.findByText(byWholeText("Borrowed"))
     expect(title.tabIndex).toBe(0)
     act(() => title.focus())
-    expect(textOf(await screen.findByRole("tooltip"))).toBe(`Borrowed from ${OTHER_COLDKEY}`)
+    expect(textOf(await screen.findByRole("tooltip"))).toBe(
+      `Borrowed from ${shortenAddress(OTHER_COLDKEY, 6, 6)}${OTHER_COLDKEY}`
+    )
   })
 
   it("shows a capped loan's daily limit on its Borrowed row", async () => {
@@ -399,7 +406,7 @@ describe.each([
     const { container: keyOrb } = render(<TalismanOrb seed={LENT_HOTKEY} />)
 
     const tooltip = await hoverPosition(await screen.findByText(byWholeText("Lent")))
-    expect(textOf(tooltip)).toBe(`Lent to ${LENT_HOTKEY}`)
+    expect(textOf(tooltip)).toBe(`Lent to ${shortenAddress(LENT_HOTKEY, 6, 6)}${LENT_HOTKEY}`)
     expect(coloursOf(tooltip)).toEqual(coloursOf(keyOrb))
   })
 

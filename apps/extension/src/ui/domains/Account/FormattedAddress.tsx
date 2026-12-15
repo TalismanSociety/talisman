@@ -4,6 +4,7 @@ import { useFormattedAddress } from "@ui/hooks/useFormattedAddress"
 import { useIsKnownAddress } from "@ui/hooks/useIsKnownAddress"
 import { useAccountByAddress } from "@ui/state/accounts"
 import { cn } from "@ui/util/cn"
+import { shortenAddress } from "@ui/util/shortenAddress"
 import type { FC } from "react"
 
 import { AccountIcon } from "./AccountIcon"
@@ -24,10 +25,11 @@ const FormattedAddressTooltip: FC<{ address: string; genesisHash?: `0x${string}`
 
 export const FormattedAddress: FC<{
   address: string
+  localOnly?: boolean
   withSource?: boolean
   noTooltip?: boolean
   className?: string
-}> = ({ address, withSource, noTooltip, className }) => {
+}> = ({ address, localOnly, withSource, noTooltip, className }) => {
   const isKnown = useIsKnownAddress(address)
   const account = useAccountByAddress(address)
 
@@ -48,7 +50,9 @@ export const FormattedAddress: FC<{
             />
           </div>
           <span className="max-w-full truncate">
-            {isKnown && isKnown.type === "account" ? (
+            {localOnly ? (
+              account?.name || shortenAddress(address, 6, 6)
+            ) : isKnown && isKnown.type === "account" ? (
               isKnown.value.name
             ) : (
               <Address address={address} noTooltip />
