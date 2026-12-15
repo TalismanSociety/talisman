@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vitest"
 
 import {
   FALCON512_FIXED_PROFILE,
@@ -6,9 +6,12 @@ import {
   getFalconLengths,
   getFalconPublicKey,
   isFalconAvailable,
+  setFalconBackend,
   signFalconDigest,
   verifyFalconDigest,
 } from "./index.native"
+import { nativeBackend } from "./nativeBackend"
+import { wasmBackend } from "./wasmBackend"
 
 describe("the react-native entry", () => {
   it("reports Falcon as unavailable and refuses to sign", () => {
@@ -51,4 +54,26 @@ describe("the react-native entry", () => {
       )
     }
   )
+
+  describe("with a backend installed", () => {
+    afterEach(() => setFalconBackend(nativeBackend))
+
+    it("derives, signs and verifies through it", () => {
+      setFalconBackend(wasmBackend)
+      const seed = new Uint8Array(32).fill(7)
+      const digest = new Uint8Array(64).fill(1)
+
+      expect(isFalconAvailable()).toBe(true)
+      const publicKey = getFalconPublicKey(FALCON512_FIXED_PROFILE, seed)
+      const signature = signFalconDigest(FALCON512_FIXED_PROFILE, seed, digest, new Uint8Array(32))
+      expect(verifyFalconDigest(FALCON512_FIXED_PROFILE, publicKey, digest, signature)).toBe(true)
+    })
+
+    it("still checks the inputs before reaching it", () => {
+      setFalconBackend(wasmBackend)
+      expect(() => getFalconPublicKey(FALCON512_FIXED_PROFILE, new Uint8Array(31))).toThrow(
+        "32 bytes"
+      )
+    })
+  })
 })

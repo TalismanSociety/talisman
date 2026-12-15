@@ -1,5 +1,15 @@
 # @talismn/chaindata-provider
 
+## 2.5.2
+
+### Patch Changes
+
+- e56e834: bump dependencies
+- 78202a7: generate init data
+- 3239c34: Tests resolve workspace dependencies through their source exports.
+- Updated dependencies [e56e834]
+  - @talismn/util@2.3.2
+
 ## 2.5.1
 
 ### Patch Changes

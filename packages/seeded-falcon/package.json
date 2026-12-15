@@ -1,6 +1,6 @@
 {
   "name": "@talismn/seeded-falcon",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Seeded Falcon-512 and Falcon-1024 key generation, signing and verification for Bittensor post-quantum accounts, as a synchronous WebAssembly module",
   "keywords": [
     "bittensor",
@@ -49,14 +49,8 @@
     ".": {
       "react-native": {
         "@talismn/source": "./src/index.native.ts",
-        "import": {
-          "types": "./dist/index.native.d.mts",
-          "default": "./dist/index.native.mjs"
-        },
-        "require": {
-          "types": "./dist/index.native.d.ts",
-          "default": "./dist/index.native.js"
-        }
+        "types": "./dist/index.native.d.ts",
+        "default": "./dist/index.native.js"
       },
       "@talismn/source": "./src/index.ts",
       "import": {

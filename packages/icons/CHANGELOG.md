@@ -1,5 +1,15 @@
 # @talismn/icons
 
+## 1.3.0
+
+### Minor Changes
+
+- 7f30ec4: Add `AtomIcon`
+
+### Patch Changes
+
+- e56e834: bump dependencies
+
 ## 1.2.0
 
 ### Minor Changes
