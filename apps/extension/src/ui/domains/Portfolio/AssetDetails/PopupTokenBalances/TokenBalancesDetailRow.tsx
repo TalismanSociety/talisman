@@ -49,6 +49,7 @@ export const TokenBalancesDetailRow = ({
                 position={row.gammaPosition}
                 title={row.title}
                 spendLimit={row.spendLimit}
+                symbol={symbol}
               />
             ) : (
               row.title

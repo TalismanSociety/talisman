@@ -3,6 +3,7 @@ import type { GammaDepositOwnership } from "@talismn/balances"
 import { InfoIcon } from "@talismn/icons"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/components/Tooltip"
 import { FormattedAddress } from "@ui/domains/Account/FormattedAddress"
+import { Tokens } from "@ui/domains/Asset/Tokens"
 import { CopyAddressIconButton } from "@ui/domains/CopyAddress/CopyAddressIconButton"
 import type BigNumber from "bignumber.js"
 import { Trans, useTranslation } from "react-i18next"
@@ -15,10 +16,16 @@ export type GammaPosition = {
 type GammaPositionTitleProps = {
   position: GammaPosition
   title: string
+  symbol: string
   spendLimit?: BigNumber
 }
 
-export const GammaPositionTitle = ({ position, title, spendLimit }: GammaPositionTitleProps) => (
+export const GammaPositionTitle = ({
+  position,
+  title,
+  symbol,
+  spendLimit,
+}: GammaPositionTitleProps) => (
   <Tooltip interactive placement="bottom-start">
     <TooltipTrigger asChild tabIndex={0}>
       <span className="inline-flex items-center gap-2">
@@ -27,7 +34,7 @@ export const GammaPositionTitle = ({ position, title, spendLimit }: GammaPositio
       </span>
     </TooltipTrigger>
     <TooltipContent>
-      <PositionDetails {...position} spendLimit={spendLimit} />
+      <PositionDetails {...position} symbol={symbol} spendLimit={spendLimit} />
     </TooltipContent>
   </Tooltip>
 )
@@ -35,8 +42,9 @@ export const GammaPositionTitle = ({ position, title, spendLimit }: GammaPositio
 const PositionDetails = ({
   kind,
   address,
+  symbol,
   spendLimit,
-}: GammaPosition & { spendLimit?: BigNumber }) => {
+}: GammaPosition & { symbol: string; spendLimit?: BigNumber }) => {
   const { t } = useTranslation()
   return (
     <div className="flex max-w-[calc(100vw-3rem)] flex-col gap-3">
@@ -59,6 +67,26 @@ const PositionDetails = ({
           <Trans t={t}>
             Borrowed from <Identity address={address} />
           </Trans>
+        )}
+        {(kind === "lent" || kind === "borrowed") && spendLimit && (
+          <div className="mt-2">
+            {spendLimit.isZero() ? (
+              t("Spending is paused because the daily limit is zero.")
+            ) : (
+              <Trans t={t}>
+                The spending allowance refills up to the daily limit of{" "}
+                <Tokens
+                  amount={spendLimit}
+                  symbol={symbol}
+                  className="whitespace-nowrap"
+                  isBalance
+                  noCountUp
+                  noTooltip
+                />
+                .
+              </Trans>
+            )}
+          </div>
         )}
       </div>
       <div className="flex items-center gap-2">

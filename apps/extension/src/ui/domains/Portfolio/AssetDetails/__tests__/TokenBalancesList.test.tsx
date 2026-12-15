@@ -189,7 +189,7 @@ describe.each([
     {
       own: ["A$3.23", "A$0.00", "A$3.00", "A$0.23"],
       borrowed: ["A$0.00", "A$0.30"],
-      withBorrowed: ["A$3.23", "A$0.00", "A$3.00", "A$0.30", "A$0.23"],
+      withBorrowed: ["A$3.23", "A$0.00", "A$3.00", "A$0.23", "A$0.30"],
     },
   ],
   [
@@ -198,7 +198,7 @@ describe.each([
     {
       own: ["A$3.00", "A$0.23"],
       borrowed: ["A$0.30"],
-      withBorrowed: ["A$3.00", "A$0.30", "A$0.23"],
+      withBorrowed: ["A$3.00", "A$0.23", "A$0.30"],
     },
   ],
 ])("%s TokenBalancesList for gamma credits", (_, View, fiatTexts) => {
@@ -210,6 +210,7 @@ describe.each([
     const { container } = render(<View tokenId={token.id} balances={balances} />)
     await waitFor(() => expect(fiatTextsIn(container)).toEqual(fiatTexts.own))
     expect(screen.getAllByText(byWholeText("Deposited"))).toHaveLength(2)
+    expect(screen.queryByText("Excluded from total")).toBeNull()
     expect(screen.queryByText("Lent")).toBeNull()
     expect(screen.queryByText("Unallocated")).toBeNull()
     const paused = positionTitle("Deposited", "Paused")
@@ -302,7 +303,7 @@ describe.each([
     // the account's own key is not lent
     expect(screen.getAllByText(byWholeText("Lent"))).toHaveLength(2)
     expect(textOf(await hoverPosition(paused))).toBe(
-      `Lent to ${shortenAddress(PAUSED_HOTKEY, 6, 6)}${PAUSED_HOTKEY}`
+      `Lent to ${shortenAddress(PAUSED_HOTKEY, 6, 6)}Spending is paused because the daily limit is zero.${PAUSED_HOTKEY}`
     )
     // one account's view names no owner, as for every other token
     expect(screen.queryByText("Main")).toBeNull()
@@ -318,6 +319,7 @@ describe.each([
     await waitFor(() => expect(rowTextOf("Borrowed")).toContain("Borrowed0.1981 بSN53"))
     expect(screen.queryByText("Main")).toBeNull()
     expect(screen.queryByText("Lender")).toBeNull()
+    expect(screen.getByRole("heading", { name: "Excluded from total" })).toBeTruthy()
     expect(screen.queryByRole("button", { name: "Borrowed" })).toBeNull()
     expect(screen.queryByText("Available")).toBeNull()
     expect(screen.queryByText(/Daily limit/)).toBeNull()
@@ -350,6 +352,39 @@ describe.each([
 
     await waitFor(() => expect(rowTextOf("Borrowed")).toContain("0.1981 بSN53"))
     expect(rowTextOf("Borrowed")).toContain("Daily limit: 0.05 بSN53")
+    const tooltip = await hoverPosition(screen.getByText(byWholeText("Borrowed")))
+    expect(textOf(tooltip)).toContain(
+      "The spending allowance refills up to the daily limit of 0.05 بSN53."
+    )
+  })
+
+  it("explains a paused loan without showing a numeric limit", async () => {
+    render(<View tokenId={token.id} balances={toBalances([borrowed(CONTACT, "500000000", "0")])} />)
+    expect(rowTextOf("Borrowed")).toContain("Paused")
+    const tooltip = await hoverPosition(screen.getByText(byWholeText("Borrowed")))
+    expect(textOf(tooltip)).toBe(
+      `Borrowed from LiumSpending is paused because the daily limit is zero.${CONTACT}`
+    )
+  })
+
+  it("hides the limit inside the loan tooltip with balances", async () => {
+    settings.hideBalances = true
+    try {
+      render(
+        <View
+          tokenId={token.id}
+          balances={toBalances([
+            deposit(LENT_HOTKEY, "300000000", "100000000", "100000000", "lent"),
+          ])}
+        />
+      )
+      const tooltip = await hoverPosition(screen.getByText(byWholeText("Lent")))
+      expect(textOf(tooltip)).toContain("The spending allowance refills")
+      expect(textOf(tooltip)).not.toContain("0.1")
+      expect(tooltip.querySelector(".tokens")?.classList).toContain("balance-revealable")
+    } finally {
+      settings.hideBalances = false
+    }
   })
 
   it("names a lender that is a contact on hover, beside the account's own deposits", async () => {
@@ -378,6 +413,29 @@ describe.each([
 ])("%s TokenBalancesList for gamma credits of all accounts", (_, View) => {
   beforeEach(() => {
     navigation.selectedAccount = undefined
+  })
+
+  it("groups all borrowed credits after owned balances under one heading", async () => {
+    render(
+      <View
+        tokenId={token.id}
+        balances={
+          new Balances([
+            gammaBalance(ADDRESS, [held("120000000"), borrowed(CONTACT, "165100000", "100000000")]),
+            gammaBalance(SECOND_ACCOUNT, [borrowed(OTHER_COLDKEY, "400000000")]),
+          ])
+        }
+      />
+    )
+    const heading = screen.getByRole("heading", { name: "Excluded from total" })
+    const titles = screen.getAllByText(byWholeText("Borrowed"))
+    expect(titles).toHaveLength(2)
+    expect(screen.getByText("Unallocated").compareDocumentPosition(heading)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    )
+    for (const title of titles)
+      expect(heading.compareDocumentPosition(title)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    await waitFor(() => expect(textOf(rowOf(titles[0]))).toContain("0.4 بSN53"))
   })
 
   it("shows a lent deposit as a Lent row of the lender", async () => {
@@ -506,12 +564,13 @@ describe("dashboard TokenBalancesDetailRow", () => {
     expect(tag?.parentElement?.className).toBe("min-w-0 self-center")
   })
 
-  it("puts a locked row's spend limit in the Available column", () => {
+  it("keeps a borrowed limit next to its title and the amount on the right", () => {
     const { container } = render(
       <TokenBalancesDetailRow
         row={{
           key: "gamma-borrowed",
           title: "Borrowed",
+          gammaPosition: { kind: "borrowed", address: CONTACT },
           tokens: BigNumber(1),
           fiat: null,
           locked: true,
@@ -524,11 +583,10 @@ describe("dashboard TokenBalancesDetailRow", () => {
       />
     )
 
-    // title, Locked, Available
-    const [title, locked, available] = [...(container.firstElementChild?.children ?? [])]
-    expect(title?.textContent).toBe("Borrowed")
-    expect(locked?.textContent).not.toContain("Daily limit")
-    expect(available?.textContent).toContain("Daily limit: 0.1 بSN53")
+    const [title, amount] = [...(container.firstElementChild?.children ?? [])]
+    expect(textOf(title)).toContain("Daily limit: 0.1 بSN53")
+    expect(title.classList).toContain("col-span-2")
+    expect(textOf(amount)).not.toContain("Daily limit")
   })
 
   it("hides a spend limit with the other balances", () => {
@@ -569,6 +627,11 @@ describe("dashboard TokenBalancesList header for gamma credits", () => {
   const LENT_DEPOSIT = deposit(LENT_HOTKEY, "200000000", "200000000", null, "lent")
 
   it.each([
+    [
+      "borrowed credits excluded from both columns",
+      [held("120000000"), borrowed(CONTACT, "165100000")],
+      ["", "0.12 بSN53A$0.18"],
+    ],
     ["held gamma alone as available", [held("300000000")], ["", "0.3 بSN53A$0.45"]],
     [
       "own deposits separately from held gamma",
