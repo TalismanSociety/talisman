@@ -22,12 +22,11 @@ const token: SubGammaToken = {
   isTransferable: false,
 }
 
-/** "free": on a key the account owns; "reserved": lent */
-const deposit = (hotkey: string, amount: string, type: "free" | "reserved") => ({
-  type,
+const deposit = (hotkey: string, amount: string, ownership: "own" | "lent") => ({
+  type: "reserved" as const,
   label: `gamma-deposit:${hotkey}`,
   amount,
-  meta: { type: "gamma-deposit", hotkey, spendable: amount, dailySpendCap: null },
+  meta: { type: "gamma-deposit", ownership, hotkey, spendable: amount, dailySpendCap: null },
 })
 
 const display = vi.hoisted(() => ({ balances: undefined as unknown }))
@@ -70,22 +69,19 @@ const groupsOf = (values: ReturnType<typeof deposit>[]) => {
 }
 
 describe("popup symbol balances for gamma credits", () => {
-  it("puts an account with only its own deposit under Available, not Locked", () => {
-    expect(groupsOf([deposit(OWN_HOTKEY, "577000000", "free")])).toEqual({
-      available: [["γSN51", ["0.577"]]],
-      locked: [],
+  it("puts an account with only its own deposit under Locked", () => {
+    expect(groupsOf([deposit(OWN_HOTKEY, "577000000", "own")])).toEqual({
+      available: [],
+      locked: [["γSN51", ["0.577"]]],
     })
   })
 
-  it("puts an own deposit under Available and a lent one under Locked", () => {
+  it("puts both own and lent deposits under Locked", () => {
     expect(
-      groupsOf([
-        deposit(OWN_HOTKEY, "577000000", "free"),
-        deposit(LENT_HOTKEY, "737000000", "reserved"),
-      ])
+      groupsOf([deposit(OWN_HOTKEY, "577000000", "own"), deposit(LENT_HOTKEY, "737000000", "lent")])
     ).toEqual({
-      available: [["γSN51", ["0.577"]]],
-      locked: [["γSN51", ["0.737"]]],
+      available: [],
+      locked: [["γSN51", ["1.314"]]],
     })
   })
 })

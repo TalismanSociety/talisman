@@ -34,19 +34,19 @@ const token: SubGammaToken = {
   isTransferable: false,
 }
 
-/** "free": on a key the account owns; "reserved": lent */
 const deposit = (
   hotkey: string,
   balance: string,
   spendable: string,
   dailySpendCap: string | null,
-  type: "free" | "reserved" = "free"
+  ownership: "own" | "lent" | "unknown" = "own"
 ) => ({
-  type,
+  type: "reserved",
   label: `gamma-deposit:${hotkey}`,
   amount: balance,
   meta: {
     type: "gamma-deposit",
+    ownership,
     hotkey,
     spendable,
     dailySpendCap,
@@ -158,8 +158,7 @@ const rowOf = (element: HTMLElement) => {
 
 const rowTextOf = (text: string) => textOf(rowOf(screen.getByText(byWholeText(text))))
 
-/** the one loan title whose row reads `rowText` */
-const loanTitle = (title: "Lent" | "Borrowed", rowText: string) => {
+const positionTitle = (title: "Lent" | "Borrowed" | "Deposited", rowText: string) => {
   const titles = screen
     .getAllByText(byWholeText(title))
     .filter((element) => textOf(rowOf(element))?.includes(rowText))
@@ -167,8 +166,7 @@ const loanTitle = (title: "Lent" | "Borrowed", rowText: string) => {
   return titles[0] as HTMLElement
 }
 
-/** hovers a loan title and returns the tooltip that names the other side of the loan */
-const hoverLoan = async (title: HTMLElement) => {
+const hoverPosition = async (title: HTMLElement) => {
   fireEvent.mouseEnter(title)
   return screen.findByRole("tooltip")
 }
@@ -188,29 +186,63 @@ describe.each([
     "dashboard",
     TokenBalances,
     {
-      own: ["A$3.23", "A$3.23"],
+      own: ["A$3.23", "A$0.00", "A$3.00", "A$0.23"],
       borrowed: ["A$0.00", "A$0.30"],
-      withBorrowed: ["A$3.23", "A$3.23", "A$0.30"],
+      withBorrowed: ["A$3.23", "A$0.00", "A$3.00", "A$0.30", "A$0.23"],
     },
   ],
   [
     "popup",
     PopupTokenBalances,
-    { own: ["A$3.23"], borrowed: ["A$0.30"], withBorrowed: ["A$3.23", "A$0.30"] },
+    {
+      own: ["A$3.00", "A$0.23"],
+      borrowed: ["A$0.30"],
+      withBorrowed: ["A$3.00", "A$0.30", "A$0.23"],
+    },
   ],
 ])("%s TokenBalancesList for gamma credits", (_, View, fiatTexts) => {
   beforeEach(() => {
     navigation.selectedAccount = { address: ADDRESS }
   })
 
-  it("puts the deposits on the account's own keys in its Available row", async () => {
+  it("shows one row for each deposit and identifies its key", async () => {
     const { container } = render(<View tokenId={token.id} balances={balances} />)
-
-    await waitFor(() => expect(rowTextOf("Available")).toContain("2.154 بSN53"))
-    expect(screen.queryByText("5ExmGp…UokHns")).toBeNull()
-    expect(screen.queryByText("5DbyUg…JCP5Ck")).toBeNull()
-    expect(screen.queryByText("Lent")).toBeNull()
     await waitFor(() => expect(fiatTextsIn(container)).toEqual(fiatTexts.own))
+    expect(screen.getAllByText(byWholeText("Deposited"))).toHaveLength(2)
+    expect(screen.queryByText("Lent")).toBeNull()
+    expect(screen.queryByText("Unallocated")).toBeNull()
+    const paused = positionTitle("Deposited", "Paused")
+    expect(textOf(await hoverPosition(paused))).toBe(`Your key${PAUSED_HOTKEY}`)
+  })
+
+  it("separates directly held credits from a paused deposit on the account itself", async () => {
+    render(
+      <View
+        tokenId={token.id}
+        balances={toBalances([held("100000000"), deposit(ADDRESS, "183365166", "0", "0")])}
+      />
+    )
+    await waitFor(() => expect(rowTextOf("Unallocated")).toContain("0.1 بSN53"))
+    expect(rowTextOf("Deposited")).toContain("Paused")
+    await waitFor(() => expect(rowTextOf("Deposited")).toContain("0.1834 بSN53"))
+    expect(screen.queryByText("Available")).toBeNull()
+    expect(screen.queryByText("Lent")).toBeNull()
+  })
+
+  it("displays an unknown owner neutrally while preserving the key and limit", async () => {
+    render(
+      <View
+        tokenId={token.id}
+        balances={toBalances([
+          deposit(OPEN_HOTKEY, "400000000", "100000000", "100000000", "unknown"),
+        ])}
+      />
+    )
+    await waitFor(() => expect(rowTextOf("Deposited")).toContain("Daily limit: 0.1 بSN53"))
+    expect(screen.queryByText("Lent")).toBeNull()
+    const title = screen.getByText(byWholeText("Deposited"))
+    act(() => title.focus())
+    expect(textOf(await screen.findByRole("tooltip"))).toBe(`Unknown key owner${OPEN_HOTKEY}`)
   })
 
   it("shows one Lent row per key the account lent to, naming the key on hover", async () => {
@@ -219,24 +251,24 @@ describe.each([
         tokenId={token.id}
         balances={toBalances([
           deposit(OPEN_HOTKEY, "154770370", "154770370", null),
-          deposit(PAUSED_HOTKEY, "2000000000", "0", "0", "reserved"),
-          deposit(LENT_HOTKEY, "3504019047047", "3504019047047", null, "reserved"),
+          deposit(PAUSED_HOTKEY, "2000000000", "0", "0", "lent"),
+          deposit(LENT_HOTKEY, "3504019047047", "3504019047047", null, "lent"),
         ])}
       />
     )
 
     await waitFor(() =>
-      expect(textOf(rowOf(loanTitle("Lent", "3,504")))).toContain("Lent3,504 بSN53")
+      expect(textOf(rowOf(positionTitle("Lent", "3,504")))).toContain("Lent3,504 بSN53")
     )
-    const paused = loanTitle("Lent", "Paused")
+    const paused = positionTitle("Lent", "Paused")
     expect(textOf(rowOf(paused))).toContain("2 بSN53")
     // the account's own key is not lent
     expect(screen.getAllByText(byWholeText("Lent"))).toHaveLength(2)
-    expect(textOf(await hoverLoan(paused))).toBe(`Lent to ${PAUSED_HOTKEY}`)
+    expect(textOf(await hoverPosition(paused))).toBe(`Lent to ${PAUSED_HOTKEY}`)
     // one account's view names no owner, as for every other token
     expect(screen.queryByText("Main")).toBeNull()
     expect(screen.queryByRole("button", { name: "Lent" })).toBeNull()
-    await waitFor(() => expect(rowTextOf("Available")).toContain("0.1548 بSN53"))
+    await waitFor(() => expect(rowTextOf("Deposited")).toContain("0.1548 بSN53"))
   })
 
   it("shows borrowed gamma as a Borrowed row naming the lender on hover, outside every total", async () => {
@@ -251,7 +283,7 @@ describe.each([
     expect(screen.queryByText("Available")).toBeNull()
     expect(screen.queryByText(/Daily limit/)).toBeNull()
     await waitFor(() => expect(fiatTextsIn(container)).toEqual(fiatTexts.borrowed))
-    expect(textOf(await hoverLoan(screen.getByText(byWholeText("Borrowed"))))).toBe(
+    expect(textOf(await hoverPosition(screen.getByText(byWholeText("Borrowed"))))).toBe(
       `Borrowed from ${OTHER_COLDKEY}`
     )
   })
@@ -293,7 +325,7 @@ describe.each([
 
     await waitFor(() => expect(rowTextOf("Borrowed")).toContain("0.1981 بSN53"))
     await waitFor(() => expect(fiatTextsIn(container)).toEqual(fiatTexts.withBorrowed))
-    expect(textOf(await hoverLoan(screen.getByText(byWholeText("Borrowed"))))).toBe(
+    expect(textOf(await hoverPosition(screen.getByText(byWholeText("Borrowed"))))).toBe(
       `Borrowed from Lium${CONTACT}`
     )
   })
@@ -312,7 +344,7 @@ describe.each([
       <View
         tokenId={token.id}
         balances={toBalances([
-          deposit(LENT_HOTKEY, "3504019047047", "3504019047047", null, "reserved"),
+          deposit(LENT_HOTKEY, "3504019047047", "3504019047047", null, "lent"),
         ])}
       />
     )
@@ -326,13 +358,13 @@ describe.each([
       <View
         tokenId={token.id}
         balances={toBalances([
-          deposit(LENT_HOTKEY, "3504019047047", "3504019047047", null, "reserved"),
+          deposit(LENT_HOTKEY, "3504019047047", "3504019047047", null, "lent"),
         ])}
       />
     )
     const { container: keyOrb } = render(<TalismanOrb seed={LENT_HOTKEY} />)
 
-    const tooltip = await hoverLoan(await screen.findByText(byWholeText("Lent")))
+    const tooltip = await hoverPosition(await screen.findByText(byWholeText("Lent")))
     expect(textOf(tooltip)).toBe(`Lent to ${LENT_HOTKEY}`)
     expect(coloursOf(tooltip)).toEqual(coloursOf(keyOrb))
   })
@@ -341,7 +373,7 @@ describe.each([
     render(<View tokenId={token.id} balances={toBalances([borrowed(CONTACT, "198130878")])} />)
 
     await waitFor(() => expect(rowTextOf("Borrowed")).toContain("BorrowedMain0.1981 بSN53"))
-    expect(textOf(await hoverLoan(screen.getByText(byWholeText("Borrowed"))))).toBe(
+    expect(textOf(await hoverPosition(screen.getByText(byWholeText("Borrowed"))))).toBe(
       `Borrowed from Lium${CONTACT}`
     )
   })
@@ -353,7 +385,7 @@ describe.each([
         balances={
           new Balances([
             gammaBalance(ADDRESS, [
-              deposit(SECOND_ACCOUNT, "198130878", "198130878", null, "reserved"),
+              deposit(SECOND_ACCOUNT, "198130878", "198130878", null, "lent"),
             ]),
             gammaBalance(SECOND_ACCOUNT, [borrowed(ADDRESS, "198130878")]),
           ])
@@ -370,24 +402,28 @@ describe.each([
     )
   })
 
-  it("keeps the Borrowed row when the lender's deposit on that key is its own, with no Lent row", async () => {
-    render(
-      <View
-        tokenId={token.id}
-        balances={
-          new Balances([
-            gammaBalance(ADDRESS, [
-              deposit(SECOND_ACCOUNT, "198130878", "198130878", null, "free"),
-            ]),
-            gammaBalance(SECOND_ACCOUNT, [borrowed(ADDRESS, "198130878")]),
-          ])
-        }
-      />
-    )
+  it.each(["own", "unknown"] as const)(
+    "shows a matching %s deposit only once across accounts",
+    async (ownership) => {
+      render(
+        <View
+          tokenId={token.id}
+          balances={
+            new Balances([
+              gammaBalance(ADDRESS, [
+                deposit(SECOND_ACCOUNT, "198130878", "198130878", null, ownership),
+              ]),
+              gammaBalance(SECOND_ACCOUNT, [borrowed(ADDRESS, "198130878")]),
+            ])
+          }
+        />
+      )
 
-    await waitFor(() => expect(rowTextOf("Borrowed")).toContain("0.1981 بSN53"))
-    expect(screen.queryByText(/^Lent/)).toBeNull()
-  })
+      await waitFor(() => expect(rowTextOf("Deposited")).toContain("0.1981 بSN53"))
+      expect(screen.queryByText(/^Borrowed/)).toBeNull()
+      expect(screen.queryByText(/^Lent/)).toBeNull()
+    }
+  )
 
   it("copies the other side's address, not the owner's, from a loan title's tooltip", async () => {
     render(
@@ -398,7 +434,7 @@ describe.each([
     )
     writeText.mockClear()
 
-    const tooltip = await hoverLoan(await screen.findByText(byWholeText("Borrowed")))
+    const tooltip = await hoverPosition(await screen.findByText(byWholeText("Borrowed")))
     expect(textOf(tooltip)).toBe(`Borrowed from Ledger${SECOND_ACCOUNT}`)
     fireEvent.click(within(tooltip).getByRole("button"))
 
@@ -489,19 +525,19 @@ describe("dashboard TokenBalancesList header for gamma credits", () => {
   })
 
   const OWN_DEPOSIT = deposit(OPEN_HOTKEY, "154770370", "154770370", null)
-  const LENT_DEPOSIT = deposit(LENT_HOTKEY, "200000000", "200000000", null, "reserved")
+  const LENT_DEPOSIT = deposit(LENT_HOTKEY, "200000000", "200000000", null, "lent")
 
   it.each([
     ["held gamma alone as available", [held("300000000")], ["", "0.3 بSN53A$0.45"]],
     [
-      "own deposits as available beside held gamma",
+      "own deposits separately from held gamma",
       [OWN_DEPOSIT, held("300000000")],
-      ["", "0.4548 بSN53A$0.68"],
+      ["0.1548 بSN53A$0.23", "0.3 بSN53A$0.45"],
     ],
     [
-      "lent deposits as locked and own ones as available",
+      "lent and own deposits together",
       [OWN_DEPOSIT, LENT_DEPOSIT],
-      ["0.2 بSN53A$0.30", "0.1548 بSN53A$0.23"],
+      ["0.3548 بSN53A$0.53", "0 بSN53A$0.00"],
     ],
   ])("shows %s", async (_, values, cells) => {
     render(<TokenBalances tokenId={token.id} balances={toBalances(values)} />)

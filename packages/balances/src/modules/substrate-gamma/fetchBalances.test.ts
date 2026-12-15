@@ -12,7 +12,7 @@ import {
   metadataWithU64Owner,
   recordedChain as recorded,
 } from "./__fixtures__/fakeGammaChain"
-import { getGammaDeposits } from "./deposits"
+import { type GammaDepositOwnership, getGammaPositions } from "./deposits"
 import { fetchBalances } from "./fetchBalances"
 import { getMiniMetadata } from "./getMiniMetadata"
 
@@ -79,19 +79,19 @@ const errorMessages = (result: Awaited<ReturnType<typeof run>>) =>
 const errorsForSingle = (networkId: string, message: string) =>
   requestedTokenIds(networkId).map((tokenId) => [tokenId, SINGLE, message])
 
-/** "free": on a key the account owns, or whose owner was not read; "reserved": lent */
 const deposit = (
   hotkey: string,
   amount: string,
-  type: "free" | "reserved",
+  ownership: GammaDepositOwnership,
   { spendable = amount, dailySpendCap = null as string | null } = {}
 ) => ({
-  type,
+  type: "reserved",
   label: `gamma-deposit:${hotkey}`,
   amount,
   meta: {
     type: "gamma-deposit",
     hotkey,
+    ownership,
     spendable,
     dailySpendCap,
   },
@@ -109,7 +109,7 @@ const SINGLE_READ = [
   ["state_queryStorageAt", `deposit 25 ${SINGLE_HOTKEY}`, `owner ${SINGLE_HOTKEY}`],
 ]
 const SINGLE_BALANCE = (networkId: string) => [
-  [`${networkId}:substrate-gamma:25`, [deposit(SINGLE_HOTKEY, "154770370", "free")]],
+  [`${networkId}:substrate-gamma:25`, [deposit(SINGLE_HOTKEY, "154770370", "own")]],
 ]
 const tokenValues = ({ success }: Awaited<ReturnType<typeof run>>) =>
   success.map(({ tokenId, values }) => [tokenId, values])
@@ -128,7 +128,7 @@ describe("substrate-gamma fetchBalances", () => {
           address: SINGLE,
           tokenId: "bittensor:substrate-gamma:25",
           networkId: "bittensor",
-          values: [deposit(SINGLE_HOTKEY, "154770370", "free")],
+          values: [deposit(SINGLE_HOTKEY, "154770370", "own")],
         },
         {
           source: "substrate-gamma",
@@ -137,8 +137,8 @@ describe("substrate-gamma fetchBalances", () => {
           tokenId: "bittensor:substrate-gamma:28",
           networkId: "bittensor",
           values: [
-            deposit(PAUSED_OWN_KEY, "250035491412", "free"),
-            deposit(PAUSED_UNLINKED_KEY, "9966901290", "reserved"),
+            deposit(PAUSED_OWN_KEY, "250035491412", "own"),
+            deposit(PAUSED_UNLINKED_KEY, "9966901290", "lent"),
           ],
         },
       ],
@@ -189,7 +189,7 @@ describe("substrate-gamma fetchBalances", () => {
         { netuids: [25] }
       )
     const spendableOf = async (blockNumber: bigint) =>
-      getGammaDeposits((await capped(blockNumber)).success[0]).map(
+      getGammaPositions((await capped(blockNumber)).success[0]).deposits.map(
         ({ spendable, status }) => `${spendable} ${status}`
       )
 
@@ -198,7 +198,7 @@ describe("substrate-gamma fetchBalances", () => {
     expect(await spendableOf(9000n)).toEqual(["1000000000 capped"])
   })
 
-  it("emits the deposits without owners when an owner does not decode to an address", async () => {
+  it("marks ownership as unknown when an owner does not decode to an address", async () => {
     const chain = recordedChain()
 
     const result = await run(chain, [SINGLE], {
@@ -207,7 +207,7 @@ describe("substrate-gamma fetchBalances", () => {
     })
 
     expect(tokenValues(result)).toEqual([
-      ["u64-owners:substrate-gamma:25", [deposit(SINGLE_HOTKEY, "154770370", "free")]],
+      ["u64-owners:substrate-gamma:25", [deposit(SINGLE_HOTKEY, "154770370", "unknown")]],
     ])
     expect(result.errors).toEqual([])
     expect(vi.mocked(log.warn).mock.calls).toEqual([
@@ -394,7 +394,11 @@ describe("substrate-gamma fetchBalances on recorded API key owners", () => {
     const { success } = await run(chain, [coldkey], { netuids })
     return success.map((balance) => [
       balance.tokenId,
-      getGammaDeposits(balance).map(({ hotkey, ownership, status }) => [hotkey, ownership, status]),
+      getGammaPositions(balance).deposits.map(({ hotkey, ownership, status }) => [
+        hotkey,
+        ownership,
+        status,
+      ]),
     ])
   }
 
@@ -407,19 +411,19 @@ describe("substrate-gamma fetchBalances on recorded API key owners", () => {
     ])
   })
 
-  it("keeps deposits on keys linked to the funder as balance, lends the unlinked ones and pauses a zero cap", async () => {
+  it("identifies linked and unlinked keys and pauses a zero cap", async () => {
     expect(await ownerships(PAUSED, [28, 53], "gamma.497.9597631.json.gz")).toEqual([
       [
         "bittensor:substrate-gamma:28",
         [
-          [PAUSED_OWN_KEY, "balance", "open"],
+          [PAUSED_OWN_KEY, "own", "open"],
           [PAUSED_UNLINKED_KEY, "lent", "open"],
         ],
       ],
       [
         "bittensor:substrate-gamma:53",
         [
-          [PAUSED_OWN_KEY, "balance", "paused"],
+          [PAUSED_OWN_KEY, "own", "paused"],
           ["5Co2v4ET4pZ4ikB7s5CDDSxjhaGuTf2rUqRhrjt8H8WTTQ1A", "lent", "open"],
         ],
       ],
@@ -449,9 +453,9 @@ describe("substrate-gamma fetchBalances borrowed gamma", () => {
         tokenId: "bittensor:substrate-gamma:51",
         networkId: "bittensor",
         values: [
-          deposit(SN51_LENDER, "204530599", "free"),
-          deposit(SN51_BORROWER, "198130878", "reserved"),
-          deposit(SN51_BORROWER_B, "198302656", "reserved"),
+          deposit(SN51_LENDER, "204530599", "own"),
+          deposit(SN51_BORROWER, "198130878", "lent"),
+          deposit(SN51_BORROWER_B, "198302656", "lent"),
         ],
       },
       {
@@ -500,9 +504,9 @@ describe("substrate-gamma fetchBalances borrowed gamma", () => {
       [
         SN51_LENDER,
         [
-          deposit(SN51_LENDER, "204530599", "free"),
-          deposit(SN51_BORROWER, "198130878", "reserved"),
-          deposit(SN51_BORROWER_B, "198302656", "reserved"),
+          deposit(SN51_LENDER, "204530599", "own"),
+          deposit(SN51_BORROWER, "198130878", "lent"),
+          deposit(SN51_BORROWER_B, "198302656", "lent"),
           { type: "free", label: "free", amount: "300000000" },
         ],
       ],

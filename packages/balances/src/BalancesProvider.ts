@@ -45,7 +45,7 @@ import {
 } from "rxjs"
 import { withRetry } from "viem"
 
-import { BALANCE_MODULES, type ChainConnectors, findDTaoConvictionLock, getGammaBorrowed } from "."
+import { BALANCE_MODULES, type ChainConnectors, findDTaoConvictionLock, getGammaPositions } from "."
 import { getBalanceId, getRawLocks, getRawTotalPlanck } from "./classes"
 import { getMiniMetadatas, getSpecVersion } from "./getMiniMetadatas"
 import log from "./log"
@@ -55,6 +55,7 @@ import {
   GENERIC_DRIFT_TOLERANCE_BPS,
   stabilizeModuleResults,
 } from "./modules/shared/stabilizeBalances"
+import { hasCurrentGammaPositions } from "./modules/substrate-gamma/deposits"
 import {
   type Address,
   deriveMiniMetadataId,
@@ -109,7 +110,7 @@ export const isNonEmptyDotBalance = (b: IBalance): boolean => {
     !!findDTaoConvictionLock(
       rawLocks.map((lock) => ({ amount: { planck: BigInt(lock.amount) }, meta: lock.meta }))
     ) ||
-    getGammaBorrowed(b) !== null
+    (b.source === "substrate-gamma" && getGammaPositions(b).borrowed !== null)
   )
 }
 
@@ -134,7 +135,10 @@ export class BalancesProvider {
     this.#chaindataProvider = chaindataProvider
     this.#chainConnectors = chainConnectors
     this.#storageValue = {
-      balances: keyBy(storage.balances.filter(isNotNil), (b) => getBalanceId(b)),
+      balances: keyBy(
+        storage.balances.filter((b) => isNotNil(b) && hasCurrentGammaPositions(b)),
+        (b) => getBalanceId(b)
+      ),
       miniMetadatas: keyBy(storage.miniMetadatas.filter(isNotNil), (m) => m.id),
     }
     this.#storage = new ReplaySubject<ProviderBalancesStorage>(1)

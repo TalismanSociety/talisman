@@ -4,7 +4,6 @@ export {
   type GammaDepositOwnership,
   type GammaDepositStatus,
   type GammaDepositView,
-  getGammaBorrowed,
-  getGammaDeposits,
+  getGammaPositions,
 } from "./deposits"
 export * from "./module"

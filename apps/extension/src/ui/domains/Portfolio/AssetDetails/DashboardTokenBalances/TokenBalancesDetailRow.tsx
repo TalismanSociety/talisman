@@ -4,7 +4,7 @@ import type { BalancesStatus } from "@ui/hooks/useBalancesStatus"
 import { cn } from "@ui/util/cn"
 
 import { ConvictionLockHotkeyTag } from "../ConvictionLockHotkeyTag"
-import { GammaLoanTitle } from "../GammaLoanTitle"
+import { GammaPositionTitle } from "../GammaPositionTitle"
 import { GammaSpendLimit } from "../GammaSpendLimit"
 import type { BalanceDetailRow } from "../useTokenBalances"
 import { AssetState } from "./AssetState"
@@ -30,7 +30,13 @@ export const TokenBalancesDetailRow = ({
     >
       <div>
         <AssetState
-          title={row.gammaLoan ? <GammaLoanTitle loan={row.gammaLoan} /> : row.title}
+          title={
+            row.gammaPosition ? (
+              <GammaPositionTitle position={row.gammaPosition} title={row.title} />
+            ) : (
+              row.title
+            )
+          }
           titleSuffix={
             row.lockHotkey ? <ConvictionLockHotkeyTag hotkey={row.lockHotkey} /> : undefined
           }
@@ -48,14 +54,13 @@ export const TokenBalancesDetailRow = ({
           tokens={row.tokens}
           fiat={row.fiat}
           symbol={symbol}
-          locked={row.locked}
+          locked={row.locked && !row.gammaPosition}
           balancesStatus={status}
           className={cn(
             (status.status === "fetching" || row.isLoading) && "animate-pulse transition-opacity"
           )}
         />
       </div>
-      {/* a locked row's limit sits in the Available column: how much of it can be spent */}
       {!!row.locked && row.spendLimit && (
         <div className="flex h-16.5 flex-col justify-center whitespace-nowrap p-8 text-right text-body-secondary text-sm">
           <GammaSpendLimit limit={row.spendLimit} symbol={symbol} />

@@ -7,8 +7,7 @@ import {
   filterBaseLocks,
   findDTaoConvictionLock,
   getBalanceId,
-  getGammaBorrowed,
-  getGammaDeposits,
+  getGammaPositions,
   getLockTitle,
   isDTaoClaimableLock,
   isEvmMirrorWithdrawableLock,
@@ -27,7 +26,7 @@ import { useTranslation } from "react-i18next"
 
 import { usePortfolioNavigation } from "../usePortfolioNavigation"
 import { useTokenBalancesSummary } from "../useTokenBalancesSummary"
-import type { GammaLoan } from "./GammaLoanTitle"
+import type { GammaPosition } from "./GammaPositionTitle"
 
 export type BalanceDetailRow = {
   key: string | BalanceLockType
@@ -41,9 +40,7 @@ export type BalanceDetailRow = {
   meta?: any
   /** validator (hotkey) a dtao conviction lock is keyed to, if this row is such a lock */
   lockHotkey?: string
-  /** the gamma loan the row shows, named in its title */
-  gammaLoan?: GammaLoan
-  /** tokens a capped gamma loan's spender may use per day; zero: paused; absent: no cap */
+  gammaPosition?: GammaPosition
   spendLimit?: BigNumber
   isLoading?: boolean
   balance: Balance | null
@@ -61,35 +58,8 @@ const toComparable = (address: string) => {
 const loanKey = (tokenId: string, borrower: string, lender: string) =>
   `${tokenId}|${toComparable(borrower)}|${toComparable(lender)}`
 
-/**
- * Ids of the balances whose borrowed gamma came from a lender among these same balances: the
- * lender's Lent row already shows that loan.
- */
-const getGammaBorrowersOfShownLenders = (balances: Balance[]) => {
-  const gamma = balances.filter((b) => b.token?.type === "substrate-gamma")
-  // only a lent deposit has a Lent row
-  const lent = new Set(
-    gamma.flatMap((b) =>
-      getGammaDeposits(b.toJSON())
-        .filter(({ ownership }) => ownership === "lent")
-        .map(({ hotkey }) => loanKey(b.tokenId, hotkey, b.address))
-    )
-  )
-  return new Set(
-    gamma
-      .filter((b) => {
-        const borrowed = getGammaBorrowed(b.toJSON())
-        return !!borrowed && lent.has(loanKey(b.tokenId, b.address, borrowed.lender))
-      })
-      .map((b) => b.id)
-  )
-}
-
 const toTokens = (planck: bigint, decimals: number) =>
   BigNumber(planckToTokens(planck.toString(), decimals))
-
-const toSpendLimit = (dailySpendCap: bigint | null, decimals: number) =>
-  dailySpendCap === null ? undefined : toTokens(dailySpendCap, decimals)
 
 type TokenBalancesParams = {
   tokenId: TokenId
@@ -109,7 +79,64 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
   const detailRows = useMemo((): BalanceDetailRow[] => {
     if (!summary) return []
 
-    const borrowersOfShownLenders = getGammaBorrowersOfShownLenders(tokenBalances.each)
+    if (token?.type === "substrate-gamma") {
+      const positions = tokenBalances.each.map((balance) => ({
+        balance,
+        ...getGammaPositions(balance.toJSON()),
+      }))
+      const shownDeposits = new Set(
+        positions.flatMap(({ balance, deposits }) =>
+          deposits.map(({ hotkey }) => loanKey(balance.tokenId, hotkey, balance.address))
+        )
+      )
+
+      return positions
+        .flatMap(({ balance, held, deposits, borrowed }) => {
+          const row = (
+            key: string,
+            title: string,
+            amount: bigint,
+            gammaPosition?: GammaPosition,
+            cap?: bigint | null
+          ): BalanceDetailRow => ({
+            key: `${balance.id}-${key}`,
+            title,
+            tokens: toTokens(amount, token.decimals),
+            fiat: new BalanceFormatter(amount, token.decimals, balance.rates).fiat(currency),
+            locked: !!gammaPosition,
+            address: account ? undefined : balance.address,
+            balance,
+            gammaPosition,
+            spendLimit: cap == null ? undefined : toTokens(cap, token.decimals),
+          })
+
+          const rows = deposits.map(({ hotkey, ownership, balance, dailySpendCap }) =>
+            row(
+              `gamma-${hotkey}`,
+              ownership === "lent" ? t("Lent") : t("Deposited"),
+              balance,
+              { kind: ownership, address: hotkey },
+              dailySpendCap
+            )
+          )
+          if (held > 0n) rows.push(row("held", t("Unallocated"), held))
+          if (
+            borrowed &&
+            !shownDeposits.has(loanKey(balance.tokenId, balance.address, borrowed.lender))
+          )
+            rows.push(
+              row(
+                "gamma-borrowed",
+                t("Borrowed"),
+                borrowed.balance,
+                { kind: "borrowed", address: borrowed.lender },
+                borrowed.dailySpendCap
+              )
+            )
+          return rows
+        })
+        .sort(sortBigBy("tokens", true))
+    }
 
     // AVAILABLE
     const available = account
@@ -155,26 +182,8 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
     )
 
     // RESERVED
-    const reserved = tokenBalances.each.flatMap((b): BalanceDetailRow[] => {
-      const token = b.token
-      if (token?.type === "substrate-gamma")
-        // deposits on the account's own keys are in its Available row
-        return getGammaDeposits(b.toJSON())
-          .filter(({ ownership }) => ownership === "lent")
-          .map(({ hotkey, balance, dailySpendCap }) => ({
-            key: `${b.id}-gamma-${hotkey}`,
-            tokens: toTokens(balance, token.decimals),
-            fiat: new BalanceFormatter(balance, token.decimals, b.rates).fiat(currency),
-            locked: true,
-            title: t("Lent"),
-            gammaLoan: { direction: "lent", counterparty: hotkey },
-            spendLimit: toSpendLimit(dailySpendCap, token.decimals),
-            // only show address when we're viewing balances for all accounts
-            address: account ? undefined : b.address,
-            balance: b,
-          }))
-
-      return b.reserves.map((reserve, index) => ({
+    const reserved = tokenBalances.each.flatMap((b) =>
+      b.reserves.map((reserve, index) => ({
         key: `${b.id}-reserved-${index}`,
         title: getLockTitle(reserve, { balance: b }),
         // biome-ignore lint/suspicious/noExplicitAny: legacy
@@ -187,30 +196,7 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
         meta: reserve.meta,
         balance: b,
       }))
-    })
-
-    // BORROWED GAMMA
-    const borrowed = tokenBalances.each.flatMap((b): BalanceDetailRow[] => {
-      const token = b.token
-      const gammaBorrowed = token?.type === "substrate-gamma" && getGammaBorrowed(b.toJSON())
-      // its lender's Lent row, on this screen too, already shows it
-      if (!gammaBorrowed || borrowersOfShownLenders.has(b.id)) return []
-      const { lender, balance, dailySpendCap } = gammaBorrowed
-      return [
-        {
-          key: `${b.id}-gamma-borrowed`,
-          tokens: toTokens(balance, token.decimals),
-          fiat: new BalanceFormatter(balance, token.decimals, b.rates).fiat(currency),
-          locked: true,
-          title: t("Borrowed"),
-          gammaLoan: { direction: "borrowed", counterparty: lender },
-          spendLimit: toSpendLimit(dailySpendCap, token.decimals),
-          // only show address when we're viewing balances for all accounts
-          address: account ? undefined : b.address,
-          balance: b,
-        },
-      ]
-    })
+    )
 
     // STAKED (NOM POOLS)
     const staked = tokenBalances.each.flatMap((b) =>
@@ -229,10 +215,10 @@ export const useTokenBalances = ({ tokenId, balances }: TokenBalancesParams) => 
       }))
     )
 
-    return [...available, ...locked, ...reserved, ...borrowed, ...staked]
+    return [...available, ...locked, ...reserved, ...staked]
       .filter((row) => row?.tokens.gt(0))
       .sort(sortBigBy("tokens", true))
-  }, [summary, account, t, tokenBalances, tokenId, currency])
+  }, [summary, account, t, token, tokenBalances, tokenId, currency])
 
   const status = useBalancesStatus(balances)
 

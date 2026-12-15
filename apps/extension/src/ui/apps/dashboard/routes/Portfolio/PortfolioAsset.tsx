@@ -37,6 +37,7 @@ const HeaderRow: FC<{
   balances: Balances | undefined
 }> = ({ token, summary, balances }) => {
   const { t } = useTranslation()
+  const isGamma = token?.type === "substrate-gamma"
   const canHaveLockedState = Boolean(token?.networkId)
 
   // a borrower's page keeps the header, as the lender's does, though borrowed gamma totals zero
@@ -58,17 +59,17 @@ const HeaderRow: FC<{
           <>
             <Statistics
               className="h-auto w-auto items-end p-0 pr-8"
-              title={t("Locked")}
+              title={isGamma ? t("Deposited") : t("Locked")}
               tokens={summary.lockedTokens}
               fiat={summary.lockedFiat}
               token={token}
-              locked
+              locked={!isGamma}
               showTokens
               align="right"
             />
             <Statistics
               className="h-auto w-auto items-end p-0"
-              title={t("Available")}
+              title={isGamma ? t("Unallocated") : t("Available")}
               tokens={summary.availableTokens}
               fiat={summary.availableFiat}
               token={token}

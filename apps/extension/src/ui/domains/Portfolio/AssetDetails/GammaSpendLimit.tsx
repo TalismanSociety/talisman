@@ -2,7 +2,7 @@ import { Tokens } from "@ui/domains/Asset/Tokens"
 import type BigNumber from "bignumber.js"
 import { Trans, useTranslation } from "react-i18next"
 
-/** a capped gamma loan's daily limit, hidden with the other balances; a zero cap pauses it */
+/** a gamma deposit's daily limit, hidden with the other balances; a zero cap pauses it */
 export const GammaSpendLimit = ({ limit, symbol }: { limit: BigNumber; symbol: string }) => {
   const { t } = useTranslation()
 

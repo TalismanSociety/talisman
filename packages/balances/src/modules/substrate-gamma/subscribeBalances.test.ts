@@ -15,7 +15,7 @@ import {
   fifteenGammaAccounts,
   metadataAtVersion,
 } from "./__fixtures__/fakeGammaChain"
-import { getGammaBorrowed, getGammaDeposits } from "./deposits"
+import { getGammaPositions } from "./deposits"
 import { getMiniMetadata } from "./getMiniMetadata"
 import { subscribeBalances } from "./subscribeBalances"
 
@@ -59,11 +59,14 @@ const subscribe = (
 }
 
 const view = ({ success, errors }: FetchBalanceResults) => ({
-  balances: success.map((balance) => [
-    balance.address,
-    getGammaDeposits(balance).map(({ hotkey, balance, ownership }) => [hotkey, balance, ownership]),
-    getGammaBorrowed(balance)?.balance ?? null,
-  ]),
+  balances: success.map((balance) => {
+    const { deposits, borrowed } = getGammaPositions(balance)
+    return [
+      balance.address,
+      deposits.map(({ hotkey, balance, ownership }) => [hotkey, balance, ownership]),
+      borrowed?.balance ?? null,
+    ]
+  }),
   errors: errors.map(({ address, error }) => [address, error.message]),
 })
 
@@ -102,7 +105,7 @@ const BALANCES = [
   [
     f0,
     [
-      [f0, 5n, "balance"],
+      [f0, 5n, "own"],
       [b0, 7n, "lent"],
     ],
     null,
@@ -110,14 +113,14 @@ const BALANCES = [
   [
     f1,
     [
-      [f1, 5n, "balance"],
+      [f1, 5n, "own"],
       [apiKey, 9n, "lent"],
     ],
     null,
   ],
-  [f2, [[f2, 5n, "balance"]], null],
-  [f3, [[f3, 5n, "balance"]], null],
-  [f4, [[f4, 5n, "balance"]], null],
+  [f2, [[f2, 5n, "own"]], null],
+  [f3, [[f3, 5n, "own"]], null],
+  [f4, [[f4, 5n, "own"]], null],
   [b0, [], 7n],
   [b1, [], 7n],
 ]
@@ -222,7 +225,7 @@ describe("substrate-gamma subscribeBalances", () => {
       [
         f0,
         [
-          [f0, 5n, "balance"],
+          [f0, 5n, "own"],
           [b0, 6n, "lent"],
         ],
         null,
@@ -285,7 +288,7 @@ describe("substrate-gamma subscribeBalances", () => {
     expect(emits.map(view).at(-1)?.balances[1]).toEqual([
       f1,
       [
-        [f1, 5n, "balance"],
+        [f1, 5n, "own"],
         [apiKey, 12n, "lent"],
       ],
       null,
@@ -317,7 +320,7 @@ describe("substrate-gamma subscribeBalances", () => {
     expect(emits.map(view).at(-1)?.balances[2]).toEqual([
       f2,
       [
-        [f2, 5n, "balance"],
+        [f2, 5n, "own"],
         [newKey, 3n, "lent"],
       ],
       null,
@@ -339,12 +342,12 @@ describe("substrate-gamma subscribeBalances", () => {
       ["state_subscribeStorage", ...stage1(accounts), ...owners(f0, b0, f1, f2, f3, f4)],
       ["state_unsubscribeStorage"],
     ])
-    expect(emits.map(view).at(-1)?.balances[1]).toEqual([f1, [[f1, 5n, "balance"]], null])
+    expect(emits.map(view).at(-1)?.balances[1]).toEqual([f1, [[f1, 5n, "own"]], null])
     expect(emits).toHaveLength(2)
     subscription.unsubscribe()
   })
 
-  it("emits a deposit as balance when its key gets linked to the funder, without a request", async () => {
+  it("emits an own deposit when its key gets linked to the funder, without a request", async () => {
     const chain = fakeGammaChain({ deposits })
     const { emits, subscription } = subscribe(chain)
     await settle()
@@ -356,8 +359,8 @@ describe("substrate-gamma subscribeBalances", () => {
     expect(emits.map(view).at(-1)?.balances[1]).toEqual([
       f1,
       [
-        [f1, 5n, "balance"],
-        [apiKey, 9n, "balance"],
+        [f1, 5n, "own"],
+        [apiKey, 9n, "own"],
       ],
       null,
     ])
@@ -398,16 +401,17 @@ describe("substrate-gamma subscribeBalances", () => {
     await settle()
 
     const heldOf = ({ success }: FetchBalanceResults) =>
-      success.flatMap(({ address, values }) =>
-        (values ?? []).flatMap(({ label, amount }) => (label === "free" ? [[address, amount]] : []))
-      )
+      success.flatMap((balance) => {
+        const { held } = getGammaPositions(balance)
+        return held ? [[balance.address, held]] : []
+      })
     expect(emits.map(heldOf)).toEqual([
       [],
       [
-        [f2, "400000000"],
-        [accounts[14], "100000000"],
+        [f2, 400000000n],
+        [accounts[14], 100000000n],
       ],
-      [[f2, "150000000"]],
+      [[f2, 150000000n]],
     ])
     expect(chain.takeRequests()).toEqual([])
     subscription.unsubscribe()
@@ -439,8 +443,9 @@ describe("substrate-gamma subscribeBalances refill", () => {
   const spendables = (emits: FetchBalanceResults[]) =>
     emits.map(
       ({ success }) =>
-        success.flatMap((balance) => getGammaDeposits(balance)).find(({ hotkey }) => hotkey === f0)
-          ?.spendable
+        success
+          .flatMap((balance) => getGammaPositions(balance).deposits)
+          .find(({ hotkey }) => hotkey === f0)?.spendable
     )
 
   it("fetches the block number on each tick while a deposit refills, and stops once it is full", async () => {
@@ -530,7 +535,9 @@ describe("substrate-gamma subscribeBalances runtime upgrade", () => {
 
     expect(
       emits.map(({ success }) =>
-        success.flatMap(getGammaDeposits).map(({ hotkey, spendable }) => [hotkey, spendable])
+        success
+          .flatMap((balance) => getGammaPositions(balance).deposits)
+          .map(({ hotkey, spendable }) => [hotkey, spendable])
       )
     ).toEqual([
       [

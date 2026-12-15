@@ -26,10 +26,16 @@ const token: SubGammaToken = {
 
 /** a deposit on a key the account owns */
 const DEPOSIT = {
-  type: "free",
+  type: "reserved",
   label: `gamma-deposit:${HOTKEY}`,
   amount: "154770370",
-  meta: { type: "gamma-deposit", hotkey: HOTKEY, spendable: "154770370", dailySpendCap: null },
+  meta: {
+    type: "gamma-deposit",
+    ownership: "own",
+    hotkey: HOTKEY,
+    spendable: "154770370",
+    dailySpendCap: null,
+  },
 }
 /** a deposit on a key linked to no account: lent */
 const LENT = {
@@ -38,6 +44,7 @@ const LENT = {
   amount: "200000000",
   meta: {
     type: "gamma-deposit",
+    ownership: "lent",
     hotkey: "5CPkt5tjuFfQDENcm2PCWz9vc5KesW9b4oRfg8zVNX9vC51F",
     spendable: "200000000",
     dailySpendCap: null,
@@ -79,12 +86,12 @@ const textOf = (element: Element) => element.textContent?.replaceAll("‎", "")
 describe("DashboardAssetRow for gamma credits", () => {
   it.each([
     ["held gamma alone as available", [HELD], ["", "0.3 بSN53A$0.45"]],
-    ["an own deposit as available beside held gamma", [DEPOSIT, HELD], ["", "0.4548 بSN53A$0.68"]],
     [
-      "a lent deposit as locked and an own one as available",
-      [DEPOSIT, LENT],
-      ["0.2 بSN53A$0.30", "0.1548 بSN53A$0.23"],
+      "an own deposit separately from held gamma",
+      [DEPOSIT, HELD],
+      ["0.1548 بSN53A$0.23", "0.3 بSN53A$0.45"],
     ],
+    ["own and lent deposits together", [DEPOSIT, LENT], ["0.3548 بSN53A$0.53", "0 بSN53A$0.00"]],
   ])("shows %s", async (_, values, cells) => {
     const balances = new Balances([
       new Balance(

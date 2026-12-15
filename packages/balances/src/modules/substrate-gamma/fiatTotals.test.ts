@@ -94,7 +94,7 @@ describe("gamma credits in fiat totals", () => {
     })
   })
 
-  it("count a lender's own deposit as transferable, its lent ones as unavailable, and never a borrower's borrowed gamma", async () => {
+  it("count own and lent deposits as unavailable and exclude borrowed gamma", async () => {
     const LENDER = "5CcU6DRpocLUWYJHuNLjB4gGyHJrkWuruQD5XFbRYffCfSAP"
     const BORROWER_A = "5G24oH9LoJkBDuR4Hm7EUWiy2rPrsUSCTzY7fRcmxQNu6R1C"
     const BORROWER_B = "5Cou1EAFXrBYm74AQwE5N6zYWK1ZHrkPdDVYdeKWfKJrrNyD"
@@ -138,14 +138,14 @@ describe("gamma credits in fiat totals", () => {
 
     expect(sumOf(lender)).toEqual({
       total: 0.600964133,
-      unavailable: 0.396433534,
-      transferable: 0.204530599,
+      unavailable: 0.600964133,
+      transferable: 0,
     })
     expect(sumOf(borrower)).toEqual({ total: 0, unavailable: 0, transferable: 0 })
     expect(borrower.values.map(({ type }) => type)).toEqual(["extra"])
   })
 
-  it("count held gamma and an own deposit in the total and the available sum", () => {
+  it("count only held gamma as transferable when a deposit has unknown ownership", () => {
     const json = toGammaBalance({
       address: COLDKEY,
       tokenId: gamma.id,
@@ -172,8 +172,8 @@ describe("gamma credits in fiat totals", () => {
 
     expect({ total, unavailable, transferable }).toEqual({
       total: 5,
-      unavailable: 0,
-      transferable: 5,
+      unavailable: 4,
+      transferable: 1,
     })
   })
 })

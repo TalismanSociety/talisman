@@ -2,8 +2,7 @@ import "./common/polyfills"
 
 import {
   type FetchBalanceResults,
-  getGammaBorrowed,
-  getGammaDeposits,
+  getGammaPositions,
   getRawTotalPlanck,
   SubGammaBalanceModule,
 } from "@talismn/balances"
@@ -88,7 +87,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const printBalances = ({ success, errors }: FetchBalanceResults) => {
   log.log(`balances ${success.length}, errors ${errors.length}`)
   for (const balance of success) {
-    const deposits = getGammaDeposits(balance)
+    const { held, deposits, borrowed } = getGammaPositions(balance)
     const lent = deposits
       .filter(({ ownership }) => ownership === "lent")
       .reduce((total, { balance }) => total + balance, 0n)
@@ -99,9 +98,7 @@ const printBalances = ({ success, errors }: FetchBalanceResults) => {
       log.log(
         `    ${hotkey} balance ${amount} spendable ${spendable} cap ${dailySpendCap} ${status} ${ownership}`
       )
-    const held = balance.values?.find(({ label }) => label === "free")
-    if (held) log.log(`    held ${held.amount}`)
-    const borrowed = getGammaBorrowed(balance)
+    if (held > 0n) log.log(`    held ${held}`)
     if (borrowed)
       log.log(
         `    borrowed from ${borrowed.lender} balance ${borrowed.balance} spendable ${borrowed.spendable} cap ${borrowed.dailySpendCap} ${borrowed.status}`

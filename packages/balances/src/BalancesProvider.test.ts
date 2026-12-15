@@ -43,6 +43,35 @@ type ProviderInternals = {
 const internals = (provider: BalancesProvider) => provider as unknown as ProviderInternals
 
 describe("BalancesProvider restart seeds", () => {
+  it("skips outdated gamma deposits on restart without dropping current balances", () => {
+    const meta = { type: "gamma-deposit", hotkey: "key", spendable: "0", dailySpendCap: "0" }
+    const deposit = { type: "reserved", label: "gamma-deposit:key", amount: "123", meta }
+    const gamma = (address: string, value: AmountWithLabel<string>) =>
+      makeBalance({ address, source: "substrate-gamma", status: "cache", values: [value] })
+    const current = gamma("current", {
+      ...deposit,
+      type: "reserved",
+      meta: { ...meta, ownership: "own" },
+    })
+    const provider = new BalancesProvider(
+      {} as ConstructorParameters<typeof BalancesProvider>[0],
+      {} as ConstructorParameters<typeof BalancesProvider>[1],
+      {
+        balances: [
+          gamma("old-free", { ...deposit, type: "free" }),
+          gamma("old-reserved", { ...deposit, type: "reserved" }),
+          current,
+        ],
+        miniMetadatas: [],
+      }
+    )
+    expect(
+      internals(provider).getStoredBalances({
+        [current.tokenId]: ["old-free", "old-reserved", "current"],
+      })
+    ).toEqual([current])
+  })
+
   it("seeds previously-live balances with status live and stored content", () => {
     const provider = makeProvider()
     const balance = makeBalance()

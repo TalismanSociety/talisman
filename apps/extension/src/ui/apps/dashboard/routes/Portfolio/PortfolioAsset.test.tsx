@@ -28,10 +28,16 @@ const token: SubGammaToken = {
 
 /** a deposit on a key the account owns */
 const DEPOSIT = {
-  type: "free",
+  type: "reserved",
   label: `gamma-deposit:${HOTKEY}`,
   amount: "154770370",
-  meta: { type: "gamma-deposit", hotkey: HOTKEY, spendable: "154770370", dailySpendCap: null },
+  meta: {
+    type: "gamma-deposit",
+    ownership: "own",
+    hotkey: HOTKEY,
+    spendable: "154770370",
+    dailySpendCap: null,
+  },
 }
 /** a deposit on a key linked to no account: lent */
 const LENT = {
@@ -40,6 +46,7 @@ const LENT = {
   amount: "200000000",
   meta: {
     type: "gamma-deposit",
+    ownership: "lent",
     hotkey: "5CPkt5tjuFfQDENcm2PCWz9vc5KesW9b4oRfg8zVNX9vC51F",
     spendable: "200000000",
     dailySpendCap: null,
@@ -108,26 +115,30 @@ const textOf = (element: Element) => element.textContent?.replaceAll("‎", "")
 
 describe("dashboard PortfolioAsset header for gamma credits", () => {
   it.each([
-    ["held gamma alone as available", [HELD], ["Locked0 بSN53A$0.00", "Available0.3 بSN53A$0.45"]],
     [
-      "an own deposit as available beside held gamma",
-      [DEPOSIT, HELD],
-      ["Locked0 بSN53A$0.00", "Available0.4548 بSN53A$0.68"],
+      "held gamma alone as unallocated",
+      [HELD],
+      ["Deposited0 بSN53A$0.00", "Unallocated0.3 بSN53A$0.45"],
     ],
     [
-      "a lent deposit as locked and an own one as available",
+      "an own deposit separately from held gamma",
+      [DEPOSIT, HELD],
+      ["Deposited0.1548 بSN53A$0.23", "Unallocated0.3 بSN53A$0.45"],
+    ],
+    [
+      "own and lent deposits together",
       [DEPOSIT, LENT],
-      ["Locked0.2 بSN53A$0.30", "Available0.1548 بSN53A$0.23"],
+      ["Deposited0.3548 بSN53A$0.53", "Unallocated0 بSN53A$0.00"],
     ],
     [
       "an own deposit, leaving borrowed gamma out of every total",
       [DEPOSIT, BORROWED],
-      ["Locked0 بSN53A$0.00", "Available0.1548 بSN53A$0.23"],
+      ["Deposited0.1548 بSN53A$0.23", "Unallocated0 بSN53A$0.00"],
     ],
     [
       "zero totals for a borrower, as the lender's page shows a header",
       [BORROWED],
-      ["Locked0 بSN53A$0.00", "Available0 بSN53A$0.00"],
+      ["Deposited0 بSN53A$0.00", "Unallocated0 بSN53A$0.00"],
     ],
   ])("shows %s", async (_, values, cells) => {
     portfolio.allBalances = new Balances([
