@@ -1,5 +1,25 @@
 # @talismn/balances
 
+## 3.2.0
+
+### Minor Changes
+
+- 953d71f: Read gamma credit deposits from Bittensor storage (spec 498 and later) and encode them as balance values. A capped deposit's spendable amount comes from its stored cap and the block number. The gamma an account holds at no key (`GammaBalances`) is its free amount and counts in totals. Gamma mini-metadata needs `GammaBalances`; older mini-metadata is rebuilt from the chain's metadata, and a subscription pins its block and metadata again on each runtime upgrade.
+- 953d71f: `getGammaPositions(balance)` returns held gamma, funded deposits and borrowed gamma. Only held gamma is free. All funded deposits are reserved. A deposit is `own` when its key matches the account or is linked to it, `lent` when the key is unlinked or linked to another account, and `unknown` when a different key's owner could not be read. Borrowed gamma remains visible and never counts towards totals.
+- 953d71f: Add `SubGammaBalanceModule`, the balance module for Bittensor gamma credits, registered in `BALANCE_MODULES`.
+- 953d71f: Read chaindata from pub/v16, and register the `substrate-gamma` balance module for Bittensor gamma credits
+
+### Patch Changes
+
+- 953d71f: Keep Gamma credits visible across transfers and small spends. Retry failed Substrate metadata lookups and storage subscriptions so balances recover after outages.
+- Updated dependencies [953d71f]
+- Updated dependencies [953d71f]
+- Updated dependencies [953d71f]
+- Updated dependencies [953d71f]
+  - @talismn/chaindata-provider@2.6.0
+  - @talismn/chain-connectors@1.2.0
+  - @talismn/token-rates@4.1.0
+
 ## 3.1.6
 
 ### Patch Changes

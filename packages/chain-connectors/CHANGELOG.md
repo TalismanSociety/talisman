@@ -1,5 +1,17 @@
 # @talismn/chain-connectors
 
+## 1.2.0
+
+### Minor Changes
+
+- 953d71f: Support runtime version subscriptions for gamma balances over polkadot-api clients.
+
+### Patch Changes
+
+- Updated dependencies [953d71f]
+- Updated dependencies [953d71f]
+  - @talismn/chaindata-provider@2.6.0
+
 ## 1.1.6
 
 ### Patch Changes
