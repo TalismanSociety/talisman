@@ -564,6 +564,26 @@ describe("dashboard TokenBalancesDetailRow", () => {
     expect(tag?.parentElement?.className).toBe("min-w-0 self-center")
   })
 
+  it.each(["own", "lent"] as const)(
+    "keeps the %s deposit limit in the last column",
+    (ownership) => {
+      navigation.selectedAccount = { address: ADDRESS }
+      render(
+        <TokenBalances
+          tokenId={token.id}
+          balances={toBalances([
+            deposit(OPEN_HOTKEY, "300000000", "100000000", "100000000", ownership),
+          ])}
+        />
+      )
+
+      const limit = screen.getByText(/Daily limit/)
+      const row = limit.closest(".grid")
+      expect(row?.children).toHaveLength(3)
+      expect(row?.children[2].contains(limit)).toBe(true)
+    }
+  )
+
   it("keeps a borrowed limit next to its title and the amount on the right", () => {
     const { container } = render(
       <TokenBalancesDetailRow
@@ -597,6 +617,7 @@ describe("dashboard TokenBalancesDetailRow", () => {
           row={{
             key: "gamma-borrowed",
             title: "Borrowed",
+            gammaPosition: { kind: "borrowed", address: CONTACT },
             tokens: BigNumber(1),
             fiat: null,
             locked: true,

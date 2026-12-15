@@ -20,7 +20,7 @@ export const TokenBalancesDetailRows = ({ rows, children }: Props) => {
     <>
       {included.map((row, i) => children(row, !borrowed.length && i === included.length - 1))}
       {borrowed.length > 0 && (
-        <h4 className="border-grey-700 border-t bg-grey-850 px-7 pt-6 font-medium text-body-secondary text-xs">
+        <h4 className="border-grey-700 border-t bg-grey-850 px-7 pt-6 font-medium text-body-secondary text-xs sm:px-8">
           {t("Excluded from total")}
         </h4>
       )}
