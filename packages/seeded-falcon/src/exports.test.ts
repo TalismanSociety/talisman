@@ -31,6 +31,15 @@ const localImports = (file: string): string[] => {
 }
 
 describe("package entries", () => {
+  it("shares the installed React Native backend between import and require", () => {
+    const packageJson = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8"))
+    expect(packageJson.exports["."]["react-native"]).toEqual({
+      "@talismn/source": "./src/index.native.ts",
+      types: "./dist/index.native.d.ts",
+      default: packageJson["react-native"],
+    })
+  })
+
   it("gives React Native the native entry, which never loads the wasm module", () => {
     expect(resolveWith("react-native", "@talismn/source")).toBe("src/index.native.ts")
     expect(localImports("src/index.native.ts")).not.toContain("src/wasm.gen.ts")
